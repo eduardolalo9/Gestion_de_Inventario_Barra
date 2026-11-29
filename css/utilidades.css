@@ -1135,3 +1135,13 @@ button.fvs-t__celda:hover, button.fvs-t__celda:focus-visible { border-color: var
         scroll-padding-inline: 28px;   /* con teclado, el filtro enfocado no queda bajo el desvanecido */
     }
 }
+
+/* v5.62 — A7 (auditoría): el desvanecido a la derecha de la fila de grupos (.grp-rail-wrap::after, estilos.css) estaba SIEMPRE,
+   también cuando la fila no se desplaza o ya está al final. Con línea de tiempo de desplazamiento (mismo recurso que H11) solo
+   se ve mientras queda algo a la derecha. Sin soporte, se queda como estaba (siempre visible). */
+@keyframes grp-rail-orilla { 0%, 92% { opacity: 1; } 100% { opacity: 0; } }
+@supports (animation-timeline: scroll()) and (timeline-scope: --a) {
+    .grp-rail-wrap { timeline-scope: --grp-rail; }
+    .grp-rail-wrap > .grp-rail { scroll-timeline: --grp-rail inline; }
+    .grp-rail-wrap::after { opacity: 0; animation: grp-rail-orilla linear both; animation-timeline: --grp-rail; }
+}

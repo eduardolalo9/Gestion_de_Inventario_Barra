@@ -10,7 +10,7 @@
     <!-- FIX #1: CSP movida ANTES de cualquier <script> para que el navegador
          aplique la política desde el inicio de la evaluación del documento.
          Una CSP después de scripts ya ejecutados no los restringe retroactivamente. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.tailwindcss.com https://www.gstatic.com https://kit.fontawesome.com https://use.fontawesome.com 'sha256-kxtTiIjmHzIS5yFYCfiG9fDNggCEhD1OCu3RxSNXrfA=' 'sha256-wO+3kolobLseyFvE3XPrGFVjtRfuTG5c57UxkSh4Pac=' 'sha256-WnGqCuYi3WDipjo4rfmbdpovHjtN9jj+Duq6iu5mQEo=' 'sha256-f8Y/EaIzXUFVrugLetuUtuqxzgXiSAEh/c2NDiy8w+M='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.tailwindcss.com https://cdnjs.cloudflare.com https://use.fontawesome.com https://kit.fontawesome.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com https://use.fontawesome.com https://kit.fontawesome.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://firestore.googleapis.com https://securetoken.googleapis.com https://identitytoolkit.googleapis.com https://firebase.googleapis.com https://storage.googleapis.com; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com 'sha256-kxtTiIjmHzIS5yFYCfiG9fDNggCEhD1OCu3RxSNXrfA=' 'sha256-wO+3kolobLseyFvE3XPrGFVjtRfuTG5c57UxkSh4Pac=' 'sha256-WnGqCuYi3WDipjo4rfmbdpovHjtN9jj+Duq6iu5mQEo=' 'sha256-/4xYZgsQp/AGN7BAc9hX2rp47jCAfN+1zsT2N1mKWQc='; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://firestore.googleapis.com https://securetoken.googleapis.com https://identitytoolkit.googleapis.com https://firebase.googleapis.com https://storage.googleapis.com; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; ">
     <link rel="manifest" href="manifest.json">
     <meta name="mobile-web-app-capable" content="yes">
     <!-- FIX-iOS: apple-mobile-web-app-capable activa modo standalone en iPhone/iPad -->
@@ -318,7 +318,7 @@
     <!-- FIX #10: defer en SheetJS — solo se necesita al exportar/importar (acción del usuario),
          nunca durante el arranque. Firebase SDK no puede diferirse porque initFirebase()
          está en un bloque inline inmediato que depende de window.firebase. -->
-    <script src="js/xlsx.full.min.js?v=5.61" defer></script><!-- v5.49 — SheetJS 0.20.3 propio (auditoría C-3): sin CDN de terceros -->
+    <script src="js/xlsx.full.min.js?v=5.62" defer></script><!-- v5.49 — SheetJS 0.20.3 propio (auditoría C-3): sin CDN de terceros -->
 
     <!-- ══════════════════════════════════════════════════════════
          FIREBASE SDK  —  compat v10 (módulos globales window.firebase)
@@ -756,8 +756,11 @@ const firebaseConfig  = (ENTORNO === 'pruebas') ? FIREBASE_PRUEBAS : FIREBASE_PR
                 // FIX-ANDROID: experimentalForceLongPolling:true es OBLIGATORIO para el APK de Capacitor —
                 // Android WebView bloquea WebSockets y sin este flag Firestore queda sin conexión en silencio.
                 // FIX-DATA: ignoreUndefinedProperties evita crash al serializar campos undefined en migraciones.
+                // v5.62 (C2): merge:true conserva el host y ssl que ya trae la instancia (los mismos de siempre) y quita el
+                // aviso «You are overriding the original host». No cambia la caché, la persistencia ni la sincronización.
                 try {
                     _db.settings({
+                        merge:                        true,
                         cacheSizeBytes:               firebase.firestore.CACHE_SIZE_UNLIMITED,
                         experimentalForceLongPolling: true,
                         ignoreUndefinedProperties:    true
@@ -788,10 +791,10 @@ const firebaseConfig  = (ENTORNO === 'pruebas') ? FIREBASE_PRUEBAS : FIREBASE_PR
     <!-- Utilidades locales (sustituyen a Tailwind CDN) + iconos locales
          (sustituyen a Font Awesome CDN). Va ANTES de estilos.css para que
          las reglas propias de la app sigan teniendo la última palabra. -->
-    <link rel="stylesheet" href="css/utilidades.css?v=5.61">
-    <link rel="stylesheet" href="css/estilos.css?v=5.61">
-    <link rel="stylesheet" href="css/tema-minimal.css?v=5.61"><!-- v5.31 — tema minimalista claro (+ oscuro sobrio v5.25); solo presentación; va DESPUÉS de estilos.css -->
-    <link rel="stylesheet" href="css/densidad.css?v=5.61"><!-- v5.38 — "Ultra Pro Emerald": capa de densidad operativa; solo presentación; va la ÚLTIMA -->
+    <link rel="stylesheet" href="css/utilidades.css?v=5.62">
+    <link rel="stylesheet" href="css/estilos.css?v=5.62">
+    <link rel="stylesheet" href="css/tema-minimal.css?v=5.62"><!-- v5.31 — tema minimalista claro (+ oscuro sobrio v5.25); solo presentación; va DESPUÉS de estilos.css -->
+    <link rel="stylesheet" href="css/densidad.css?v=5.62"><!-- v5.38 — "Ultra Pro Emerald": capa de densidad operativa; solo presentación; va la ÚLTIMA -->
 </head>
 <body class="min-h-screen">
 
@@ -1496,7 +1499,7 @@ const firebaseConfig  = (ENTORNO === 'pruebas') ? FIREBASE_PRUEBAS : FIREBASE_PR
                 <label for="inv_enteras" class="inv-modal__etq"><i class="fa-solid fa-bottle" aria-hidden="true"></i> Botellas enteras</label>
                 <div class="inv-paso">
                     <button type="button" class="inv-paso__btn" onclick="inventarioModalPaso(-1)" aria-label="Quitar una botella entera"><i class="fa-solid fa-minus" aria-hidden="true"></i></button>
-                    <input type="text" id="inv_enteras" inputmode="numeric" value="0" oninput="_sanearEntradaEntero(this)" class="inv-modal__num">
+                    <input type="text" id="inv_enteras" inputmode="numeric" enterkeyhint="next" value="0" oninput="_sanearEntradaEntero(this)" class="inv-modal__num">
                     <button type="button" class="inv-paso__btn inv-paso__btn--mas" onclick="inventarioModalPaso(1)" aria-label="Agregar una botella entera"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
                 </div>
             </div>
@@ -1520,7 +1523,7 @@ const firebaseConfig  = (ENTORNO === 'pruebas') ? FIREBASE_PRUEBAS : FIREBASE_PR
                 <label for="inv_cantidadTotal" class="inv-modal__etq">
                     <i class="fa-solid fa-box" aria-hidden="true"></i> Cantidad total <span id="inv_cantidadUnidad" class="inv-modal__pista"></span>
                 </label>
-                <input type="text" id="inv_cantidadTotal" min="0" step="0.001" inputmode="decimal" value="0"
+                <input type="text" id="inv_cantidadTotal" min="0" step="0.001" inputmode="decimal" enterkeyhint="done" value="0"
                     oninput="_sanearEntradaDecimal(this)"
                     class="inv-modal__num">
                 <p class="inv-modal__ayuda">Admite decimales, con punto o coma. Ejemplos: 8.65 · 4,5 · 1.245</p>
@@ -1529,7 +1532,10 @@ const firebaseConfig  = (ENTORNO === 'pruebas') ? FIREBASE_PRUEBAS : FIREBASE_PR
             <!-- R1 (regla 16) — El selector "Motivo del cambio" se eliminó por completo.
                  El historial sigue registrando cada cambio, pero no se le pide al
                  bartender que justifique un conteo: frenaba la captura sin aportar. -->
-            <!-- v5.23 (diseño Conteo) — el total del área, en vivo mientras se escribe. -->
+            <!-- v5.23 (diseño Conteo) — el total del área, en vivo mientras se escribe.
+                 v5.62 (A1) — total, «Siguiente:» y el botón van juntos en un pie FIJO (sticky): con el teclado abierto o con
+                 varias abiertas, el total y Guardar siguen a la vista. -->
+            <div class="inv-pie" id="inv_pie">
             <div class="inv-total" id="inv_totalCard" aria-live="polite">
                 <div class="inv-total__txt">
                     <p class="inv-total__etq">Total del área</p>
@@ -1540,64 +1546,66 @@ const firebaseConfig  = (ENTORNO === 'pruebas') ? FIREBASE_PRUEBAS : FIREBASE_PR
                     <span class="inv-total__u" id="inv_totalUnidad">botellas</span>
                 </div>
             </div>
+            <p class="inv-pie__sig" id="inv_siguiente" aria-live="polite"></p>
             <div class="inv-modal__acciones">
-                <button type="button" onclick="inventarioGuardarYSiguiente()" class="inv-modal__btn inv-modal__btn--primario" id="inv_guardarBtn"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Guardar y siguiente</button>
+                <button type="button" onclick="inventarioGuardarYSiguiente()" class="inv-modal__btn inv-modal__btn--primario" id="inv_guardarBtn"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> <span id="inv_guardarTxt">Guardar y siguiente</span></button>
             </div>
+            </div><!-- /inv_pie -->
         </div>
     </div>
 
-        <script src="js/00-nucleo.js?v=5.61"></script>
-    <script src="js/02-despachador-eventos.js?v=5.61"></script><!-- v5.53 — despachador de eventos (preparación para quitar unsafe-inline) -->
-    <script src="js/03-ui-kit.js?v=5.61"></script><!-- BI UI KIT (rediseño R1) -->
-    <script src="js/05-busqueda-motor.js?v=5.61"></script>
-    <script src="js/06-busqueda-ui.js?v=5.61"></script>
-    <script src="js/10-multiusuario.js?v=5.61"></script>
-    <script src="js/15-ciclo-semanal.js?v=5.61"></script>
-    <script src="js/18-areas-config.js?v=5.61"></script>
-    <script src="js/20-persistencia.js?v=5.61"></script>
-    <script src="js/30-indexeddb.js?v=5.61"></script>
-    <script src="js/40-firestore.js?v=5.61"></script>
-    <script src="js/45-inventario-datos.js?v=5.61"></script>
-    <script src="js/46-arrastre.js?v=5.61"></script>
-    <script src="js/47-existencia.js?v=5.61"></script>
-    <script src="js/48-consumo-teorico.js?v=5.61"></script>
-    <script src="js/49-fisico-vs-sistema.js?v=5.61"></script>
-    <script src="js/50-roles-permisos.js?v=5.61"></script>
-    <script src="js/51-total-publicado.js?v=5.61"></script><!-- v5.19 -->
-    <script src="js/53-papelera.js?v=5.61"></script><!-- v5.19 -->
-    <script src="js/54-sync-vivo.js?v=5.61"></script><!-- v5.22 -->
-    <script src="js/56-mi-perfil.js?v=5.61"></script><!-- v5.34 — Mi perfil (overlay de solo lectura) -->
-    <script src="js/60-arranque.js?v=5.61"></script>
-    <script src="js/70-conversion-render.js?v=5.61"></script>
-    <script src="js/71-posicion-conteo.js?v=5.61"></script>
-    <script src="js/72-inicio-tablero.js?v=5.61"></script><!-- v5.23 -->
-    <script src="js/73-pedido-sugerido.js?v=5.61"></script><!-- v5.28 -->
-    <script src="js/75-auditoria-flujo.js?v=5.61"></script>
-    <script src="js/80-buscador.js?v=5.61"></script>
-    <script src="js/83-panel.js?v=5.61"></script>
-    <script src="js/85-ui-inventario-fisico.js?v=5.61"></script>
-    <script src="js/87-reconteo.js?v=5.61"></script>
-    <script src="js/88-compras.js?v=5.61"></script>
-    <script src="js/89-compras-detalle.js?v=5.61"></script>
-    <script src="js/90-ciclo-admin.js?v=5.61"></script>
-    <script src="js/91-recetario.js?v=5.61"></script>
-    <script src="js/92-recetario-importar.js?v=5.61"></script>
-    <script src="js/93-ventas.js?v=5.61"></script>
-    <script src="js/94-control-negativos.js?v=5.61"></script><!-- v5.40 — Control de negativos (Ventas): solo lee -->
-    <script src="js/94-venta-turno.js?v=5.61"></script>
-    <script src="js/95-exportacion.js?v=5.61"></script>
-    <script src="js/96-importar.js?v=5.61"></script>
-    <script src="js/97-exportar-conteo.js?v=5.61"></script><!-- v5.54 — exportar / compartir el conteo activo (PDF y Excel). jsPDF se carga bajo demanda (js/jspdf.umd.min.js) -->
-    <script src="js/97-exportar-diferencias.js?v=5.61"></script><!-- v5.35 — exportar diferencias de Físico vs Sistema a Excel (reutiliza la fila fija y la descarga de js/97-exportar-existencias) -->
-    <script src="js/97-exportar-existencias.js?v=5.61"></script><!-- v5.32 — exportar existencias a Excel -->
-    <script src="js/98-navegacion-atras.js?v=5.61"></script><!-- v5.31 — botón Atrás de Android -->
-    <script src="js/99-window-arranque.js?v=5.61"></script>
+        <script src="js/00-nucleo.js?v=5.62"></script>
+    <script src="js/02-despachador-eventos.js?v=5.62"></script><!-- v5.53 — despachador de eventos (preparación para quitar unsafe-inline) -->
+    <script src="js/03-ui-kit.js?v=5.62"></script><!-- BI UI KIT (rediseño R1) -->
+    <script src="js/05-busqueda-motor.js?v=5.62"></script>
+    <script src="js/06-busqueda-ui.js?v=5.62"></script>
+    <script src="js/10-multiusuario.js?v=5.62"></script>
+    <script src="js/15-ciclo-semanal.js?v=5.62"></script>
+    <script src="js/18-areas-config.js?v=5.62"></script>
+    <script src="js/20-persistencia.js?v=5.62"></script>
+    <script src="js/30-indexeddb.js?v=5.62"></script>
+    <script src="js/40-firestore.js?v=5.62"></script>
+    <script src="js/45-inventario-datos.js?v=5.62"></script>
+    <script src="js/46-arrastre.js?v=5.62"></script>
+    <script src="js/47-existencia.js?v=5.62"></script>
+    <script src="js/48-consumo-teorico.js?v=5.62"></script>
+    <script src="js/49-fisico-vs-sistema.js?v=5.62"></script>
+    <script src="js/50-roles-permisos.js?v=5.62"></script>
+    <script src="js/51-total-publicado.js?v=5.62"></script><!-- v5.19 -->
+    <script src="js/53-papelera.js?v=5.62"></script><!-- v5.19 -->
+    <script src="js/54-sync-vivo.js?v=5.62"></script><!-- v5.22 -->
+    <script src="js/56-mi-perfil.js?v=5.62"></script><!-- v5.34 — Mi perfil (overlay de solo lectura) -->
+    <script src="js/60-arranque.js?v=5.62"></script>
+    <script src="js/70-conversion-render.js?v=5.62"></script>
+    <script src="js/71-posicion-conteo.js?v=5.62"></script>
+    <script src="js/72-inicio-tablero.js?v=5.62"></script><!-- v5.23 -->
+    <script src="js/73-pedido-sugerido.js?v=5.62"></script><!-- v5.28 -->
+    <script src="js/75-auditoria-flujo.js?v=5.62"></script>
+    <script src="js/80-buscador.js?v=5.62"></script>
+    <script src="js/83-panel.js?v=5.62"></script>
+    <script src="js/85-ui-inventario-fisico.js?v=5.62"></script>
+    <script src="js/87-reconteo.js?v=5.62"></script>
+    <script src="js/88-compras.js?v=5.62"></script>
+    <script src="js/89-compras-detalle.js?v=5.62"></script>
+    <script src="js/90-ciclo-admin.js?v=5.62"></script>
+    <script src="js/91-recetario.js?v=5.62"></script>
+    <script src="js/92-recetario-importar.js?v=5.62"></script>
+    <script src="js/93-ventas.js?v=5.62"></script>
+    <script src="js/94-control-negativos.js?v=5.62"></script><!-- v5.40 — Control de negativos (Ventas): solo lee -->
+    <script src="js/94-venta-turno.js?v=5.62"></script>
+    <script src="js/95-exportacion.js?v=5.62"></script>
+    <script src="js/96-importar.js?v=5.62"></script>
+    <script src="js/97-exportar-conteo.js?v=5.62"></script><!-- v5.54 — exportar / compartir el conteo activo (PDF y Excel). jsPDF se carga bajo demanda (js/jspdf.umd.min.js) -->
+    <script src="js/97-exportar-diferencias.js?v=5.62"></script><!-- v5.35 — exportar diferencias de Físico vs Sistema a Excel (reutiliza la fila fija y la descarga de js/97-exportar-existencias) -->
+    <script src="js/97-exportar-existencias.js?v=5.62"></script><!-- v5.32 — exportar existencias a Excel -->
+    <script src="js/98-navegacion-atras.js?v=5.62"></script><!-- v5.31 — botón Atrás de Android -->
+    <script src="js/99-window-arranque.js?v=5.62"></script>
 
     </div><!-- /#appWrapper -->
 
     <!-- ══════════════════════════════════════════════════════
          AUTH — Lógica de autenticación Firebase
          ══════════════════════════════════════════════════════ -->
-        <script src="js/auth.js?v=5.61"></script>
+        <script src="js/auth.js?v=5.62"></script>
 </body>
 </html>

@@ -1445,7 +1445,11 @@
         // FIX-9: Persistir flag en LS inmediatamente por si el browser crashea
         try { localStorage.setItem('inventarioApp_auditSyncPending', '1'); } catch(_) {}
         console.warn('[AuditUser] Error sync propio — reintento al reconectar:', err);
-        showNotification('⚠️ Conteo guardado localmente — subirá al reconectar');
+        // v5.62 (B2) — además del reintento automático al reconectar, «Reintentar» lo sube ya (mismo envío idempotente).
+        if (typeof avisarErrorRecuperable === 'function') avisarErrorRecuperable('⚠️ Conteo guardado localmente — subirá al reconectar', 'syncAuditoria', function() {
+            return syncMyAuditoriaToFirestore().then(function() { if (!_auditSyncPending) (typeof avisoResultado === 'function' ? avisoResultado : showNotification)('✓ Conteo subido a la nube'); });
+        }, err);
+        else showNotification('⚠️ Conteo guardado localmente — subirá al reconectar');
     }
 }
 

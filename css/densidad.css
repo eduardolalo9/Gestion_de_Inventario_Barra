@@ -354,7 +354,7 @@ html body .if-card__titulo { font-size: var(--d-fs-tit) !important; line-height:
 .if-pantalla.if-pantalla--compacta .bt-zona-peligro .bt { min-height: 44px; padding: 0 10px; font-size: var(--d-fs); border-width: 1px; border-radius: var(--d-radio-sm); }
 .if-pantalla.if-pantalla--compacta .audit-rename-btn { min-height: 44px; padding: 0 12px; font-size: var(--d-fs); border-width: 1px; border-radius: var(--d-radio-sm); }
 .if-pantalla.if-pantalla--compacta .audit-user-panel { padding: 6px 8px; gap: 8px; }
-.if-pantalla.if-pantalla--compacta .audit-user-avatar { width: 28px; height: 28px; font-size: 11px; }
+.if-pantalla.if-pantalla--compacta .audit-user-avatar { width: 28px; height: 28px; font-size: var(--d-fs-badge); }
 .if-pantalla.if-pantalla--compacta .if-area .audit-area-card { min-height: 56px; padding: 6px 10px; }
 .if-pantalla.if-pantalla--compacta .if-area .audit-area-icon { width: 28px; height: 28px; }
 .if-pantalla.if-pantalla--compacta .if-area .audit-area-name { font-size: var(--d-fs); }
@@ -893,3 +893,34 @@ html[data-theme] :is(.sbx-vacio__texto, .vt-vacio__txt, .vs-vacio__s, .inicio-va
 .cn-pantalla .kpi__t { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; }
 .cn-pantalla .sbx-chips { flex-wrap: wrap; overflow: visible; }   /* 3 filtros: bajan de línea en vez de salirse */
 .vs-fila__nom { white-space: normal; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; }   /* nombre completo en 2 renglones */
+
+/* ═══ v5.62 — A1 · Captura del conteo: pie FIJO (total + «Siguiente:» + Guardar), teclado en pantalla y cambio de área ═══
+   El pie es sticky dentro de la hoja (que ya hace scroll): con varias abiertas o con el teclado abierto, el total y el botón
+   siguen a la vista. Los campos reservan el alto del pie (scroll-margin) para no quedar detrás de él al enfocarse. */
+#inventarioModal .inv-pie { position: sticky; bottom: -16px; z-index: 2; margin: 0 -16px -16px; padding: 8px 16px 14px; background: var(--card); border-top: 1px solid var(--border); }
+html[data-theme="light"] #inventarioModal .inv-pie { background: var(--bg); }
+#inventarioModal .inv-pie .inv-total { margin: 0 0 6px; padding: 10px 14px; }
+#inventarioModal .inv-pie .inv-modal__acciones { position: static; margin: 0; padding: 6px 0 0; background: transparent; }
+.inv-pie__sig { margin: 0; font-size: var(--d-fs-sm); line-height: 1.35; color: var(--txt-secondary); overflow-wrap: anywhere; }
+.inv-pie__sig b { font-weight: 700; color: var(--txt-primary); }
+.inv-pie__sig:empty { display: none; }
+#inventarioModal .inv-modal__num { scroll-margin-top: 12px; scroll-margin-bottom: var(--inv-pie-alto, 170px); }
+#inventarioModal.inv-modal--teclado .inv-modal__grabber { display: none; }
+#inventarioModal.inv-modal--teclado .inv-pie .inv-total { padding: 6px 12px; }
+#inventarioModal.inv-modal--teclado .inv-total__n { font-size: 1.5rem; }
+.cnt-areas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 0 10px; }
+.cnt-areas__btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 0; min-height: 44px; padding: 4px 6px; border-radius: var(--r-md); border: 1px solid var(--border-mid); background: var(--card); color: var(--txt-secondary); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cnt-areas__btn--on { border-color: var(--accent); background: var(--accent-dim); color: var(--txt-primary); cursor: default; }
+.cnt-areas__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cnt-areas__nom { max-width: 100%; font-size: var(--d-fs-sm); font-weight: 700; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+.cnt-areas__n { font-size: var(--d-fs-badge); color: var(--txt-muted); }
+.cnt-areas__btn--ok .cnt-areas__n { color: var(--green); }
+
+/* ═══ v5.62 — Auditoría de pantallas 5.42–5.58 (A2/A3) y A6 ═══
+   Letra mínima de 12 px (D3-A) en los indicadores y distintivos de Físico vs Sistema y en el avance por persona del panel de
+   Inventario (medían 9.9–11.5 px). Los encabezados de grupo de FvS se tocan para plegar: 36 → 44 px. A6: el botón «limpiar»
+   del buscador común mide 30 px; su área táctil crece a 44 px con ::after sin cambiar su aspecto (igual que el «123», H8). */
+.fvs-kpi__etq, .fvs-kpi__sub, .fvs-kpi__val small, .fvs-badge,
+.uc-n, .uc-vivo, .uc-prog, .uc-pil__nom, .uc-pil__n, .uc-pil__ico, .audit-user-avatar { font-size: var(--d-fs-badge); }
+.fvs-t__gcab { min-height: 44px; }
+.sbx__limpiar::after { content: ''; position: absolute; inset: -7px; border-radius: 50%; }

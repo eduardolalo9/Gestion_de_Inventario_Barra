@@ -2154,6 +2154,25 @@
         }
 
         // ── Pantalla 2: Conteo de un área específica ───────────────────────────
+        // v5.62 (A1) — selector de área dentro del conteo. Cada botón llama a auditoriaEntrarArea(), la MISMA entrada que
+        // las tarjetas del panel de áreas, con sus mismos candados (inventario cerrado, área completada sin corrección).
+        // Los conteos ya guardados viven en los datos de cada área, así que cambiar de área no pierde nada.
+        function _cntAreasHtml(actual, conteoRef) {
+            if (typeof AREAS_CONTEO === 'undefined' || AREAS_CONTEO.length < 2) return '';
+            const statusRef = isAdmin() ? auditoriaStatus : myAuditoriaStatus;
+            let h = '<nav class="cnt-areas" aria-label="Cambiar de área">';
+            AREAS_CONTEO.forEach(function(a) {
+                const n = products.filter(function(p) { const d = conteoRef[p.id] && conteoRef[p.id][a]; return d && (d.enteras > 0 || (d.abiertas || []).some(function(x) { return x > 0; })); }).length;
+                const comp = statusRef[a] === 'completada', es = a === actual, nom = areasAuditoria[a] || a;
+                h += '<button type="button" class="cnt-areas__btn' + (es ? ' cnt-areas__btn--on' : '') + (comp ? ' cnt-areas__btn--ok' : '') + '"'
+                   + (es ? ' aria-current="true"' : ' onclick="auditoriaEntrarArea(\'' + jsArg(a) + '\')"')
+                   + ' aria-label="' + escapeHtml(nom + (es ? ' (área actual)' : '') + ': ' + n + ' de ' + products.length + ' capturados' + (comp ? ', completada' : '')) + '">'
+                   + '<span class="cnt-areas__nom">' + escapeHtml(nom) + '</span>'
+                   + '<span class="cnt-areas__n num">' + (comp ? '<i class="fa-solid fa-circle-check" aria-hidden="true"></i> ' : '') + n + '/' + products.length + '</span></button>';
+            });
+            return h + '</nav>';
+        }
+
         function renderAuditoriaConteo() {
             const area = auditoriaAreaActiva;
             const nombreArea = areasAuditoria[area];
@@ -2209,6 +2228,7 @@
             html += '</div>';
             if (typeof inicioMedidor === 'function') html += inicioMedidor(ingresados, products.length);
             html += '</div>'; // end audit-count-header
+            html += _cntAreasHtml(area, conteoRef);   // v5.62 (A1) — cambiar de área sin volver al panel
 
             // ── Pantalla bloqueada para bartender ────────────────────────────
             // FIX #4: Si soloLectura, mostrar vista de resumen en lugar del formulario

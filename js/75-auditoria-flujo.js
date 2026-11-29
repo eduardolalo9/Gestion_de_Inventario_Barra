@@ -385,7 +385,7 @@
                         showNotification('🔄 "' + nombreArea + '" reabierto para ' + (u.email || uid));
                     } catch (err) {
                         console.error('[InventarioFisico] Error al reabrir almacén:', err);
-                        showNotification('❌ Error al reabrir — revisa la conexión');
+                        if (typeof avisarErrorRecuperable === 'function') avisarErrorRecuperable('❌ Error al reabrir — revisa la conexión', 'reabrirArea:' + uid + '|' + area, function() { return reabrirAlmacenAdmin(uid, area); }, err); else showNotification('❌ Error al reabrir — revisa la conexión');
                     }
                 }
             );
@@ -508,7 +508,7 @@
                         _historialInventarios = null;   // el recién cerrado entra al Historial
                     } catch (err) {
                         console.error('[InventarioFisico] Error al cerrar:', err);
-                        showNotification('❌ Error al cerrar el inventario — revisa la conexión y vuelve a intentarlo');
+                        if (typeof avisarErrorRecuperable === 'function') avisarErrorRecuperable('❌ Error al cerrar el inventario — revisa la conexión y vuelve a intentarlo', 'cerrarInventario', function() { return cerrarInventarioFisico(); }, err); else showNotification('❌ Error al cerrar el inventario — revisa la conexión y vuelve a intentarlo');
                     }
                 }
             );
@@ -541,7 +541,7 @@
                 if (!snap.exists) { showNotification('❌ No se encontró ese inventario'); return; }
                 inv = snap.data() || {};
             } catch (e) {
-                showNotification('❌ No se pudo leer el inventario — revisa la conexión');
+                if (typeof avisarErrorRecuperable === 'function') avisarErrorRecuperable('❌ No se pudo leer el inventario — revisa la conexión', 'huerfano:' + inventoryId, function() { return cerrarInventarioHuerfano(inventoryId); }, e); else showNotification('❌ No se pudo leer el inventario — revisa la conexión');
                 return;
             }
             if (!inventarioAbierto(inv)) {
@@ -577,7 +577,7 @@
                         renderTab();
                     } catch (err) {
                         console.error('[InventarioFisico] Error al cerrar abandonado:', err);
-                        showNotification('❌ No se pudo cerrar — revisa la conexión y vuelve a intentarlo');
+                        if (typeof avisarErrorRecuperable === 'function') avisarErrorRecuperable('❌ No se pudo cerrar — revisa la conexión y vuelve a intentarlo', 'huerfano:' + inventoryId, function() { return cerrarInventarioHuerfano(inventoryId); }, err); else showNotification('❌ No se pudo cerrar — revisa la conexión y vuelve a intentarlo');
                     }
                 }
             );
@@ -1423,13 +1423,13 @@
                                 showNotification('❌ El servidor rechazó la contabilización — revisa tus permisos');
                                 return;
                             }
-                            showNotification('❌ No se pudo contabilizar — revisa la conexión e inténtalo de nuevo');
+                            if (typeof avisarErrorRecuperable === 'function') avisarErrorRecuperable('❌ No se pudo contabilizar — revisa la conexión e inténtalo de nuevo', 'contabilizar:' + inventoryId, function() { return contabilizarInventario(inventoryId, numero); }, err); else showNotification('❌ No se pudo contabilizar — revisa la conexión e inténtalo de nuevo');
                         }
                     }
                 );
             } catch (err) {
                 console.error('[Contabilizar] Error preparando:', err);
-                showNotification('❌ No se pudo preparar la contabilización — revisa la conexión');
+                if (typeof avisarErrorRecuperable === 'function') avisarErrorRecuperable('❌ No se pudo preparar la contabilización — revisa la conexión', 'contabilizar:' + inventoryId, function() { return contabilizarInventario(inventoryId, numero); }, err); else showNotification('❌ No se pudo preparar la contabilización — revisa la conexión');
             }
         }
         window.contabilizarInventario = contabilizarInventario;
@@ -1510,7 +1510,7 @@
                 }
             } catch (err) {
                 console.error('[InventarioFisico] Error exportando:', err);
-                showNotification('❌ Error al exportar — revisa la conexión');
+                if (typeof avisarErrorRecuperable === 'function') avisarErrorRecuperable('❌ Error al exportar — revisa la conexión', 'exportarCerrado:' + inventoryId, function() { return exportarInventarioCerrado(inventoryId, numero); }, err); else showNotification('❌ Error al exportar — revisa la conexión');
             }
         }
 

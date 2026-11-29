@@ -309,8 +309,19 @@
             }
 
             updateCloudSyncBadge('error');
-            showNotification('\u26a0\ufe0f ' + nombre + ' no se pudo subir a la nube. '
-                + 'Sigue guardado en el dispositivo y se reintentar\u00e1.');
+            var _msgSubida = '\u26a0\ufe0f ' + nombre + ' no se pudo subir a la nube. '
+                + 'Sigue guardado en el dispositivo y se reintentar\u00e1.';
+            // v5.62 (B2) — «Reintentar» sube el valor que hay AHORA en el dispositivo (no uno viejo) con la misma
+            // sincronización versionada: si otro aparato lo cambió, sale «conflicto», nunca se pisa.
+            if (typeof avisarErrorRecuperable === 'function') avisarErrorRecuperable(_msgSubida, 'conteo:' + prodId + '|' + area, function() {
+                var cur = (typeof inventarioConteo === 'object' && inventarioConteo[prodId] && inventarioConteo[prodId][area]) || null;
+                if (!cur) return;
+                updateCloudSyncBadge('syncing');
+                return syncConteoProductoAtomico(prodId, area, cur.enteras || 0, (cur.abiertas || []).slice())
+                    .then(function(r) { _avisarResultadoConteo(r, prodId, area); })
+                    .catch(function(e) { _avisarResultadoConteo({ ok: false, motivo: 'excepcion', error: e }, prodId, area); });
+            }, res && res.error);
+            else showNotification(_msgSubida);
         }
 
         function showNotification(message, opciones) {
@@ -325,8 +336,9 @@
             // se anuncia como alerta. «Reintentar» solo aparece si quien avisa
             // pasa un manejador real (opciones.reintentar); nunca se inventa.
             // El texto sigue en #toastMessage, igual que antes.
-            const esError = message.startsWith('❌');
             const reintentar = (opciones && typeof opciones.reintentar === 'function') ? opciones.reintentar : null;
+            // v5.62 (B2): un aviso con «Reintentar» (aunque empiece por ⚠️) se queda a la vista como un error, con su botón.
+            const esError = message.startsWith('❌') || !!reintentar;
             toast.setAttribute('role', esError ? 'alert' : 'status');
             toast.setAttribute('aria-live', esError ? 'assertive' : 'polite');
             toast.classList.toggle('toast--error', esError);
@@ -366,6 +378,53 @@
             if (reintentar) boton('Reintentar', null, () => { if (usado) return; usado = true; cerrar(); try { reintentar(); } catch (e) { console.error('[Aviso] Reintentar falló:', e); } });
             boton('✕', 'Cerrar aviso', cerrar);
         }
+
+        // ══════════════════════════════════════════════════════════════════════
+        //  v5.62 (B2) — REINTENTOS REALES. avisarErrorRecuperable(mensaje, clave, reintentar, error) muestra el aviso de
+        //  siempre (MISMO texto) con «Reintentar», que repite LA MISMA operación: la misma función con los mismos
+        //  argumentos, con sus mismas confirmaciones, candados y comprobaciones de estado. Por eso no duplica: cada una
+        //  ya es atómica (transacción o lote) o comprueba el estado antes de escribir, igual que cuando la persona la
+        //  vuelve a lanzar a mano. Reglas:
+        //   · Solo con un error RECUPERABLE (red, servidor no disponible, tiempo agotado). Uno DEFINITIVO (permiso
+        //     denegado, dato inválido, no existe, el estado cambió) se avisa igual pero sin botón: reintentar no lo arregla.
+        //   · El botón es de un solo uso y hay un tope de REINTENTO_MAX intentos seguidos por operación (la cuenta vuelve
+        //     a cero a los 2 minutos); al llegar al tope se pide revisar la conexión o avisar, sin ofrecer otro intento.
+        //   · Nada se descarta: lo pendiente sigue guardado en el dispositivo mientras tanto.
+        // ══════════════════════════════════════════════════════════════════════
+        var REINTENTO_MAX = 3, _reintentos = {};
+        var _ERRORES_RECUPERABLES = ['unavailable', 'deadline-exceeded', 'resource-exhausted', 'aborted', 'internal', 'unknown', 'cancelled'];
+        function errorRecuperable(e) {
+            const c = e && e.code ? String(e.code).replace(/^firestore\//, '') : '';
+            if (_ERRORES_RECUPERABLES.indexOf(c) !== -1) return true;
+            if (c) return false;          // permission-denied, invalid-argument, not-found, failed-precondition, already-exists…
+            return true;                  // sin código: fallo de red o tiempo agotado → recuperable
+        }
+        function avisarErrorRecuperable(mensaje, clave, reintentar, error) {
+            const previo = _reintentos[clave];
+            if (previo && Date.now() - previo.t > 120000) delete _reintentos[clave];
+            const n = _reintentos[clave] ? _reintentos[clave].n : 0;
+            if (error && !errorRecuperable(error)) { showNotification(mensaje); return 'definitivo'; }
+            if (n >= REINTENTO_MAX) {
+                showNotification(mensaje + ' — ya se reintentó ' + n + ' veces. Revisa la conexión o avisa al administrador; lo guardado en el dispositivo no se pierde.');
+                return 'tope';
+            }
+            showNotification(mensaje, { reintentar: function() {
+                _reintentos[clave] = { n: n + 1, t: Date.now() };
+                // El limitador de 1 s de showNotification se tragaría el «Reintentando…» y, peor, el RESULTADO del intento
+                // («✓ Conteo confirmado»): se libera antes y después para que la persona vea qué pasó.
+                _liberarLimitadorAvisos();
+                showNotification('🔄 Reintentando… (' + (n + 1) + ' de ' + REINTENTO_MAX + ')');
+                _liberarLimitadorAvisos();
+                return reintentar();
+            } });
+            return 'reintentable';
+        }
+        function _liberarLimitadorAvisos() { clearTimeout(notificationTimeout); notificationTimeout = null; }
+        /** Aviso del resultado de un reintento: siempre se ve (no lo para el limitador de 1 s). */
+        function avisoResultado(msg) { _liberarLimitadorAvisos(); showNotification(msg); }
+        window.avisoResultado = avisoResultado;
+        window.avisarErrorRecuperable = avisarErrorRecuperable;
+        window.errorRecuperable = errorRecuperable;
 
         // FASE 6 — El buscador del catálogo (Inicio y Productos) lo maneja
         // BusquedaUI (js/06-busqueda-ui.js). Antes esta función, por cada
@@ -1371,6 +1430,7 @@ document.body.appendChild(overlay);
             inventarioModalTotalVivo();
             modal.classList.remove('hidden');
             document.body.classList.add('modal-open');
+            _invPiePintar(); _invEnterHints(); _invAjustarTeclado();   // v5.62 (A1)
             setTimeout(() => {
                 // ETAPA 0/4 (auditoría UX) — "modal.querySelector('input, button')"
                 // encontraba SIEMPRE el primer <input> del DOM (inv_enteras),
@@ -1442,6 +1502,7 @@ document.body.appendChild(overlay);
             const product = products.find(p => p.id === inventarioModalProductId);
             renderAbiertaInput(0, idx, tieneConversion(product));
             inventarioModalTotalVivo();
+            _invEnterHints(); _invPieAlto();   // v5.62 (A1)
         }
 
         function removeAbiertaInModal(idx) {
@@ -1455,6 +1516,7 @@ document.body.appendChild(overlay);
             const product = products.find(p => p.id === inventarioModalProductId);
             vals.forEach((v, i) => renderAbiertaInput(v, i, tieneConversion(product)));
             inventarioModalTotalVivo();
+            _invEnterHints(); _invPieAlto();   // v5.62 (A1)
         }
 
         // ══════════════════════════════════════════════════════════════════════
@@ -1506,6 +1568,87 @@ document.body.appendChild(overlay);
             } catch (_) { /* el total en vivo nunca interrumpe la captura */ }
         }
 
+        // ══════════════════════════════════════════════════════════════════════
+        //  v5.62 (A1) — pie de captura fijo: «Siguiente: …», texto del botón según haya siguiente, el teclado
+        //  en pantalla y Enter para pasar de campo. SOLO presentación y foco: no cambia qué se guarda, ni el orden,
+        //  ni _siguienteProductoConteo, ni las validaciones de saveInventarioModal.
+        // ══════════════════════════════════════════════════════════════════════
+        function _invPiePintar() {
+            const sigEl = document.getElementById('inv_siguiente');
+            const txtEl = document.getElementById('inv_guardarTxt');
+            const sigId = inventarioModalProductId ? _siguienteProductoConteo(inventarioModalProductId) : null;
+            const prod = sigId ? products.find(p => p.id === sigId) : null;
+            const enConteo = !_reconteoEdicion && !_fvsEdicion && isAuditoriaMode && !!auditoriaAreaActiva;
+            if (sigEl) {
+                if (prod) sigEl.innerHTML = 'Siguiente: <b>' + escapeHtml(prod.name) + '</b>';
+                else sigEl.textContent = enConteo ? 'Es el último de la lista: al guardar se cierra.' : '';
+            }
+            // Sin siguiente (último de la lista, reconteo o corrección) el botón solo guarda: decir «y siguiente» engañaba.
+            if (txtEl) txtEl.textContent = prod ? 'Guardar y siguiente' : 'Guardar';
+            _invPieAlto();
+        }
+        /** Alto del pie → scroll-margin de los campos: al enfocar uno, queda por encima del pie y no detrás. */
+        function _invPieAlto() {
+            const caja = document.querySelector('#inventarioModal .inv-modal'), pie = document.getElementById('inv_pie');
+            if (caja && pie) caja.style.setProperty('--inv-pie-alto', (pie.offsetHeight + 12) + 'px');
+        }
+        /** enterkeyhint: «siguiente» en todos los campos visibles salvo el último («listo»). */
+        function _invEnterHints() {
+            const visibles = Array.from(document.querySelectorAll('#inventarioModal input.inv-modal__num'))
+                .filter(x => { const b = x.closest('#inv_bloqueBotella, #inv_bloqueCantidad'); return !b || b.style.display !== 'none'; });
+            visibles.forEach((x, i) => x.setAttribute('enterkeyhint', i + 1 < visibles.length ? 'next' : 'done'));
+        }
+        // Teclado en pantalla: en Android/iOS el teclado encoge el viewport VISUAL, no el del diseño, así que la hoja
+        // centrada en 100dvh quedaba detrás del teclado. Con el teclado abierto, la hoja se ajusta al área visible.
+        var _invOriginal = null;
+        function _invAjustarTeclado(vvPrueba) {
+            const modal = document.getElementById('inventarioModal');
+            const caja = modal && modal.querySelector('.inv-modal');
+            if (!modal || !caja) return false;
+            if (_invOriginal === null) _invOriginal = { mh: caja.style.maxHeight || '', pad: modal.style.padding || '' };
+            const vv = vvPrueba || window.visualViewport;
+            const abierto = !modal.classList.contains('hidden');
+            const teclado = !!(abierto && vv && (window.innerHeight - vv.height) > 120);
+            modal.classList.toggle('inv-modal--teclado', teclado);
+            if (teclado) {
+                modal.style.top = Math.max(0, vv.offsetTop || 0) + 'px';
+                modal.style.bottom = 'auto';
+                modal.style.height = vv.height + 'px';
+                modal.style.padding = '8px';
+                caja.style.maxHeight = Math.max(200, vv.height - 16) + 'px';
+            } else {
+                modal.style.top = ''; modal.style.bottom = ''; modal.style.height = '';
+                modal.style.padding = _invOriginal.pad;
+                caja.style.maxHeight = _invOriginal.mh;
+            }
+            if (abierto) _invPieAlto();
+            const a = document.activeElement;
+            if (teclado && a && caja.contains(a) && a.tagName === 'INPUT' && a.scrollIntoView) a.scrollIntoView({ block: 'nearest' });
+            return teclado;
+        }
+        (function() {
+            let pendiente = false;
+            const programar = function() { if (pendiente) return; pendiente = true; requestAnimationFrame(function() { pendiente = false; _invAjustarTeclado(); }); };
+            if (window.visualViewport) { window.visualViewport.addEventListener('resize', programar); window.visualViewport.addEventListener('scroll', programar); }
+            // Al enfocar un campo (después de que el teclado termina de abrir) se asegura que quede a la vista.
+            document.addEventListener('focusin', function(e) {
+                const t = e.target;
+                if (!t || t.tagName !== 'INPUT' || !t.closest || !t.closest('#inventarioModal')) return;
+                setTimeout(function() { if (document.activeElement === t && t.scrollIntoView) t.scrollIntoView({ block: 'nearest' }); }, 320);
+            });
+            // Enter pasa al siguiente campo; en el último cierra el teclado. NUNCA guarda: guardar sigue siendo un toque
+            // deliberado (con varias botellas abiertas, un Enter de más guardaría un conteo incompleto).
+            document.addEventListener('keydown', function(e) {
+                const t = e.target;
+                if (e.key !== 'Enter' || !t || t.tagName !== 'INPUT' || !t.closest || !t.closest('#inventarioModal')) return;
+                const campos = Array.from(document.querySelectorAll('#inventarioModal input.inv-modal__num')).filter(x => x.offsetParent !== null);
+                const i = campos.indexOf(t);
+                if (i === -1) return;
+                e.preventDefault();
+                if (i + 1 < campos.length) campos[i + 1].focus(); else t.blur();
+            });
+        })();
+
         /** Siguiente producto de la lista que se está contando (respeta búsqueda y filtros). */
         function _siguienteProductoConteo(idActual) {
             if (!idActual || _reconteoEdicion || !isAuditoriaMode || !auditoriaAreaActiva || _fvsEdicion) return null;
@@ -1545,6 +1688,7 @@ document.body.appendChild(overlay);
             _guardarYSiguiente = false;
             _fvsEdicion = null;
             disableAreaButtons(false);
+            _invAjustarTeclado();   // v5.62 (A1): devuelve la hoja a su sitio si se cerró con el teclado abierto
         }
 
         function saveInventarioModal() {

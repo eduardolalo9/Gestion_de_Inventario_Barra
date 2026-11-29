@@ -17,7 +17,9 @@ const s73 = leer('js/73-pedido-sugerido.js'), s93 = leer('js/93-ventas.js'), s94
 
 // ── Versión ──
 const ver = (/const APP_VERSION = '([\d.]+)'/.exec(sw) || [])[1];
-chk('★ APP_VERSION 5.61 y los ?v= de index.html iguales', ver === '5.61' && (idx.match(/\?v=5\.61\b/g) || []).length >= 50 && !/\?v=(?!5\.61\b)[\d.]+/.test(idx), ver);
+// v5.62: la comprobación pasa a «5.61 o posterior»; lo que importa es que APP_VERSION y TODOS los ?v= coincidan.
+const _vEsc61 = String(ver).replace(/\./g, '\\.');
+chk('★ APP_VERSION 5.61 o posterior y los ?v= de index.html iguales', (parseFloat(ver) >= 5.61) && (idx.match(new RegExp('\\?v=' + _vEsc61 + '\\b', 'g')) || []).length >= 50 && !new RegExp('\\?v=(?!' + _vEsc61 + '\\b)[\\d.]+').test(idx), ver);
 
 // ── Cálculos y exportaciones: el mismo código que v5.60 ──
 const extraer = (src, n) => { const i = src.indexOf('function ' + n + '('); if (i < 0) return null; const j = src.indexOf('\n        }\n', i); return src.slice(i, j + 10); };

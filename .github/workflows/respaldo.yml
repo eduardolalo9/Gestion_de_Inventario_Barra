@@ -28,15 +28,33 @@ name: Respaldo semanal de Firestore
 #  cada respaldo cifrado se copia TAMBIÉN a la carpeta «BarInventory-respaldos» de tu Drive y se VERIFICA (mismo tamaño). Sin el secreto, el
 #  paso avisa en el resumen del trabajo y todo lo demás sigue igual. Pasos para crearlo: herramientas/respaldo-externo.md
 #
-#  PARA RESTAURAR:
-#    gpg --batch --yes --passphrase "TU_PASSPHRASE" \
-#        --decrypt respaldo-AAAA-MM-DD.json.gpg > respaldo.json
+#  RAMA (v5.62): el cron de GitHub corre SIEMPRE sobre la rama por defecto del repositorio. Hasta el 28-nov-2026 era «main»,
+#  atrasada respecto a «produccion», y por eso los respaldos programados del 16 y el 23 de noviembre fallaron. La rama por
+#  defecto pasa a ser «produccion» (la que sirve GitHub Pages), y el primer paso comprueba en qué rama corre.
+#
+#  SI FALLA: se abre (o se comenta) un issue «⚠️ Falló el respaldo de Firestore» que menciona al dueño, así llega un correo.
+#  Cuando un respaldo posterior sale bien, ese issue se cierra solo.
+#
+#  INTEGRIDAD: el JSON lleva su huella SHA-256 (__integridad); antes de borrar el claro se descifra el .gpg y se compara byte
+#  a byte con el original; el resumen del trabajo guarda el SHA-256 del .gpg para comprobar después cualquier copia descargada.
+#
+#  PARA RESTAURAR: herramientas/restaurar-firestore.js (revisar → simular → restaurar; ensáyalo antes en el emulador).
+#  Pasos completos: herramientas/restaurar.md
 # ═══════════════════════════════════════════════════════════════════════════
 
 on:
   schedule:
     - cron: '17 9 * * 1'      # lunes 09:17 UTC (~03:17 hora de Monterrey)
   workflow_dispatch:           # y a mano cuando quieras, desde la pestaña Actions
+    inputs:
+      simular_fallo:
+        description: 'Prueba del aviso: falla a propósito ANTES de leer Firestore (no respalda nada)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write                # solo para abrir/cerrar el aviso de fallo
 
 concurrency:
   group: respaldo
@@ -46,9 +64,27 @@ jobs:
   respaldo:
     name: Copiar Firestore y cifrar
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30         # v5.62: el respaldo completo (2,695 documentos en nov-2026) crece con cada movimiento
 
     steps:
+      - name: Registrar inicio, rama y commit
+        run: |
+          {
+            echo "## Respaldo #${{ github.run_number }} — ${{ github.event_name }}"
+            echo "- Inicio: $(date -u '+%Y-%m-%d %H:%M:%S UTC') ($(TZ=America/Monterrey date '+%Y-%m-%d %H:%M') hora de Monterrey)"
+            echo "- Rama: ${{ github.ref_name }} · commit ${GITHUB_SHA::7}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "${{ github.ref_name }}" != "produccion" ]; then
+            echo "::warning::El respaldo programado corre en «${{ github.ref_name }}», no en «produccion». La rama por defecto del repositorio debería ser produccion."
+            echo "- ⚠️ El programado no corre en produccion" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Prueba del aviso de fallo (solo si se pidió)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.simular_fallo }}
+        run: |
+          echo "::error::Fallo SIMULADO a petición (simular_fallo). No se leyó Firestore ni se generó respaldo."
+          exit 1
+
       - name: Descargar el código
         uses: actions/checkout@v4
 
@@ -90,9 +126,20 @@ jobs:
             echo "Falta el secreto RESPALDO_PASSPHRASE"; exit 1
           fi
           for f in respaldos/*.json; do
+            claro=$(sha256sum "$f" | cut -d' ' -f1)
+            docs=$(node -e 'const r=require(process.argv[1]);const i=r.__integridad||{};console.log((i.documentos||0)+" documentos · "+(i.colecciones||0)+" colecciones · huella "+String(i.huella||"").slice(0,16))' "$PWD/$f")
             gpg --batch --yes --symmetric --cipher-algo AES256 \
                 --passphrase "$PASSPHRASE" "$f"
+            # Ida y vuelta: el .gpg se descifra y debe dar EXACTAMENTE el mismo JSON. Si no, no se guarda un respaldo ilegible.
+            vuelta=$(gpg --batch --quiet --passphrase "$PASSPHRASE" --decrypt "$f.gpg" | sha256sum | cut -d' ' -f1)
+            if [ "$claro" != "$vuelta" ]; then echo "::error::El .gpg no descifra al mismo contenido ($f)"; exit 1; fi
             rm -f "$f"          # el claro no sale nunca del runner
+            {
+              echo "### ✅ $(basename "$f").gpg"
+              echo "- $docs"
+              echo "- Cifrado AES-256 comprobado (descifra idéntico) · $(stat -c %s "$f.gpg") bytes"
+              echo "- SHA-256 del .gpg: \`$(sha256sum "$f.gpg" | cut -d' ' -f1)\`"
+            } >> "$GITHUB_STEP_SUMMARY"
           done
           ls -la respaldos/
 
@@ -118,7 +165,8 @@ jobs:
           umask 077
           printf '%s' "$RCLONE_CONF" > "$RUNNER_TEMP/rclone.conf"
           DESTINO="respaldo:BarInventory-respaldos"
-          rclone --config "$RUNNER_TEMP/rclone.conf" copy respaldos/ "$DESTINO" --include '*.gpg'
+          # --immutable: un respaldo que ya está en Drive NUNCA se reemplaza (cada archivo lleva fecha y hora en el nombre).
+          rclone --config "$RUNNER_TEMP/rclone.conf" copy respaldos/ "$DESTINO" --include '*.gpg' --immutable
           for f in respaldos/*.gpg; do
             n=$(basename "$f")
             local_size=$(stat -c %s "$f")
@@ -126,9 +174,40 @@ jobs:
             if [ -z "$remoto_size" ] || [ "$remoto_size" != "$local_size" ]; then
               echo "::error::La copia en Drive NO coincide ($n: local $local_size bytes, Drive ${remoto_size:-no existe})"; exit 1
             fi
-            echo "✅ $n copiado a Drive y verificado ($local_size bytes)" | tee -a "$GITHUB_STEP_SUMMARY"
+            # Además del tamaño, el contenido: rclone compara el MD5 que calcula Google Drive con el del archivo local.
+            if ! rclone --config "$RUNNER_TEMP/rclone.conf" check respaldos/ "$DESTINO" --one-way --include "$n" 2>/dev/null; then
+              echo "::error::La copia en Drive de $n no tiene el mismo contenido (MD5)"; exit 1
+            fi
+            echo "✅ $n copiado a Drive y verificado ($local_size bytes, MD5 igual)" | tee -a "$GITHUB_STEP_SUMMARY"
           done
 
       - name: Borrar la credencial del runner
         if: always()
         run: rm -f "$RUNNER_TEMP/cuenta.json" "$RUNNER_TEMP/rclone.conf"
+
+      - name: Resultado
+        if: always()
+        run: |
+          echo "- Fin: $(date -u '+%Y-%m-%d %H:%M:%S UTC') · resultado **${{ job.status }}**" >> "$GITHUB_STEP_SUMMARY"
+
+      # ── Aviso: GitHub manda correo al dueño del repositorio cuando se le menciona en un issue ──
+      - name: Avisar del fallo (issue «Falló el respaldo de Firestore»)
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TITULO="⚠️ Falló el respaldo de Firestore"
+          CUERPO="@${{ github.repository_owner }} el respaldo #${{ github.run_number }} (${{ github.event_name }}, rama ${{ github.ref_name }}) falló el $(date -u '+%Y-%m-%d %H:%M UTC'). Ese respaldo NO se guardó. Detalle: $RUN_URL"
+          N=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title Falló el respaldo de Firestore" --json number,title --jq "map(select(.title == \"$TITULO\")) | .[0].number // empty")
+          if [ -n "$N" ]; then gh issue comment "$N" --repo "$GITHUB_REPOSITORY" --body "$CUERPO"; else gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITULO" --body "$CUERPO"; fi
+
+      - name: Cerrar el aviso de fallo anterior si este salió bien
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TITULO="⚠️ Falló el respaldo de Firestore"
+          for N in $(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title Falló el respaldo de Firestore" --json number,title --jq "map(select(.title == \"$TITULO\")) | .[].number"); do
+            gh issue close "$N" --repo "$GITHUB_REPOSITORY" --comment "✅ Resuelto: el respaldo #${{ github.run_number }} del $(date -u '+%Y-%m-%d %H:%M UTC') salió bien."
+          done
