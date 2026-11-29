@@ -42,6 +42,7 @@ const contraste = (sel) => {
     const tag = w + 'px';
     const p = await (await nav.newContext({ viewport: { width: w, height: h }, hasTouch: w < 800 })).newPage();
     const errs = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)));
+    await p.addInitScript(() => { window.__csp = []; document.addEventListener('securitypolicyviolation', e => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI)); });
     await p.goto('http://127.0.0.1:' + PUERTO + '/index.html', { waitUntil: 'load' });
     await p.evaluate(async () => { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.unregister())); });
     await p.reload({ waitUntil: 'load' }); await p.waitForTimeout(800);
@@ -134,6 +135,15 @@ const contraste = (sel) => {
       const cn = await p.evaluate('(' + contraste.toString() + ')(".cnt-areas__btn:not(.cnt-areas__btn--on) .cnt-areas__nom")');
       chk(tag + ' · Tema ' + t + ': «Siguiente:» y los botones de área con contraste ≥ 4.5:1', [c, cb, ca, cn].every(x => x >= 4.5), JSON.stringify({ c, cb, ca, cn }));
     }
+    // ═══ 7 · A6, A7 y C1 ═══
+    const a6 = await p.evaluate(() => { const b = document.querySelector('.sbx__limpiar'); if (!b) return null; const r = b.getBoundingClientRect(), a = getComputedStyle(b, '::after'); return { w: r.width, alto: r.height + 2 * -parseFloat(a.top), ancho: r.width + 2 * -parseFloat(a.left), pos: a.position }; });
+    chk(tag + ' · A6: el botón «limpiar» del buscador mide 30 px pero su área táctil llega a 44 px (::after)', a6 && a6.pos === 'absolute' && a6.alto >= 44 && a6.ancho >= 44, JSON.stringify(a6));
+    await p.evaluate(() => { products = products.concat([5, 6, 7, 8, 9, 10].map(i => ({ id: 'X' + i, name: 'PRODUCTO ' + i, group: 'GRUPO LARGO NÚMERO ' + i, unit: 'PZA', conversion: 1, stockByArea: {} }))); activeTab = 'inicio'; renderTab(); });
+    await p.waitForTimeout(300);
+    const a7 = await p.evaluate(async () => { const w = document.querySelector('.grp-rail-wrap'), r = w && w.querySelector('.grp-rail'); if (!r) return null; const op = () => parseFloat(getComputedStyle(w, '::after').opacity); const desborda = r.scrollWidth > r.clientWidth + 1; r.scrollLeft = 0; await new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f))); const ini = op(); r.scrollLeft = r.scrollWidth; await new Promise(f => setTimeout(f, 120)); const fin = op(); return { desborda, ini, fin }; });
+    chk(tag + ' · A7: el desvanecido de la fila de grupos se ve solo mientras queda algo a la derecha', a7 && (a7.desborda ? (a7.ini > 0.9 && a7.fin < 0.1) : a7.ini < 0.1), JSON.stringify(a7));
+    const csp = (await p.evaluate(() => window.__csp)).filter(v => v !== 'script-src-attr inline');   // los onclick en línea los bloquea la CSP estricta A PROPÓSITO (v5.57): los ejecuta el despachador
+    chk(tag + ' · C1: con la CSP sin los 6 dominios viejos no se bloqueó ningún recurso (estilo, fuente, script o imagen) en conteo, hoja de captura e Inicio', csp.length === 0, csp.join(' | '));
     chk(tag + ' · Sin errores de JavaScript', errs.length === 0, errs.join(' | '));
     await p.close();
   }

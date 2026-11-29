@@ -354,7 +354,7 @@ html body .if-card__titulo { font-size: var(--d-fs-tit) !important; line-height:
 .if-pantalla.if-pantalla--compacta .bt-zona-peligro .bt { min-height: 44px; padding: 0 10px; font-size: var(--d-fs); border-width: 1px; border-radius: var(--d-radio-sm); }
 .if-pantalla.if-pantalla--compacta .audit-rename-btn { min-height: 44px; padding: 0 12px; font-size: var(--d-fs); border-width: 1px; border-radius: var(--d-radio-sm); }
 .if-pantalla.if-pantalla--compacta .audit-user-panel { padding: 6px 8px; gap: 8px; }
-.if-pantalla.if-pantalla--compacta .audit-user-avatar { width: 28px; height: 28px; font-size: 11px; }
+.if-pantalla.if-pantalla--compacta .audit-user-avatar { width: 28px; height: 28px; font-size: var(--d-fs-badge); }
 .if-pantalla.if-pantalla--compacta .if-area .audit-area-card { min-height: 56px; padding: 6px 10px; }
 .if-pantalla.if-pantalla--compacta .if-area .audit-area-icon { width: 28px; height: 28px; }
 .if-pantalla.if-pantalla--compacta .if-area .audit-area-name { font-size: var(--d-fs); }
@@ -915,3 +915,15 @@ html[data-theme="light"] #inventarioModal .inv-pie { background: var(--bg); }
 .cnt-areas__nom { max-width: 100%; font-size: var(--d-fs-sm); font-weight: 700; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
 .cnt-areas__n { font-size: var(--d-fs-badge); color: var(--txt-muted); }
 .cnt-areas__btn--ok .cnt-areas__n { color: var(--green); }
+
+/* ═══ v5.62 — Auditoría de pantallas 5.42–5.58 (A2/A3) y A6 ═══
+   Letra mínima de 12 px (D3-A) en los indicadores y distintivos de Físico vs Sistema y en el avance por persona del panel de
+   Inventario (medían 9.9–11.5 px). Los encabezados de grupo de FvS se tocan para plegar: 36 → 44 px. A6: el botón «limpiar»
+   del buscador común mide 30 px; su área táctil crece a 44 px con ::after sin cambiar su aspecto (igual que el «123», H8). */
+.fvs-kpi__etq, .fvs-kpi__sub, .fvs-kpi__val small, .fvs-badge,
+.uc-n, .uc-vivo, .uc-prog, .uc-pil__nom, .uc-pil__n, .uc-pil__ico, .audit-user-avatar { font-size: var(--d-fs-badge); }
+.fvs-t__gcab { min-height: 44px; }
+.sbx__limpiar::after { content: ''; position: absolute; inset: -7px; border-radius: 50%; }
+/* Conteo: el nombre del producto se cortaba con «…» en UNA línea (white-space: nowrap de estilos.css); en el conteo es lo que
+   distingue «… 700 ML» de «… 1 L». Ahora ocupa hasta 2 líneas completas antes de recortar. */
+.inv-card__name { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
