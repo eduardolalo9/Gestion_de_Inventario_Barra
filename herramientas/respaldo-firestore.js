@@ -46,8 +46,10 @@ const path = require('path');
 // index.html; se deja configurable por si algún día hay más de una barra.
 const DOC_PRINCIPAL = process.env.DOC_PRINCIPAL || 'barra-principal';
 
-// Colecciones de nivel raíz que no cuelgan de inventarioApp.
-const COLECCIONES_RAIZ = ['usuarios', 'roles', 'catalogo'];
+// Colecciones de nivel raíz que no cuelgan de inventarioApp. Se copian SIEMPRE (aunque estén vacías) y, además, cualquier otra
+// colección raíz que exista (db.listCollections()). v5.62: hasta aquí faltaba «recetario» (recetario/recetas, firestore.rules la declara
+// en la raíz): el Recetario no se respaldaba. El descubrimiento dinámico evita que una colección nueva vuelva a quedarse fuera.
+const COLECCIONES_RAIZ = ['usuarios', 'roles', 'catalogo', 'recetario'];
 
 // Tope de profundidad al bajar por subcolecciones. El árbol real llega a 3
 // niveles (inventarioApp → stockAreas → productos); 6 deja margen de sobra
@@ -124,7 +126,52 @@ async function copiarColeccion(ref, profundidad, cuenta) {
     return salida;
 }
 
-(async function principal() {
+/**
+ * Copia todo lo que la app guarda en Firestore. Devuelve { respaldo, cuenta }.
+ *   · inventarioApp/{DOC_PRINCIPAL} con todas sus subcolecciones (como siempre).
+ *   · inventarioAppOtros: cualquier OTRO documento de inventarioApp (hoy no debería haber; si aparece, no se pierde).
+ *   · raiz: COLECCIONES_RAIZ + toda colección raíz descubierta (salvo inventarioApp).
+ *   · __integridad: huella SHA-256 del contenido y conteos, para detectar después un archivo alterado o incompleto.
+ */
+async function generarRespaldo(db, opciones) {
+    const op = opciones || {};
+    const docPrincipal = op.docPrincipal || DOC_PRINCIPAL;
+    const log = op.log || function() {};
+    const cuenta = { documentos: 0, colecciones: 0 };
+    const respaldo = {
+        __version:   1,
+        __generado:  new Date().toISOString(),
+        __proyecto:  op.proyecto || null,
+        __emulador:  !!op.emulador,
+        __docPrincipal: docPrincipal,
+        __herramienta: 'respaldo-firestore.js (v5.62)',
+        inventarioApp: null,
+        inventarioAppOtros: [],
+        raiz: {}
+    };
+    log('  Copiando inventarioApp/' + docPrincipal + '…');
+    respaldo.inventarioApp = await copiarDocumento(db.collection('inventarioApp').doc(docPrincipal), 0, cuenta);
+
+    const otros = (await db.collection('inventarioApp').listDocuments()).filter(function(d) { return d.id !== docPrincipal; });
+    for (const d of otros) {
+        log('  Copiando inventarioApp/' + d.id + ' (documento adicional)…');
+        respaldo.inventarioAppOtros.push(await copiarDocumento(d, 0, cuenta));
+    }
+
+    const descubiertas = (await db.listCollections()).map(function(c) { return c.id; }).filter(function(id) { return id !== 'inventarioApp'; });
+    const raices = COLECCIONES_RAIZ.concat(descubiertas.filter(function(id) { return COLECCIONES_RAIZ.indexOf(id) === -1; }).sort());
+    for (const nombre of raices) {
+        log('  Copiando ' + nombre + '…');
+        respaldo.raiz[nombre] = await copiarColeccion(db.collection(nombre), 0, cuenta);
+    }
+    const { huellaContenido } = require('./verificar-respaldo');
+    respaldo.__integridad = { algoritmo: 'sha256', huella: huellaContenido(respaldo), documentos: cuenta.documentos, colecciones: cuenta.colecciones };
+    return { respaldo, cuenta };
+}
+
+module.exports = { serializar, copiarDocumento, copiarColeccion, generarRespaldo, COLECCIONES_RAIZ, DOC_PRINCIPAL };
+
+if (require.main === module) (async function principal() {
     // firebase-admin v13+ solo expone la API modular ('firebase-admin/app',
     // 'firebase-admin/firestore'); v11/v12 exponían admin.firestore(). Se
     // intenta la moderna y se cae a la antigua, para que el script no dependa
@@ -162,38 +209,22 @@ async function copiarColeccion(ref, profundidad, cuenta) {
     const db = getFirestore(app);
 
     const inicio = Date.now();
-    const cuenta = { documentos: 0, colecciones: 0 };
-
-    const respaldo = {
-        __version:   1,
-        __generado:  new Date().toISOString(),
-        __proyecto:  proyecto,
-        __emulador:  enEmulador,
-        __docPrincipal: DOC_PRINCIPAL,
-        inventarioApp: null,
-        raiz: {}
-    };
-
-    console.log('  Copiando inventarioApp/' + DOC_PRINCIPAL + '…');
-    respaldo.inventarioApp = await copiarDocumento(
-        db.collection('inventarioApp').doc(DOC_PRINCIPAL), 0, cuenta);
-
-    for (const nombre of COLECCIONES_RAIZ) {
-        console.log('  Copiando ' + nombre + '…');
-        respaldo.raiz[nombre] = await copiarColeccion(db.collection(nombre), 0, cuenta);
-    }
+    const { respaldo, cuenta } = await generarRespaldo(db, { proyecto: proyecto, emulador: enEmulador, log: console.log });
 
     const dirSalida = argumento('salida', 'respaldos');
     fs.mkdirSync(dirSalida, { recursive: true });
     const sello   = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-    const archivo = path.join(dirSalida, 'respaldo-' + sello + '.json');
-    fs.writeFileSync(archivo, JSON.stringify(respaldo, null, 1), 'utf8');
+    // Nunca se sobrescribe un respaldo: si ya existe uno con el mismo sello (dos corridas en el mismo segundo), se añade un sufijo.
+    let archivo = path.join(dirSalida, 'respaldo-' + sello + '.json');
+    for (let n = 2; fs.existsSync(archivo); n++) archivo = path.join(dirSalida, 'respaldo-' + sello + '-' + n + '.json');
+    fs.writeFileSync(archivo, JSON.stringify(respaldo, null, 1), { encoding: 'utf8', flag: 'wx' });
 
     const kb = Math.round(fs.statSync(archivo).size / 1024);
     console.log('\n  ✅ Respaldo escrito: ' + archivo);
     console.log('     ' + cuenta.documentos + ' documentos · ' + cuenta.colecciones +
                 ' colecciones · ' + kb + ' KB · ' +
-                ((Date.now() - inicio) / 1000).toFixed(1) + ' s\n');
+                ((Date.now() - inicio) / 1000).toFixed(1) + ' s');
+    console.log('     Huella SHA-256 del contenido: ' + respaldo.__integridad.huella + '\n');
 
     // Un respaldo vacío casi siempre significa credenciales del proyecto
     // equivocado, no una base de datos vacía. Falla ruidosamente: un
