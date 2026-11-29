@@ -126,11 +126,19 @@ async function copiarColeccion(ref, profundidad, cuenta) {
     const docs = await ref.listDocuments();
     const leidos = new Map();
     (await ref.get()).docs.forEach(function(s) { leidos.set(s.id, s); });
-    const salida = [];
-    for (const doc of docs) {
-        salida.push(await copiarDocumento(doc, profundidad, cuenta, leidos.get(doc.id) || null));
-    }
-    return salida;
+    // Lo lento es listCollections() (una llamada por documento): se hacen hasta CONCURRENCIA a la vez, y el resultado
+    // conserva el orden de listDocuments(), así que el archivo y su huella salen idénticos a los de la versión secuencial.
+    return mapaConcurrente(docs, CONCURRENCIA, function(doc) { return copiarDocumento(doc, profundidad, cuenta, leidos.get(doc.id) || null); });
+}
+
+const CONCURRENCIA = 12;
+/** map asíncrono con tope de tareas simultáneas; el resultado respeta el orden de entrada. */
+async function mapaConcurrente(lista, n, fn) {
+    const out = new Array(lista.length);
+    let i = 0;
+    async function trabajador() { while (i < lista.length) { const k = i++; out[k] = await fn(lista[k], k); } }
+    await Promise.all(Array.from({ length: Math.min(n, lista.length) }, trabajador));
+    return out;
 }
 
 /**
