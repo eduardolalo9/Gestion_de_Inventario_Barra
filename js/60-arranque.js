@@ -61,6 +61,9 @@
                         console.info('[Init] Datos cargados desde IDB (primario). LS queda como backup.');
                     } else {
                         loadFromLocalStorage();
+                        // v5.63 — recetas/compras/movimientos/ventas pueden vivir solo en IndexedDB (copia verificada):
+                        // se toman de ahí ANTES del _idbSaveAll() de abajo, que si no las pisaría con vacío.
+                        await _rellenarMovidasDesdeIDB(idbData);
                         if (idbLuceIncompleto) {
                             console.warn('[Init] IDB parecía más reciente pero tenía menos conteo propio (' +
                                 idbConteoSize + ' < ' + lsConteoSize + ' entradas) que LS — se prefirió LS para evitar pérdida de datos.');
@@ -72,6 +75,7 @@
                 } else {
                     // ── FASE 2: IDB vacío → cargar desde LS (secundario) ─────
                     loadFromLocalStorage();
+                    await _rellenarMovidasDesdeIDB(null);   // v5.63 — ver arriba
                     console.info('[Init] IDB vacío o sin datos. Cargando desde LS.');
 
                     // ── FASE 3: LS también vacío → intentar recuperación ──────

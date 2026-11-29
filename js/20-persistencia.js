@@ -440,12 +440,22 @@
                     ventasSemanaId:   ventasSemanaId,
                     ventasPeriodos:   ventasPeriodos
                 };
-                localStorage.setItem(key, JSON.stringify(snapshot));
-
-                const r = _rotarRespaldos(MAX_BACKUPS, MAX_BACKUPS_BYTES);
-                console.info('[Backup] Respaldo creado:', key,
-                    '(' + r.vivos + ' vigentes, ' + r.descartados + ' rotados, '
-                    + Math.round(r.bytes / 1024) + ' KB en total)');
+                // v5.63 — DEFECTO CORREGIDO: con el recetario real (≈ 1 M caracteres) un solo respaldo pesa más que el
+                // tope del lote (MAX_BACKUPS_BYTES), y _rotarRespaldos() lo borraba en el mismo instante en que se creaba:
+                // «antes de importar» no quedaba nada a lo que volver. Ahora el respaldo COMPLETO va a IndexedDB (otra
+                // cuota, de cientos de MB); en localStorage solo se guarda además si cabe en el lote sin desalojarse.
+                const texto = JSON.stringify(snapshot);
+                if (typeof _idbGuardarRespaldo === 'function') _idbGuardarRespaldo(key, snapshot, MAX_BACKUPS);
+                if ((key.length + texto.length) * 2 <= MAX_BACKUPS_BYTES) {
+                    localStorage.setItem(key, texto);
+                    const r = _rotarRespaldos(MAX_BACKUPS, MAX_BACKUPS_BYTES);
+                    console.info('[Backup] Respaldo creado:', key,
+                        '(IndexedDB + localStorage; ' + r.vivos + ' vigentes, ' + r.descartados + ' rotados, '
+                        + Math.round(r.bytes / 1024) + ' KB en total)');
+                } else {
+                    console.info('[Backup] Respaldo creado en IndexedDB:', key, '(' + Math.round(texto.length / 1024)
+                        + ' K caracteres: no cabe en el lote de localStorage, que lo habría borrado al rotar)');
+                }
                 return key;
             } catch (e) {
                 console.warn('[Backup] No se pudo crear respaldo:', e);
@@ -513,8 +523,21 @@
             if (!hasPermission('settings.update')) { showNotification('⚠️ No tienes permiso para restaurar respaldos'); return; }
             try {
                 const raw = localStorage.getItem(key);
-                if (!raw) { showNotification('❌ Respaldo no encontrado'); return; }
-                const data = JSON.parse(raw);
+                if (!raw) {
+                    // v5.63 — los respaldos grandes viven solo en IndexedDB (ver _crearBackupNombrado).
+                    if (typeof _idbLeerRespaldo === 'function') {
+                        _idbLeerRespaldo(key).then(function(d) { if (d) _confirmarRestauracion(d, key); else showNotification('❌ Respaldo no encontrado'); });
+                        return;
+                    }
+                    showNotification('❌ Respaldo no encontrado'); return;
+                }
+                _confirmarRestauracion(JSON.parse(raw), key);
+            } catch(e) {
+                showNotification('❌ Error al restaurar respaldo: ' + e.message);
+            }
+        }
+        function _confirmarRestauracion(data, key) {
+            try {
                 // v5.26 (hallazgo #3) — el aviso ahora dice TODO lo que trae el
                 // respaldo, no solo productos: quien restaura necesita saber que
                 // también va a pisar recetas/compras/ventas si el respaldo las trae.

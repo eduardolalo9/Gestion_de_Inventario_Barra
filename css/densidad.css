@@ -924,3 +924,6 @@ html[data-theme="light"] #inventarioModal .inv-pie { background: var(--bg); }
 .uc-n, .uc-vivo, .uc-prog, .uc-pil__nom, .uc-pil__n, .uc-pil__ico, .audit-user-avatar { font-size: var(--d-fs-badge); }
 .fvs-t__gcab { min-height: 44px; }
 .sbx__limpiar::after { content: ''; position: absolute; inset: -7px; border-radius: 50%; }
+
+/* v5.63 — Almacenamiento: estado normal sin el borde de advertencia de .pf-aviso */
+.pf-aviso--ok { border-color: var(--border-mid); }
