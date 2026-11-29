@@ -1496,7 +1496,7 @@ const firebaseConfig  = (ENTORNO === 'pruebas') ? FIREBASE_PRUEBAS : FIREBASE_PR
                 <label for="inv_enteras" class="inv-modal__etq"><i class="fa-solid fa-bottle" aria-hidden="true"></i> Botellas enteras</label>
                 <div class="inv-paso">
                     <button type="button" class="inv-paso__btn" onclick="inventarioModalPaso(-1)" aria-label="Quitar una botella entera"><i class="fa-solid fa-minus" aria-hidden="true"></i></button>
-                    <input type="text" id="inv_enteras" inputmode="numeric" value="0" oninput="_sanearEntradaEntero(this)" class="inv-modal__num">
+                    <input type="text" id="inv_enteras" inputmode="numeric" enterkeyhint="next" value="0" oninput="_sanearEntradaEntero(this)" class="inv-modal__num">
                     <button type="button" class="inv-paso__btn inv-paso__btn--mas" onclick="inventarioModalPaso(1)" aria-label="Agregar una botella entera"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
                 </div>
             </div>
@@ -1520,7 +1520,7 @@ const firebaseConfig  = (ENTORNO === 'pruebas') ? FIREBASE_PRUEBAS : FIREBASE_PR
                 <label for="inv_cantidadTotal" class="inv-modal__etq">
                     <i class="fa-solid fa-box" aria-hidden="true"></i> Cantidad total <span id="inv_cantidadUnidad" class="inv-modal__pista"></span>
                 </label>
-                <input type="text" id="inv_cantidadTotal" min="0" step="0.001" inputmode="decimal" value="0"
+                <input type="text" id="inv_cantidadTotal" min="0" step="0.001" inputmode="decimal" enterkeyhint="done" value="0"
                     oninput="_sanearEntradaDecimal(this)"
                     class="inv-modal__num">
                 <p class="inv-modal__ayuda">Admite decimales, con punto o coma. Ejemplos: 8.65 · 4,5 · 1.245</p>
@@ -1529,7 +1529,10 @@ const firebaseConfig  = (ENTORNO === 'pruebas') ? FIREBASE_PRUEBAS : FIREBASE_PR
             <!-- R1 (regla 16) — El selector "Motivo del cambio" se eliminó por completo.
                  El historial sigue registrando cada cambio, pero no se le pide al
                  bartender que justifique un conteo: frenaba la captura sin aportar. -->
-            <!-- v5.23 (diseño Conteo) — el total del área, en vivo mientras se escribe. -->
+            <!-- v5.23 (diseño Conteo) — el total del área, en vivo mientras se escribe.
+                 v5.62 (A1) — total, «Siguiente:» y el botón van juntos en un pie FIJO (sticky): con el teclado abierto o con
+                 varias abiertas, el total y Guardar siguen a la vista. -->
+            <div class="inv-pie" id="inv_pie">
             <div class="inv-total" id="inv_totalCard" aria-live="polite">
                 <div class="inv-total__txt">
                     <p class="inv-total__etq">Total del área</p>
@@ -1540,9 +1543,11 @@ const firebaseConfig  = (ENTORNO === 'pruebas') ? FIREBASE_PRUEBAS : FIREBASE_PR
                     <span class="inv-total__u" id="inv_totalUnidad">botellas</span>
                 </div>
             </div>
+            <p class="inv-pie__sig" id="inv_siguiente" aria-live="polite"></p>
             <div class="inv-modal__acciones">
-                <button type="button" onclick="inventarioGuardarYSiguiente()" class="inv-modal__btn inv-modal__btn--primario" id="inv_guardarBtn"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Guardar y siguiente</button>
+                <button type="button" onclick="inventarioGuardarYSiguiente()" class="inv-modal__btn inv-modal__btn--primario" id="inv_guardarBtn"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> <span id="inv_guardarTxt">Guardar y siguiente</span></button>
             </div>
+            </div><!-- /inv_pie -->
         </div>
     </div>
 
