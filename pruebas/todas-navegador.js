@@ -102,6 +102,7 @@ const PRUEBAS = [
     'prueba-v561-modulos-navegador.js', // v5.61 — Semana|Mes, Ordenar por ▾, tabla con selección por fila, ⋮ de Control de negativos, 3 Excel reales
     'prueba-v562-conteo-captura-navegador.js', // v5.62 — A1: pie fijo de captura, «Siguiente:», teclado en pantalla, Enter entre campos, cambio de área
     'prueba-v562-reintentos-navegador.js',     // v5.62 — B2: «Reintentar» conectado a la operación real, errores simulados, tope y definitivos
+    'prueba-v563-almacenamiento-navegador.js', // v5.63 — almacenamiento: límite real de localStorage, sin copia duplicada (verificada), respaldos en IndexedDB, aviso real
     'prueba-sheetjs-0203-navegador.js', // v5.59 — SheetJS 0.20.3 del propio origen: sin CDN, CSP estricta, Excel sin red (Service Worker)
 ];
 

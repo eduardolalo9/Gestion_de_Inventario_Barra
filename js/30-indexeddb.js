@@ -132,6 +132,53 @@ function _idbPruneSyncedQueue() {
             });
         }
 
+        // ── v5.63 — respaldos internos en IndexedDB (mismo almacén criticalData, claves «respaldo:<nombre>») ──
+        //  Sin cambio de esquema: no sube la versión de la base. Se conservan los maxN más recientes por `ts`.
+        function _idbListarRespaldos() {
+            if (!_idb) return Promise.resolve([]);
+            return new Promise(function(resolve) {
+                try {
+                    const req = _idb.transaction('criticalData', 'readonly').objectStore('criticalData').getAllKeys();
+                    req.onsuccess = function() {
+                        const claves = (req.result || []).filter(function(k) { return typeof k === 'string' && k.indexOf('respaldo:') === 0; });
+                        Promise.all(claves.map(function(k) { return _idbGet(k).then(function(d) {
+                            return { key: k.slice('respaldo:'.length), etiqueta: d && d.etiqueta || k, ts: d && d.ts || 0, origen: 'IndexedDB',
+                                     fecha: d && d.ts ? new Date(d.ts).toLocaleString('es-MX') : '—', productos: d && Array.isArray(d.products) ? d.products.length : 0,
+                                     recetas: d && Array.isArray(d.recetas) ? d.recetas.length : 0, compras: d && Array.isArray(d.compras) ? d.compras.length : 0 };
+                        }); })).then(function(l) { resolve(l.sort(function(a, b) { return b.ts - a.ts; })); });
+                    };
+                    req.onerror = function() { resolve([]); };
+                } catch (e) { resolve([]); }
+            });
+        }
+        function _idbLeerRespaldo(nombre) { return _idbGet('respaldo:' + nombre); }
+        function _idbGuardarRespaldo(nombre, datos, maxN) {
+            if (!_idb) return Promise.resolve(false);
+            return _idbSet('respaldo:' + nombre, datos).then(function() {
+                return _idbListarRespaldos();
+            }).then(function(l) {
+                const sobran = l.slice(maxN || 10);
+                if (!sobran.length) return true;
+                return new Promise(function(resolve) {
+                    try {
+                        const tx = _idb.transaction('criticalData', 'readwrite');
+                        sobran.forEach(function(x) { tx.objectStore('criticalData').delete('respaldo:' + x.key); });
+                        tx.oncomplete = function() { resolve(true); };
+                        tx.onerror = tx.onabort = function() { resolve(true); };
+                    } catch (e) { resolve(true); }
+                });
+            });
+        }
+        /** Todos los respaldos internos: los de IndexedDB y los (pequeños) de localStorage, el más reciente primero. */
+        async function listarBackupsTodos() {
+            const idb = await _idbListarRespaldos();
+            const ls = (typeof listarBackups === 'function' ? listarBackups() : []).map(function(b) { return Object.assign({ origen: 'localStorage' }, b); });
+            const vistos = {}; const todos = [];
+            idb.concat(ls).forEach(function(b) { if (!vistos[b.key]) { vistos[b.key] = true; todos.push(b); } });
+            return todos.sort(function(a, b) { return b.ts - a.ts; });
+        }
+        window.listarBackupsTodos = listarBackupsTodos;
+
         // ── IDB: operaciones sobre los stores v2 ─────────────────────────────
 
         /**
@@ -695,6 +742,143 @@ function _idbPruneSyncedQueue() {
             return items.slice(0, n);
         }
 
+        // ══════════════════════════════════════════════════════════════════════
+        //  v5.63 — ALMACENAMIENTO MEDIDO DE VERDAD
+        //  localStorage no se mide en bytes: Chromium (el Chrome del HONOR) admite 5,242,880 CARACTERES por origen,
+        //  clave + valor (medido con Chromium real: prueba-v563-almacenamiento-navegador.js). El aviso de hasta la 5.62
+        //  contaba 2 bytes por carácter y lo comparaba con 5 MB, así que marcaba 100 % con el almacén a la MITAD
+        //  («99 %» ≈ 50 % real). estimateStorageUsed() se conserva (lo usa el diagnóstico); el aviso usa esta medida.
+        // ══════════════════════════════════════════════════════════════════════
+        const LS_CAPACIDAD_CARACTERES = 5 * 1024 * 1024;
+        const LS_AVISO_FRACCION = 0.8;          // se avisa al 80 % REAL: ahí sí hay riesgo de que un guardado no quepa
+        function estimateStorageChars() {
+            let total = 0;
+            try {
+                for (let i = 0; i < localStorage.length; i++) {
+                    const k = localStorage.key(i);
+                    total += k.length + (localStorage.getItem(k) || '').length;
+                }
+            } catch (_) {}
+            return total;
+        }
+        function _topStorageKeysCaracteres(n) {
+            const items = [];
+            try {
+                for (let i = 0; i < localStorage.length; i++) {
+                    const k = localStorage.key(i);
+                    // Todas las claves del ORIGEN cuentan para el mismo límite: en GitHub Pages, otras apps publicadas en
+                    // el mismo dominio comparten este localStorage. Se nombran aparte («otros datos del sitio»).
+                    const propia = k.indexOf('inventarioApp_') === 0;
+                    items.push({ nombre: propia ? k.slice('inventarioApp_'.length) : 'otros datos del sitio («' + k.slice(0, 24) + '»)', propia: propia, caracteres: k.length + (localStorage.getItem(k) || '').length });
+                }
+            } catch (_) {}
+            items.sort(function(a, b) { return b.caracteres - a.caracteres; });
+            return items.slice(0, n);
+        }
+
+        // ══════════════════════════════════════════════════════════════════════
+        //  v5.63 — SIN LA COPIA DUPLICADA EN localStorage
+        //  recetas, compras, movimientos y ventas se guardaban DOS veces en el dispositivo: completas en IndexedDB
+        //  (_idbSaveAll, la fuente principal al arrancar) y otra vez en localStorage (≈ 1.4 M caracteres solo entre
+        //  recetas y compras). Además viven en la nube (recetario/recetas, compras/{id}, ventas/{periodo}).
+        //  Regla de cero pérdida: la copia de localStorage de una de estas claves se quita SOLO después de leer de
+        //  IndexedDB el valor recién guardado y comprobar que su texto JSON es idéntico al que hay en memoria. Si la
+        //  lectura falla o no coincide (IndexedDB no disponible, lleno, otra pestaña), se vuelve a escribir en
+        //  localStorage como siempre. Al arrancar, lo que falte en localStorage se toma de IndexedDB ANTES de guardar.
+        // ══════════════════════════════════════════════════════════════════════
+        const LS_SOLO_IDB = ['recetas', 'compras', 'movimientos', 'ventas', 'ventasPeriodos'];
+        let _lsLigero = false;                 // true: IndexedDB tiene, verificado, lo mismo que la memoria
+        const _textoVerificado = {};
+        function _valorMovida(k) {
+            if (k === 'recetas')        return (typeof recetas        !== 'undefined') ? recetas        : [];
+            if (k === 'compras')        return (typeof compras        !== 'undefined') ? compras        : [];
+            if (k === 'movimientos')    return (typeof movimientos    !== 'undefined') ? movimientos    : [];
+            if (k === 'ventas')         return (typeof ventas         !== 'undefined') ? ventas         : [];
+            if (k === 'ventasPeriodos') return (typeof ventasPeriodos !== 'undefined') ? ventasPeriodos : [];
+            return null;
+        }
+        function _asignarMovida(k, v) {
+            if (k === 'recetas')        { recetas = v; if (typeof _migrarRecetasNomenclatura === 'function') _migrarRecetasNomenclatura(recetas); }
+            else if (k === 'compras')        compras = v;
+            else if (k === 'movimientos')    movimientos = v;
+            else if (k === 'ventas')         ventas = v;
+            else if (k === 'ventasPeriodos') ventasPeriodos = v;
+        }
+        let _verificandoMovidas = Promise.resolve();
+        /** Tras el guardado en IndexedDB: verifica clave por clave y solo entonces quita la copia de localStorage. */
+        function _verificarMovidas(pIdb) {
+            _verificandoMovidas = _verificandoMovidas.then(function() { return pIdb; }).then(async function() {
+                let todo = !!_idb;
+                for (const k of LS_SOLO_IDB) {
+                    const texto = JSON.stringify(_valorMovida(k));
+                    // Una verificación anterior solo vale con IndexedDB disponible: sin él, la copia de localStorage se conserva.
+                    let ok = !!_idb && _textoVerificado[k] === texto;
+                    if (!ok && _idb) {
+                        const enIdb = await _idbGet(k);
+                        ok = enIdb !== null && JSON.stringify(enIdb) === texto;
+                    }
+                    if (ok) {
+                        _textoVerificado[k] = texto;
+                        try { localStorage.removeItem('inventarioApp_' + k); } catch (_) {}
+                    } else {
+                        todo = false;
+                        delete _textoVerificado[k];
+                        try { localStorage.setItem('inventarioApp_' + k, texto); } catch (e) { console.warn('[LS] No cupo la copia de ' + k + ' (sigue en memoria y en IndexedDB):', e); }
+                    }
+                }
+                _lsLigero = todo;
+                try { localStorage.setItem('inventarioApp_lsLigero', todo ? String(Date.now()) : '0'); } catch (_) {}
+                return todo;
+            }).catch(function(e) { console.warn('[LS] Verificación de copias falló; se conserva localStorage:', e); _lsLigero = false; return false; });
+            return _verificandoMovidas;
+        }
+        /** Arranque: lo que ya no está en localStorage se toma de IndexedDB (aunque tenga más de 60 días). */
+        async function _rellenarMovidasDesdeIDB(idbData) {
+            const rellenadas = [];
+            for (const k of LS_SOLO_IDB) {
+                let enLs = null;
+                try { enLs = localStorage.getItem('inventarioApp_' + k); } catch (_) {}
+                if (enLs !== null) continue;                    // localStorage trae su copia: manda la lógica de siempre
+                let v = idbData && Array.isArray(idbData[k]) ? idbData[k] : null;
+                if (!v) v = await _idbGet(k);
+                if (Array.isArray(v)) { _asignarMovida(k, v); rellenadas.push(k + ' (' + v.length + ')'); }
+            }
+            if (rellenadas.length) console.info('[Init] Tomado de IndexedDB (sin copia en localStorage): ' + rellenadas.join(', '));
+            return rellenadas;
+        }
+        window._rellenarMovidasDesdeIDB = _rellenarMovidasDesdeIDB;
+
+        /**
+         * v5.63 — estado REAL del almacenamiento, para la pantalla «Almacenamiento» y el aviso.
+         * Cada cifra dice de dónde sale; lo que el navegador no informa se devuelve como null (nunca se inventa).
+         */
+        async function estadoAlmacenamiento() {
+            const ls = estimateStorageChars();
+            const r = {
+                localStorage: { caracteres: ls, capacidad: LS_CAPACIDAD_CARACTERES, fraccion: ls / LS_CAPACIDAD_CARACTERES, claves: _topStorageKeysCaracteres(5), ligero: _lsLigero },
+                origen: null, desglose: null, cacheApp: null,
+                indexedDB: !!_idb,
+                pendientes: { cola: Array.isArray(typeof _syncQueue !== 'undefined' ? _syncQueue : null) ? _syncQueue.filter(function(e) { return e && e.estado === 'pendiente'; }).length : null,
+                              conteoSinSubir: (function() { try { return localStorage.getItem('inventarioApp_auditSyncPending') === '1'; } catch (_) { return null; } })() },
+                enLinea: typeof navigator !== 'undefined' ? navigator.onLine : null
+            };
+            try {
+                if (navigator.storage && navigator.storage.estimate) {
+                    const e = await navigator.storage.estimate();
+                    r.origen = { usado: e.usage, cuota: e.quota };
+                    if (e.usageDetails) r.desglose = e.usageDetails;   // solo Chromium: indexedDB, caches, serviceWorkerRegistrations…
+                }
+            } catch (_) {}
+            try {
+                if (typeof caches !== 'undefined') {
+                    const nombres = await caches.keys();
+                    r.cacheApp = { nombres: nombres, n: nombres.length };
+                }
+            } catch (_) {}
+            return r;
+        }
+        window.estadoAlmacenamiento = estadoAlmacenamiento;
+
         // HOTFIX 4.22 — movimientos es una caché DERIVADA, no una fuente de
         // verdad: _asientosDesdeCompra() (js/88-compras.js) la reconstruye por
         // completo desde `compras` en cualquier momento, y
@@ -754,7 +938,7 @@ function _idbPruneSyncedQueue() {
             // LocalStorage escribe después como capa secundaria de compatibilidad.
             // Si LS falla por cuota, IDB ya tiene los datos seguros.
             // ══════════════════════════════════════════════════════════════════
-            _idbSaveAll(); // Fire-and-forget: IDB principal, LS secundario
+            const _pIdb = _idbSaveAll(); // IDB principal, LS secundario (v5.63: la promesa se usa para verificar las copias)
 
             // ── FIX-PRIORITY: Entradas ordenadas por PRIORIDAD CRÍTICA.
             // Si el almacenamiento se llena, los datos más importantes se salvan primero.
@@ -824,35 +1008,31 @@ function _idbPruneSyncedQueue() {
             const nowMs = Date.now();
             entries.push(['inventarioApp_lastModified', String(nowMs)]);
 
-            // Advertir si nos acercamos al límite (solo una vez por sesión)
-            //
-            // HOTFIX 4.22 — antes decía "Exporta y limpia historiales" sin
-            // decir cuál: mandaba al botón de Historial de Inventarios aunque
-            // la clave pesada fuera otra (ver _movimientosRecortar). Ahora
-            // nombra la(s) clave(s) real(es) y su peso, y aclara que no hay
-            // riesgo de pérdida porque esto es solo el respaldo local
-            // secundario — lo que de verdad importa ya está en IDB y la nube.
-            if (!_lsQuotaWarned) {
-                let used = estimateStorageUsed();
-                if (used > LS_WARN_BYTES) {
-                    // HOTFIX 4.25 — antes esto era solo un aviso de texto. Ahora,
-                    // antes de mostrarlo, aprieta de inmediato el tope de
-                    // respaldos rotativos (la causa más grande y más fácil de
-                    // liberar sin perder nada: ver _liberarEspacioEmergencia).
-                    // La mayoría de las veces esto solo ya baja el uso bajo el
-                    // umbral — por eso se recalcula `used` después.
-                    const liberados = typeof _liberarEspacioEmergencia === 'function'
-                        ? _liberarEspacioEmergencia() : 0;
-                    if (liberados > 0) used = estimateStorageUsed();
+            // v5.63 — recetas, compras, movimientos y ventas: si IndexedDB ya tiene, VERIFICADO, lo mismo que la memoria,
+            // no se escribe la segunda copia en localStorage (ver LS_SOLO_IDB). Si no hay verificación, se escribe como siempre.
+            if (_lsLigero) {
+                const _soloIdb = {};
+                LS_SOLO_IDB.forEach(function(k) { _soloIdb['inventarioApp_' + k] = true; });
+                for (let i = entries.length - 1; i >= 0; i--) if (_soloIdb[entries[i][0]]) entries.splice(i, 1);
+            }
 
-                    if (used > LS_WARN_BYTES) {
+            // Aviso de almacenamiento (una vez por sesión). v5.63: se mide en CARACTERES contra la capacidad real de
+            // localStorage (5,242,880) y solo avisa al 80 % REAL. Antes «99 %» era en realidad ≈ 50 %: contaba 2 bytes por
+            // carácter contra 5 MB (ver LS_CAPACIDAD_CARACTERES). Antes de avisar se intenta liberar lo seguro: rotar los
+            // respaldos internos viejos (que además ya viven en IndexedDB) y quitar las copias duplicadas verificadas.
+            if (!_lsQuotaWarned) {
+                let usados = estimateStorageChars();
+                if (usados > LS_CAPACIDAD_CARACTERES * LS_AVISO_FRACCION) {
+                    const liberados = typeof _liberarEspacioEmergencia === 'function' ? _liberarEspacioEmergencia() : 0;
+                    if (liberados > 0) usados = estimateStorageChars();
+                    if (usados > LS_CAPACIDAD_CARACTERES * LS_AVISO_FRACCION) {
                         _lsQuotaWarned = true;
-                        const top = _topStorageKeys(2)
-                            .map(function(x) { return x.nombre + ': ' + Math.round(x.bytes / 1024) + ' KB'; })
+                        const top = _topStorageKeysCaracteres(2)
+                            .map(function(x) { return x.nombre + ' ≈ ' + Math.round(x.caracteres / 1024) + ' KB'; })
                             .join(', ');
-                        showNotification('⚠️ Almacenamiento local al ' + Math.round(used / (5*1024*1024) * 100) + '%'
-                            + (top ? ' (' + top + ')' : '') + '. Tus datos están a salvo (nube + respaldo interno);'
-                            + ' avisa para liberar espacio pronto.');
+                        showNotification('⚠️ El respaldo local del navegador está al ' + Math.round(usados / LS_CAPACIDAD_CARACTERES * 100)
+                            + ' % de su límite de 5 MB' + (top ? ' (' + top + ')' : '') + '. Tus datos están a salvo en IndexedDB y en la nube; '
+                            + 'no borres nada. Más → Sistema → Almacenamiento muestra el detalle.');
                     }
                 }
             }
@@ -946,6 +1126,8 @@ function _idbPruneSyncedQueue() {
                     saveToLocalStorage._syncTimer = setTimeout(() => syncToCloud(), 900);
                 }
             }
+            // v5.63 — terminado el guardado en IndexedDB, se verifican las copias y solo entonces se quita la de localStorage.
+            _verificarMovidas(_pIdb);
             // BUG-4 FIX: eliminada llamada redundante a _saveConteoToIDB() que
             // existía aquí. _idbSaveAll() al inicio de esta función ya cubre
             // todos los datos (incluyendo conteos). Doble escritura innecesaria.

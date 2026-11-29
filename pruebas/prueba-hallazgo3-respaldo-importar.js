@@ -64,7 +64,8 @@ const codigo =
     extraerConst(persSrc, 'MAX_BACKUPS_BYTES') + '\n' +
     extraerFuncion(persSrc, '_rotarRespaldos') + '\n' +
     extraerFuncion(persSrc, '_crearBackupNombrado') + '\n' +
-    extraerFuncion(persSrc, 'restaurarBackup');
+    extraerFuncion(persSrc, 'restaurarBackup') + '\n' +
+    extraerFuncion(persSrc, '_confirmarRestauracion');   // v5.63: restaurarBackup delega la confirmación (sirve también a respaldos de IndexedDB)
 
 function montar(ctx) {
     return new Function('ctx', 'with (ctx) {' + codigo + `

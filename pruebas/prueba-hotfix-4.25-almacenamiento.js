@@ -215,7 +215,7 @@ chk('★ El guardado YA NO corta el resto de claves si una falla por cuota (brea
 chk('El aviso de cuota llama a _liberarEspacioEmergencia antes de mostrar el texto',
     (function() {
         const iLib = save.indexOf('_liberarEspacioEmergencia');
-        const iAviso = save.indexOf('Almacenamiento local al');
+        const iAviso = Math.max(save.indexOf('Almacenamiento local al'), save.indexOf('respaldo local del navegador'));   // v5.63: texto nuevo del aviso
         return iLib >= 0 && iAviso >= 0 && iLib < iAviso;
     })());
 

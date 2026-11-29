@@ -176,8 +176,9 @@ chk('saveToLocalStorage() llama a _movimientosRecortar() ANTES de _idbSaveAll()'
     ordenOk, 'recortar@' + save.indexOf('_movimientosRecortar()') + ' idb@' + save.indexOf('_idbSaveAll()'));
 chk('★ El aviso de cuota ya no manda genéricamente a "Exporta y limpia historiales"',
     !/Exporta y limpia historiales/.test(saveSinComentarios), saveSinComentarios.slice(0, 0));
-chk('★ El aviso de cuota nombra la(s) clave(s) real(es) vía _topStorageKeys',
-    /_topStorageKeys\(2\)/.test(save) && /x\.nombre/.test(save));
+// v5.63: el aviso mide en caracteres (límite real de localStorage) con _topStorageKeysCaracteres; la intención es la misma.
+chk('★ El aviso de cuota nombra la(s) clave(s) real(es) vía _topStorageKeys / _topStorageKeysCaracteres',
+    /_topStorageKeys(Caracteres)?\(2\)/.test(save) && /x\.nombre/.test(save));
 chk('El aviso aclara que no hay riesgo de pérdida (nube + respaldo interno)',
     /a salvo/.test(save));
 
