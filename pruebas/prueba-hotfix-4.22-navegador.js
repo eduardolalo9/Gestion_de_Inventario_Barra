@@ -64,14 +64,16 @@ const PUERTO = process.env.PUERTO || '8080';
     // Relleno deliberado para cruzar el umbral de aviso (4 MB) de forma
     // determinista, sin depender de cuánto haya acumulado la app hasta
     // ahora. 2 300 000 caracteres × 2 bytes (UTF-16) ≈ 4.4 MB.
-    localStorage.setItem('inventarioApp_pruebaRelleno', 'x'.repeat(2300000));
+    // v5.63: el aviso mide el límite REAL (5,242,880 caracteres) y salta al 80 %: con 2.3 M caracteres (≈ 44 %) ya no debe
+    // avisar (ese era el falso «99 %»). Se rellena hasta ≈ 86 % real.
+    localStorage.setItem('inventarioApp_pruebaRelleno', 'x'.repeat(4500000));
     saveToLocalStorage();
     const toast = document.getElementById('toastMessage');
     const texto = toast ? toast.textContent : '';
     localStorage.removeItem('inventarioApp_pruebaRelleno'); // limpieza: no es dato real
     return { texto, warned: _lsQuotaWarned };
   });
-  chk('★ El aviso se disparó (cruzó el umbral de 4 MB)', r3.warned === true, JSON.stringify(r3));
+  chk('★ El aviso se disparó (cruzó el 80 % del límite real de localStorage)', r3.warned === true, JSON.stringify(r3));
   chk('★ …y ya NO manda genéricamente a "Exporta y limpia historiales"',
       !/Exporta y limpia historiales/.test(r3.texto), r3.texto);
   chk('★ …sino que nombra la clave real y su peso en KB',

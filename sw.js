@@ -106,6 +106,7 @@ const WARM_URLS = [
     './js/53-papelera.js?v=' + APP_VERSION,         // v5.19
     './js/54-sync-vivo.js?v=' + APP_VERSION,        // v5.22
     './js/56-mi-perfil.js?v=' + APP_VERSION,        // v5.34
+    './js/57-almacenamiento.js?v=' + APP_VERSION,   // v5.63 — pantalla Almacenamiento
     './js/60-arranque.js?v=' + APP_VERSION,
     './js/70-conversion-render.js?v=' + APP_VERSION,
     './js/71-posicion-conteo.js?v=' + APP_VERSION,  // v5.17
