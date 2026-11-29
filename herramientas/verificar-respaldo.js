@@ -58,7 +58,9 @@ function analizar(r, opciones) {
     if (!r.raiz || !Array.isArray(r.raiz.recetario)) avisos.push('El respaldo no incluye la colección «recetario» (los respaldos anteriores a v5.62 no la copiaban).');
     if (!resumen.total) graves.push('El respaldo no trae NINGÚN documento.');
     if (!(resumen.secciones.usuarios > 0)) graves.push('No trae usuarios: sin ellos no se podría volver a entrar tras restaurar.');
-    ESPERADAS.forEach(function(k) { if (!(resumen.secciones['inventarioApp/' + k] > 0)) avisos.push('La sección «' + k + '» está vacía (normal solo si aún no se usa).'); });
+    // v5.62 — compras y movimientos (y otras) viven en la RAÍZ de Firestore, no bajo inventarioApp: se buscan en los dos sitios.
+    ESPERADAS.forEach(function(k) { if (!(resumen.secciones['inventarioApp/' + k] > 0) && !(resumen.secciones[k] > 0)) avisos.push('La sección «' + k + '» está vacía (normal solo si aún no se usa).'); });
+    ['compras', 'movimientos'].forEach(function(k) { if (r.raiz && !Array.isArray(r.raiz[k]) && r.__integridad === undefined) avisos.push('El respaldo no incluye la colección raíz «' + k + '» (los respaldos anteriores a v5.62 no la copiaban).'); });
     Object.keys(raiz && raiz.subcolecciones || {}).forEach(function(k) { /* truncados */
         (subs[k] || []).forEach(function(d) { if (d && d.__truncado) avisos.push('Documento truncado por profundidad: ' + d.__ruta); });
     });

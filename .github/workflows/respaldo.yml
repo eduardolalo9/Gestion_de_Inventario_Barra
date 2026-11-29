@@ -64,7 +64,7 @@ jobs:
   respaldo:
     name: Copiar Firestore y cifrar
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30         # v5.62: el respaldo completo (2,695 documentos en nov-2026) crece con cada movimiento
 
     steps:
       - name: Registrar inicio, rama y commit

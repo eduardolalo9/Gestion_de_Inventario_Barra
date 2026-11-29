@@ -58,9 +58,13 @@ const vaciarEmulador = () => new Promise((ok, mal) => { const [h, p] = HOST.spli
   lote.set(db.collection('roles').doc('bartender'), { permissions: { 'inventory.count': true } });
   lote.set(db.collection('catalogo').doc('productos'), { lista: [{ id: 'p1', nombre: 'Ron ficticio 750 ml' }, { id: 'p2', nombre: 'Tequila ficticio' }] });
   lote.set(db.collection('recetario').doc('recetas'), { recetas: [{ nombre: 'Mojito ficticio', ingredientes: [{ id: 'p1', ml: 60 }] }] });
+  // Como en producción: compras, movimientos e historialCambios son colecciones RAÍZ (hasta v5.61 el respaldo no las copiaba)
+  lote.set(db.collection('compras').doc('rc1'), { total: 812.25, proveedor: 'Proveedor raíz ficticio', fecha: ts });
+  lote.set(db.collection('movimientos').doc('rm1'), { tipo: 'salida', cantidad: 2.5, producto: 'p1' });
+  lote.set(db.collection('historialCambios').doc('h1'), { cambio: 'ficticio' });
   lote.set(db.collection('zzzColeccionVieja').doc('x'), { obsoleto: true });
   await lote.commit();
-  const SEMBRADOS = 20;   // documentos existentes (stockAreas/almacen no existe como documento)
+  const SEMBRADOS = 23;   // documentos existentes (stockAreas/almacen no existe como documento)
 
   // ═══ 1 · El respaldo real (herramientas/respaldo-firestore.js) ═══
   const dirResp = path.join(TMP, 'respaldos');
@@ -70,6 +74,7 @@ const vaciarEmulador = () => new Promise((ok, mal) => { const [h, p] = HOST.spli
   chk('★ El respaldo del emulador se genera (sale con 0)', rr.status === 0, (rr.stderr || rr.stdout || '').slice(-300));
   if (!resp) return fin();
   chk('★ v5.62: el respaldo ahora incluye «recetario» (antes se perdía) y lo cuenta', Array.isArray(resp.raiz.recetario) && resp.raiz.recetario.length === 1 && resp.raiz.recetario[0].datos.recetas[0].nombre === 'Mojito ficticio');
+  chk('★ v5.62: el respaldo incluye las colecciones RAÍZ compras, movimientos e historialCambios (antes se perdían)', ['compras', 'movimientos', 'historialCambios'].every(c => Array.isArray(resp.raiz[c]) && resp.raiz[c].length === 1));
   chk('El respaldo descubre colecciones raíz nuevas (zzzColeccionVieja) y otros documentos de inventarioApp (otra-barra)', Array.isArray(resp.raiz.zzzColeccionVieja) && resp.inventarioAppOtros.length === 1 && resp.inventarioAppOtros[0].__id === 'otra-barra');
   chk('★ El respaldo trae su huella SHA-256 y el conteo exacto (' + SEMBRADOS + ' documentos)', resp.__integridad && resp.__integridad.huella === huellaContenido(resp) && resp.__integridad.documentos === SEMBRADOS, JSON.stringify(resp.__integridad));
   const an = analizar(resp, { permitirEmulador: true });
@@ -81,7 +86,7 @@ const vaciarEmulador = () => new Promise((ok, mal) => { const [h, p] = HOST.spli
   // ═══ 2 · Revisar sin conectarse a nada ═══
   const rev = herr(['--respaldo', fJson], ENV_SIN_EMU);
   chk('★ Revisar NO necesita emulador ni credenciales: sale con 0 y muestra integridad verificada, total y secciones', rev.status === 0 && /Integridad: verificada/.test(rev.stdout) && new RegExp(SEMBRADOS + ' documentos en total').test(rev.stdout) && /recetario/.test(rev.stdout), rev.stdout.slice(-500) + rev.stderr);
-  chk('Compatibilidad con el esquema actual: la colección que firestore.rules no declara (zzzColeccionVieja) se OMITE y se avisa', /zzzColeccionVieja/.test(rev.stdout) && /se OMITEN/.test(rev.stdout) && /A restaurar: 19 documentos · omitidos 1/.test(rev.stdout), (rev.stdout.match(/A restaurar[^\n]*/) || [''])[0]);
+  chk('Compatibilidad con el esquema actual: la colección que firestore.rules no declara (zzzColeccionVieja) se OMITE y se avisa', /zzzColeccionVieja/.test(rev.stdout) && /se OMITEN/.test(rev.stdout) && /A restaurar: 22 documentos · omitidos 1/.test(rev.stdout), (rev.stdout.match(/A restaurar[^\n]*/) || [''])[0]);
   chk('Revisar no escribe nada en disco (ni registro ni JSON)', !fs.existsSync(path.join(TMP, 'restauraciones')) && !fs.existsSync(REG));
   const ls = herr(['--listar', dirResp], ENV_SIN_EMU);
   chk('--listar muestra los respaldos disponibles con documentos e integridad', ls.status === 0 && (ls.stdout.match(/integridad verificada/g) || []).length === 2, ls.stdout);
@@ -137,7 +142,7 @@ const vaciarEmulador = () => new Promise((ok, mal) => { const [h, p] = HOST.spli
 
   // ═══ 7 · Simular: dice exactamente qué haría y no escribe ═══
   const sim = herr(['--respaldo', fJson, '--simular']);
-  chk('★ Simular: 5 por crear · 2 distintos · 12 ya iguales', sim.status === 0 && /Plan: 5 por crear \(no existen\) · 2 distintos · 12 ya iguales/.test(sim.stdout), (sim.stdout.match(/Plan:[^\n]*/) || [sim.stdout.slice(-300) + sim.stderr])[0]);
+  chk('★ Simular: 5 por crear · 2 distintos · 15 ya iguales', sim.status === 0 && /Plan: 5 por crear \(no existen\) · 2 distintos · 15 ya iguales/.test(sim.stdout), (sim.stdout.match(/Plan:[^\n]*/) || [sim.stdout.slice(-300) + sim.stderr])[0]);
   chk('Simular nombra los documentos distintos (c1 y p1)', /distinto: inventarioApp\/barra-principal\/compras\/c1/.test(sim.stdout) && /distinto: inventarioApp\/barra-principal\/stockAreas\/almacen\/productos\/p1/.test(sim.stdout));
   chk('★ Simular no escribió nada (el destino quedó idéntico)', huellaContenido(await estado()) === huellaContenido(danado));
 
@@ -151,7 +156,7 @@ const vaciarEmulador = () => new Promise((ok, mal) => { const [h, p] = HOST.spli
   const f1 = herr(['--respaldo', fJson, '--restaurar', '--modo', 'faltantes', '--registro', REG, '--confirmar', FRASE]);
   const tras1 = docsDe(await estado()), orig = docsDe(resp);
   const r1 = registros().pop();
-  chk('★ Faltantes: sale con 0, crea los 5 que faltaban y verifica 17/17 idénticos', f1.status === 0 && r1.escritos.creados === 5 && r1.escritos.sobrescritos === 0 && r1.verificacion.identicos === 17 && r1.resultado === 'completada y verificada', f1.stdout.slice(-400) + f1.stderr + JSON.stringify(r1 && r1.escritos));
+  chk('★ Faltantes: sale con 0, crea los 5 que faltaban y verifica 20/20 idénticos', f1.status === 0 && r1.escritos.creados === 5 && r1.escritos.sobrescritos === 0 && r1.verificacion.identicos === 20 && r1.resultado === 'completada y verificada', f1.stdout.slice(-400) + f1.stderr + JSON.stringify(r1 && r1.escritos));
   chk('Faltantes recuperó recetario, inv-2, el chunk c0, u-bar y el documento principal', ['recetario/recetas', 'inventarioApp/barra-principal/inventories/inv-2', 'inventarioApp/barra-principal/inventories/inv-1/snapshotChunks/c0', 'usuarios/u-bar', 'inventarioApp/barra-principal'].every(k => tras1[k] === orig[k]));
   chk('★ Faltantes NO sobrescribió lo modificado (c1 sigue en 1, p1 en -4) ni tocó lo posterior (c-nueva)', JSON.parse(tras1['inventarioApp/barra-principal/compras/c1']).total === 1 && JSON.parse(tras1['inventarioApp/barra-principal/stockAreas/almacen/productos/p1']).cantidad === -4 && !!tras1['inventarioApp/barra-principal/compras/c-nueva']);
   chk('★ Antes de escribir sacó un respaldo previo del destino (con c1 = 1), para poder deshacer', r1.respaldoPrevio && fs.existsSync(r1.respaldoPrevio.archivo) && r1.respaldoPrevio.documentos === nDanado && JSON.parse(fs.readFileSync(r1.respaldoPrevio.archivo, 'utf8')).inventarioApp.subcolecciones.compras.find(d => d.__id === 'c1').datos.total === 1);
@@ -164,9 +169,9 @@ const vaciarEmulador = () => new Promise((ok, mal) => { const [h, p] = HOST.spli
   // ═══ 11 · Modo completo: además sobrescribe lo distinto; nunca borra ═══
   const f2 = herr(['--respaldo', fJson, '--restaurar', '--modo', 'completo', '--registro', REG, '--confirmar', FRASE]);
   const tras2 = docsDe(await estado()); const r2 = registros().pop();
-  chk('★ Completo: sale con 0, sobrescribe los 2 distintos y verifica 19/19 idénticos', f2.status === 0 && r2.escritos.sobrescritos === 2 && r2.escritos.creados === 0 && r2.verificacion.identicos === 19, f2.stdout.slice(-300) + f2.stderr);
+  chk('★ Completo: sale con 0, sobrescribe los 2 distintos y verifica 22/22 idénticos', f2.status === 0 && r2.escritos.sobrescritos === 2 && r2.escritos.creados === 0 && r2.verificacion.identicos === 22, f2.stdout.slice(-300) + f2.stderr);
   const noOmitidos = Object.keys(orig).filter(k => !/^zzzColeccionVieja\//.test(k));
-  chk('★ Tras completo, los 19 documentos del respaldo son IDÉNTICOS en el destino', noOmitidos.length === 19 && noOmitidos.every(k => tras2[k] === orig[k]), noOmitidos.filter(k => tras2[k] !== orig[k]).join());
+  chk('★ Tras completo, los 22 documentos del respaldo son IDÉNTICOS en el destino', noOmitidos.length === 22 && noOmitidos.every(k => tras2[k] === orig[k]), noOmitidos.filter(k => tras2[k] !== orig[k]).join());
   chk('★ Nunca borra: el documento posterior al respaldo (c-nueva) sigue ahí', !!tras2['inventarioApp/barra-principal/compras/c-nueva']);
   const f3 = herr(['--respaldo', fJson, '--restaurar', '--modo', 'completo', '--registro', REG, '--confirmar', FRASE]);
   chk('Repetir la restauración no escribe nada (todo ya coincide)', f3.status === 0 && /No hay nada que escribir/.test(f3.stdout));
@@ -182,9 +187,9 @@ const vaciarEmulador = () => new Promise((ok, mal) => { const [h, p] = HOST.spli
   const vacio = Object.keys(docsDe(await estado())).length;
   const f5 = herr(['--respaldo', fJson, '--restaurar', '--modo', 'faltantes', '--registro', REG, '--confirmar', FRASE]);
   const tras5 = docsDe(await estado()); const r5 = registros().pop();
-  chk('★ DESASTRE: con el destino vacío (0 documentos), la restauración recrea los 19 y los verifica 19/19 idénticos', vacio === 0 && f5.status === 0 && r5.escritos.creados === 19 && r5.verificacion.identicos === 19 && noOmitidos.every(k => tras5[k] === orig[k]), vacio + ' ' + f5.stdout.slice(-300) + f5.stderr);
+  chk('★ DESASTRE: con el destino vacío (0 documentos), la restauración recrea los 22 y los verifica 22/22 idénticos', vacio === 0 && f5.status === 0 && r5.escritos.creados === 22 && r5.verificacion.identicos === 22 && noOmitidos.every(k => tras5[k] === orig[k]), vacio + ' ' + f5.stdout.slice(-300) + f5.stderr);
   const final = await estado();
-  chk('★ Tras el desastre, un respaldo nuevo del destino da el mismo contenido que el original (salvo la colección obsoleta omitida)', (() => { const a = docsDe(final); return Object.keys(a).length === 19 && Object.keys(a).every(k => a[k] === orig[k]); })());
+  chk('★ Tras el desastre, un respaldo nuevo del destino da el mismo contenido que el original (salvo la colección obsoleta omitida)', (() => { const a = docsDe(final); return Object.keys(a).length === 22 && Object.keys(a).every(k => a[k] === orig[k]); })());
   fin();
 })().catch(e => { chk('La prueba terminó sin excepciones', false, e && e.stack); fin(); });
 

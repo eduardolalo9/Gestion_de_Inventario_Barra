@@ -90,8 +90,9 @@ function serializar(valor) {
 }
 
 /** Baja recursivamente un documento con todas sus subcolecciones. */
-async function copiarDocumento(ref, profundidad, cuenta) {
-    const snap = await ref.get();
+async function copiarDocumento(ref, profundidad, cuenta, snapPrevio) {
+    // v5.62 — si la colección ya trajo el documento en una sola lectura (copiarColeccion), se usa esa; si no, se lee.
+    const snap = snapPrevio || await ref.get();
     const nodo = {
         __id:    ref.id,
         __ruta:  ref.path,
@@ -115,13 +116,19 @@ async function copiarDocumento(ref, profundidad, cuenta) {
     return nodo;
 }
 
-/** Baja una colección entera, documento por documento. */
+/**
+ * Baja una colección entera. v5.62: los datos se leen con UNA consulta por colección (antes, una lectura por documento:
+ * con 2,695 documentos el respaldo tardaba 217 s y crecía con cada movimiento). listDocuments() sigue mandando: es lo que
+ * encuentra los documentos «fantasma» (solo subcolecciones). Un documento que aparezca entre las dos lecturas se lee aparte.
+ */
 async function copiarColeccion(ref, profundidad, cuenta) {
     cuenta.colecciones++;
     const docs = await ref.listDocuments();
+    const leidos = new Map();
+    (await ref.get()).docs.forEach(function(s) { leidos.set(s.id, s); });
     const salida = [];
     for (const doc of docs) {
-        salida.push(await copiarDocumento(doc, profundidad, cuenta));
+        salida.push(await copiarDocumento(doc, profundidad, cuenta, leidos.get(doc.id) || null));
     }
     return salida;
 }
