@@ -10,7 +10,7 @@
     <!-- FIX #1: CSP movida ANTES de cualquier <script> para que el navegador
          aplique la política desde el inicio de la evaluación del documento.
          Una CSP después de scripts ya ejecutados no los restringe retroactivamente. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.tailwindcss.com https://www.gstatic.com https://kit.fontawesome.com https://use.fontawesome.com 'sha256-kxtTiIjmHzIS5yFYCfiG9fDNggCEhD1OCu3RxSNXrfA=' 'sha256-wO+3kolobLseyFvE3XPrGFVjtRfuTG5c57UxkSh4Pac=' 'sha256-WnGqCuYi3WDipjo4rfmbdpovHjtN9jj+Duq6iu5mQEo=' 'sha256-f8Y/EaIzXUFVrugLetuUtuqxzgXiSAEh/c2NDiy8w+M='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.tailwindcss.com https://cdnjs.cloudflare.com https://use.fontawesome.com https://kit.fontawesome.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com https://use.fontawesome.com https://kit.fontawesome.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://firestore.googleapis.com https://securetoken.googleapis.com https://identitytoolkit.googleapis.com https://firebase.googleapis.com https://storage.googleapis.com; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com 'sha256-kxtTiIjmHzIS5yFYCfiG9fDNggCEhD1OCu3RxSNXrfA=' 'sha256-wO+3kolobLseyFvE3XPrGFVjtRfuTG5c57UxkSh4Pac=' 'sha256-WnGqCuYi3WDipjo4rfmbdpovHjtN9jj+Duq6iu5mQEo=' 'sha256-/4xYZgsQp/AGN7BAc9hX2rp47jCAfN+1zsT2N1mKWQc='; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://firestore.googleapis.com https://securetoken.googleapis.com https://identitytoolkit.googleapis.com https://firebase.googleapis.com https://storage.googleapis.com; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; ">
     <link rel="manifest" href="manifest.json">
     <meta name="mobile-web-app-capable" content="yes">
     <!-- FIX-iOS: apple-mobile-web-app-capable activa modo standalone en iPhone/iPad -->
@@ -756,8 +756,11 @@ const firebaseConfig  = (ENTORNO === 'pruebas') ? FIREBASE_PRUEBAS : FIREBASE_PR
                 // FIX-ANDROID: experimentalForceLongPolling:true es OBLIGATORIO para el APK de Capacitor —
                 // Android WebView bloquea WebSockets y sin este flag Firestore queda sin conexión en silencio.
                 // FIX-DATA: ignoreUndefinedProperties evita crash al serializar campos undefined en migraciones.
+                // v5.62 (C2): merge:true conserva el host y ssl que ya trae la instancia (los mismos de siempre) y quita el
+                // aviso «You are overriding the original host». No cambia la caché, la persistencia ni la sincronización.
                 try {
                     _db.settings({
+                        merge:                        true,
                         cacheSizeBytes:               firebase.firestore.CACHE_SIZE_UNLIMITED,
                         experimentalForceLongPolling: true,
                         ignoreUndefinedProperties:    true

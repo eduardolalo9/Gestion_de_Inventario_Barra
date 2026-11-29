@@ -23,7 +23,8 @@ chk('El cálculo es idempotente y no acumula hashes viejos al recalcular (siempr
 const laxa = aplicarCspLaxa(html);
 chk('La política «laxa» (solo para probar el modo «sombra») lleva \'unsafe-inline\' y NINGÚN hash (con hashes el navegador ignoraría \'unsafe-inline\')', leerPolitica(laxa).tieneUnsafeInline && leerPolitica(laxa).hashes.length === 0);
 chk('El resto de la política se conserva: default-src, object-src none, base-uri self, form-action self, worker-src self', /default-src 'self'/.test(pol.politica) && /object-src 'none'/.test(pol.politica) && /base-uri 'self'/.test(pol.politica) && /form-action 'self'/.test(pol.politica) && /worker-src 'self'/.test(pol.politica));
-chk('Los hosts de script permitidos no crecieron: self + tailwind + gstatic (Firebase) + fontawesome', pol.scriptSrc.replace(/'sha256-[^']+'/g, '').trim().split(/\s+/).sort().join(' ') === "'self' https://cdn.tailwindcss.com https://kit.fontawesome.com https://use.fontawesome.com https://www.gstatic.com");
+// v5.62 (C1) — tailwind y fontawesome salieron de la política: los dos son archivos locales desde la 4.24 y nada los pedía.
+chk('Los hosts de script permitidos no crecieron: solo self + gstatic (SDK de Firebase); v5.62 quitó tailwind y fontawesome', pol.scriptSrc.replace(/'sha256-[^']+'/g, '').trim().split(/\s+/).sort().join(' ') === "'self' https://www.gstatic.com");
 chk('(decisión documentada) style-src conserva \'unsafe-inline\': hay estilos en línea por toda la app y un estilo no ejecuta código', /style-src[^;]*'unsafe-inline'/.test(pol.politica));
 chk('Cada script en línea es UN script real (ningún comentario HTML ni etiqueta arrastrada dentro del bloque)', bloques.every(b => !/<!--|<\/?script/i.test(b)));
 
