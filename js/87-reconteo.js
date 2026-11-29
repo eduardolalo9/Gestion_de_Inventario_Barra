@@ -658,7 +658,7 @@
                     await _rcColeccion().doc(copia.id).set(_rcDocParaNube(copia));
                 } catch (err) {
                     console.error('[Reconteo] Error al reabrir:', err);
-                    showNotification('❌ No se pudo reabrir — revisa la conexión');
+                    if (typeof avisarErrorRecuperable === 'function') avisarErrorRecuperable('❌ No se pudo reabrir — revisa la conexión', 'reconteo:' + id, function() { return reconteoReabrir(id); }, err); else showNotification('❌ No se pudo reabrir — revisa la conexión');
                     return;
                 }
                 _reconteoActivo = copia;

@@ -309,8 +309,19 @@
             }
 
             updateCloudSyncBadge('error');
-            showNotification('\u26a0\ufe0f ' + nombre + ' no se pudo subir a la nube. '
-                + 'Sigue guardado en el dispositivo y se reintentar\u00e1.');
+            var _msgSubida = '\u26a0\ufe0f ' + nombre + ' no se pudo subir a la nube. '
+                + 'Sigue guardado en el dispositivo y se reintentar\u00e1.';
+            // v5.62 (B2) — «Reintentar» sube el valor que hay AHORA en el dispositivo (no uno viejo) con la misma
+            // sincronización versionada: si otro aparato lo cambió, sale «conflicto», nunca se pisa.
+            if (typeof avisarErrorRecuperable === 'function') avisarErrorRecuperable(_msgSubida, 'conteo:' + prodId + '|' + area, function() {
+                var cur = (typeof inventarioConteo === 'object' && inventarioConteo[prodId] && inventarioConteo[prodId][area]) || null;
+                if (!cur) return;
+                updateCloudSyncBadge('syncing');
+                return syncConteoProductoAtomico(prodId, area, cur.enteras || 0, (cur.abiertas || []).slice())
+                    .then(function(r) { _avisarResultadoConteo(r, prodId, area); })
+                    .catch(function(e) { _avisarResultadoConteo({ ok: false, motivo: 'excepcion', error: e }, prodId, area); });
+            }, res && res.error);
+            else showNotification(_msgSubida);
         }
 
         function showNotification(message, opciones) {
@@ -325,8 +336,9 @@
             // se anuncia como alerta. «Reintentar» solo aparece si quien avisa
             // pasa un manejador real (opciones.reintentar); nunca se inventa.
             // El texto sigue en #toastMessage, igual que antes.
-            const esError = message.startsWith('❌');
             const reintentar = (opciones && typeof opciones.reintentar === 'function') ? opciones.reintentar : null;
+            // v5.62 (B2): un aviso con «Reintentar» (aunque empiece por ⚠️) se queda a la vista como un error, con su botón.
+            const esError = message.startsWith('❌') || !!reintentar;
             toast.setAttribute('role', esError ? 'alert' : 'status');
             toast.setAttribute('aria-live', esError ? 'assertive' : 'polite');
             toast.classList.toggle('toast--error', esError);
@@ -366,6 +378,53 @@
             if (reintentar) boton('Reintentar', null, () => { if (usado) return; usado = true; cerrar(); try { reintentar(); } catch (e) { console.error('[Aviso] Reintentar falló:', e); } });
             boton('✕', 'Cerrar aviso', cerrar);
         }
+
+        // ══════════════════════════════════════════════════════════════════════
+        //  v5.62 (B2) — REINTENTOS REALES. avisarErrorRecuperable(mensaje, clave, reintentar, error) muestra el aviso de
+        //  siempre (MISMO texto) con «Reintentar», que repite LA MISMA operación: la misma función con los mismos
+        //  argumentos, con sus mismas confirmaciones, candados y comprobaciones de estado. Por eso no duplica: cada una
+        //  ya es atómica (transacción o lote) o comprueba el estado antes de escribir, igual que cuando la persona la
+        //  vuelve a lanzar a mano. Reglas:
+        //   · Solo con un error RECUPERABLE (red, servidor no disponible, tiempo agotado). Uno DEFINITIVO (permiso
+        //     denegado, dato inválido, no existe, el estado cambió) se avisa igual pero sin botón: reintentar no lo arregla.
+        //   · El botón es de un solo uso y hay un tope de REINTENTO_MAX intentos seguidos por operación (la cuenta vuelve
+        //     a cero a los 2 minutos); al llegar al tope se pide revisar la conexión o avisar, sin ofrecer otro intento.
+        //   · Nada se descarta: lo pendiente sigue guardado en el dispositivo mientras tanto.
+        // ══════════════════════════════════════════════════════════════════════
+        var REINTENTO_MAX = 3, _reintentos = {};
+        var _ERRORES_RECUPERABLES = ['unavailable', 'deadline-exceeded', 'resource-exhausted', 'aborted', 'internal', 'unknown', 'cancelled'];
+        function errorRecuperable(e) {
+            const c = e && e.code ? String(e.code).replace(/^firestore\//, '') : '';
+            if (_ERRORES_RECUPERABLES.indexOf(c) !== -1) return true;
+            if (c) return false;          // permission-denied, invalid-argument, not-found, failed-precondition, already-exists…
+            return true;                  // sin código: fallo de red o tiempo agotado → recuperable
+        }
+        function avisarErrorRecuperable(mensaje, clave, reintentar, error) {
+            const previo = _reintentos[clave];
+            if (previo && Date.now() - previo.t > 120000) delete _reintentos[clave];
+            const n = _reintentos[clave] ? _reintentos[clave].n : 0;
+            if (error && !errorRecuperable(error)) { showNotification(mensaje); return 'definitivo'; }
+            if (n >= REINTENTO_MAX) {
+                showNotification(mensaje + ' — ya se reintentó ' + n + ' veces. Revisa la conexión o avisa al administrador; lo guardado en el dispositivo no se pierde.');
+                return 'tope';
+            }
+            showNotification(mensaje, { reintentar: function() {
+                _reintentos[clave] = { n: n + 1, t: Date.now() };
+                // El limitador de 1 s de showNotification se tragaría el «Reintentando…» y, peor, el RESULTADO del intento
+                // («✓ Conteo confirmado»): se libera antes y después para que la persona vea qué pasó.
+                _liberarLimitadorAvisos();
+                showNotification('🔄 Reintentando… (' + (n + 1) + ' de ' + REINTENTO_MAX + ')');
+                _liberarLimitadorAvisos();
+                return reintentar();
+            } });
+            return 'reintentable';
+        }
+        function _liberarLimitadorAvisos() { clearTimeout(notificationTimeout); notificationTimeout = null; }
+        /** Aviso del resultado de un reintento: siempre se ve (no lo para el limitador de 1 s). */
+        function avisoResultado(msg) { _liberarLimitadorAvisos(); showNotification(msg); }
+        window.avisoResultado = avisoResultado;
+        window.avisarErrorRecuperable = avisarErrorRecuperable;
+        window.errorRecuperable = errorRecuperable;
 
         // FASE 6 — El buscador del catálogo (Inicio y Productos) lo maneja
         // BusquedaUI (js/06-busqueda-ui.js). Antes esta función, por cada

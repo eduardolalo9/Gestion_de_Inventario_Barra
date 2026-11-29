@@ -826,7 +826,7 @@
                 } catch (e) {
                     parsed.existentes = { semanaId: previa.semanaId, estado: 'error', periodos: [],
                         mensaje: 'No se pudo comprobar en el servidor qué fechas ya están cargadas. No se guardó nada.' };
-                    showNotification('❌ Sin comprobación del servidor no se importa. No se guardó nada.');
+                    if (typeof avisarErrorRecuperable === 'function') avisarErrorRecuperable('❌ Sin comprobación del servidor no se importa. No se guardó nada.', 'importarVentas', function() { return confirmarImportacionVentas(); }, e); else showNotification('❌ Sin comprobación del servidor no se importa. No se guardó nada.');
                     renderTab();
                     return;
                 }

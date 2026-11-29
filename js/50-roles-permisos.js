@@ -2406,10 +2406,11 @@ function exportToExcelConDatos(modo, conteoData, productsList, fileName, areasOv
                             estadoPermiso:   'RECHAZADO',
                             motivo:          String(err && err.code || err)
                         });
-                        showNotification('❌ No se pudieron guardar los permisos — ' +
+                        var _msgPerm = '❌ No se pudieron guardar los permisos — ' +
                                          (err && err.code === 'permission-denied'
                                             ? 'el servidor rechazó el cambio'
-                                            : 'revisa la conexión'));
+                                            : 'revisa la conexión');
+                        if (typeof avisarErrorRecuperable === 'function') avisarErrorRecuperable(_msgPerm, 'permisos', function() { return permGuardar(); }, err); else showNotification(_msgPerm);
                     }
                 }
             );
