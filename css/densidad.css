@@ -924,6 +924,3 @@ html[data-theme="light"] #inventarioModal .inv-pie { background: var(--bg); }
 .uc-n, .uc-vivo, .uc-prog, .uc-pil__nom, .uc-pil__n, .uc-pil__ico, .audit-user-avatar { font-size: var(--d-fs-badge); }
 .fvs-t__gcab { min-height: 44px; }
 .sbx__limpiar::after { content: ''; position: absolute; inset: -7px; border-radius: 50%; }
-/* Conteo: el nombre del producto se cortaba con «…» en UNA línea (white-space: nowrap de estilos.css); en el conteo es lo que
-   distingue «… 700 ML» de «… 1 L». Ahora ocupa hasta 2 líneas completas antes de recortar. */
-.inv-card__name { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
