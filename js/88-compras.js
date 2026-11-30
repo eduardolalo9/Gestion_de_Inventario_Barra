@@ -303,6 +303,7 @@
                 return;
             }
             res.innerHTML = _comprasResumenHtml();
+            if (typeof comprasMenuSincronizar === 'function') comprasMenuSincronizar();   // v5.65 — ⋮ solo con rango de fechas
             var pv = document.getElementById('cp-prov-wrap');
             if (pv) pv.innerHTML = _comprasSelectorProveedor();
             var lim = document.getElementById('cp-rango-limpiar');
@@ -1499,13 +1500,83 @@
             return (typeof fechaISOLocal === 'function') ? fechaISOLocal(new Date()) : new Date().toISOString().slice(0, 10);
         }
 
+        // ══════════════════════════════════════════════════════════════════════
+        //  v5.65 — FECHA DE INGRESO = FECHA DEL DOCUMENTO, AUTOMÁTICA (pedido de
+        //  Eduardo, 30-nov-2026): «al importar, que coloque en automático la
+        //  fecha del documento, con opción de modificarla».
+        //  ────────────────────────────────────────────────────────────────────
+        //  parsed.fechaIngresoModo:
+        //    'documento' — (lo que hace la importación al leer el archivo) cada
+        //                  entrada usa la fecha de SU documento SAP: un archivo
+        //                  puede traer varios documentos de días distintos.
+        //    'manual'    — la persona eligió una fecha: se aplica a TODAS las
+        //                  entradas del archivo (el comportamiento de v5.27).
+        //  Sin el campo (pendientes armados antes de v5.65 o por las pruebas) se
+        //  comporta como 'manual': nada cambia para ellos.
+        //  Las reglas no cambian: fecha real, nunca futura; una entrada sin fecha
+        //  reconocible sigue bloqueada; `fecha` (SAP) y `semanaId` no se tocan.
+        // ══════════════════════════════════════════════════════════════════════
+
+        function _comprasModoDocumento(parsed) { return !!parsed && parsed.fechaIngresoModo === 'documento'; }
+
+        /** Fecha de ingreso que se guardará para la entrada `g` del archivo. */
+        function comprasFechaIngresoGrupo(parsed, g) {
+            if (_comprasModoDocumento(parsed)) return (g && g.fecha) || '';
+            return (parsed && parsed.fechaIngreso) || '';
+        }
+
+        /** Fechas de documento distintas de las entradas con fecha válida, ordenadas. */
+        function comprasFechasDocumento(parsed) {
+            var vistas = {};
+            (parsed && parsed.grupos ? parsed.grupos : []).forEach(function(g) {
+                if (g && !g.fechaInvalida && g.fecha) vistas[g.fecha] = true;
+            });
+            return Object.keys(vistas).sort();
+        }
+
+        /** Pone la importación en modo «fecha del documento». */
+        function comprasAplicarFechaDocumento(parsed) {
+            if (!parsed) return parsed;
+            var f = comprasFechasDocumento(parsed);
+            parsed.fechaIngresoModo = 'documento';
+            // Con una sola fecha, el campo la muestra; con varias, cada tarjeta muestra la suya.
+            parsed.fechaIngreso = f.length === 1 ? f[0] : '';
+            return parsed;
+        }
+
+        /**
+         * Valida las fechas de ingreso de lo que se va a importar.
+         * Modo 'documento': la de cada entrada importable. Si no: la única elegida.
+         */
+        function comprasValidarFechasImportacion(parsed, hoyISO) {
+            if (!_comprasModoDocumento(parsed)) return comprasValidarFechaIngreso(parsed && parsed.fechaIngreso, hoyISO);
+            var malas = _comprasGruposImportables(parsed).filter(function(g) {
+                return !comprasValidarFechaIngreso(g.fecha, hoyISO).ok;
+            });
+            if (!malas.length) return { ok: true, error: null };
+            return { ok: false, error: malas.length === 1
+                ? 'El documento ' + (malas[0].docSap || malas[0].folio || '') + ' tiene fecha futura o inválida: elige la fecha de ingreso.'
+                : malas.length + ' documentos tienen fecha futura o inválida: elige la fecha de ingreso.' };
+        }
+
         function comprasCambiarFechaIngreso(valor) {
             if (!_comprasImportPendiente) return;
-            _comprasImportPendiente.fechaIngreso = String(valor || '').trim();
+            var v = String(valor || '').trim();
+            // v5.65 — borrar el campo regresa a la fecha de cada documento.
+            if (!v && _comprasImportPendiente.fechaIngresoModo) { comprasAplicarFechaDocumento(_comprasImportPendiente); renderTab(); return; }
+            if (_comprasImportPendiente.fechaIngresoModo) _comprasImportPendiente.fechaIngresoModo = 'manual';
+            _comprasImportPendiente.fechaIngreso = v;
             renderTab();
         }
 
         function comprasFechaIngresoHoy() { comprasCambiarFechaIngreso(_comprasHoyISO()); }
+
+        /** v5.65 — botón «Fecha del documento»: vuelve a la fecha automática. */
+        function comprasFechaIngresoDocumento() {
+            if (!_comprasImportPendiente) return;
+            comprasAplicarFechaDocumento(_comprasImportPendiente);
+            renderTab();
+        }
 
         function comprasAlternarImportarAunAsi(compraId, valor) {
             if (!_comprasImportPendiente) return;
@@ -1562,7 +1633,9 @@
             var totalIncidencias = parsed.grupos.reduce(function(a, g) { return a + g.incidencias.length; }, 0);
             var conFechaInvalida = parsed.grupos.filter(function(g) { return g.fechaInvalida; }).length;
             var hoy = _comprasHoyISO();
-            var valFecha = comprasValidarFechaIngreso(parsed.fechaIngreso, hoy);
+            var valFecha = comprasValidarFechasImportacion(parsed, hoy);
+            var modoDoc = _comprasModoDocumento(parsed);
+            var fechasDoc = comprasFechasDocumento(parsed);
             var importables = _comprasGruposImportables(parsed);
             var bloqueadas = parsed.grupos.filter(function(g) { return g.duplicado && g.duplicado.bloquea; }).length;
 
@@ -1575,19 +1648,33 @@
                       + (totalIncidencias ? ' · <b style="color:var(--warn)">' + totalIncidencias + ' incidencia(s)</b>' : '')
                       + '</div></div>';
 
-            // ── v5.27 — Fecha de ingreso: obligatoria, una para todo el archivo ──
+            // ── v5.27 — Fecha de ingreso: obligatoria ──
+            // v5.65 — se llena sola con la fecha del documento; se puede cambiar.
+            var ayudaFi;
+            if (modoDoc && fechasDoc.length > 1) {
+                ayudaFi = 'Automática: cada entrada usa la fecha de <b>su documento</b> (' + fechasDoc.length + ' fechas distintas; la ves en cada tarjeta). '
+                        + 'Si eliges una fecha aquí, se aplica a todas las entradas.';
+            } else if (modoDoc && fechasDoc.length === 1) {
+                ayudaFi = 'Automática: se tomó la <b>fecha del documento</b>. Cámbiala si la mercancía entró otro día; se aplica a todas las entradas.';
+            } else if (parsed.fechaIngresoModo === 'manual') {
+                ayudaFi = 'Fecha elegida a mano: se aplica a todas las entradas de este archivo.';
+            } else {
+                ayudaFi = 'Día en que la mercancía entró a la barra; se aplica a todas las entradas de este archivo.';
+            }
+            ayudaFi += ' Es informativa: la semana y el Total siguen usando la fecha del documento de SAP.';
             html += '<div class="cp-fi' + (valFecha.ok ? ' cp-fi--ok' : '') + '">'
                   + '<label class="cp-fi__etq" for="cp-fecha-ingreso"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i> '
-                  + 'Fecha de ingreso <span class="cp-fi__req">obligatoria</span></label>'
+                  + 'Fecha de ingreso <span class="cp-fi__req">' + (modoDoc ? 'del documento' : 'obligatoria') + '</span></label>'
                   + '<div class="cp-fi__fila">'
-                  + '<input id="cp-fecha-ingreso" class="cp-fi__input" type="date" max="' + escapeHtml(hoy) + '" required'
+                  + '<input id="cp-fecha-ingreso" class="cp-fi__input" type="date" max="' + escapeHtml(hoy) + '"' + (modoDoc ? '' : ' required')
                   + ' value="' + escapeHtml(parsed.fechaIngreso || '') + '" onchange="comprasCambiarFechaIngreso(this.value)"'
                   + ' aria-describedby="cp-fi-ayuda">'
                   + '<button type="button" class="cp-fi__hoy" onclick="comprasFechaIngresoHoy()">Hoy</button>'
+                  + (parsed.fechaIngresoModo === 'manual' && fechasDoc.length
+                      ? '<button type="button" class="cp-fi__hoy cp-fi__doc" onclick="comprasFechaIngresoDocumento()">Fecha del documento</button>' : '')
                   + '</div>'
-                  + '<div class="cp-fi__ayuda" id="cp-fi-ayuda">Día en que la mercancía entró a la barra; se aplica a todas las entradas de este archivo. '
-                  + 'Es informativa: la semana y el Total siguen usando la fecha del documento de SAP.</div>'
-                  + (!valFecha.ok && parsed.fechaIngreso ? '<div class="cp-fi__error" role="alert">' + escapeHtml(valFecha.error) + '</div>' : '')
+                  + '<div class="cp-fi__ayuda" id="cp-fi-ayuda">' + ayudaFi + '</div>'
+                  + (!valFecha.ok && (parsed.fechaIngreso || modoDoc) ? '<div class="cp-fi__error" role="alert">' + escapeHtml(valFecha.error) + '</div>' : '')
                   + '</div>';
 
             // ── v5.27 — Duplicados ────────────────────────────────────────────
@@ -1632,6 +1719,8 @@
                       + escapeHtml(g.fechaInvalida ? 'sin fecha válida' : 'Doc. SAP: ' + _fechaLarga(g.fecha)) + '</span></div>'
                       + '<div style="color:var(--txt-secondary);font-size:.82rem;margin-top:5px">'
                       + 'Folio ' + escapeHtml(g.folio || '—') + (g.docSap ? ' · Doc SAP ' + escapeHtml(g.docSap) : '')
+                      + (!g.fechaInvalida && comprasFechaIngresoGrupo(parsed, g)
+                          ? ' · <span class="cp-prev__ingreso">Ingreso: <b>' + escapeHtml(_fechaLarga(comprasFechaIngresoGrupo(parsed, g))) + '</b></span>' : '')
                       + '</div>'
                       + '<div style="margin-top:7px;font-size:.9rem">'
                       + '<b>' + g.totalLineas + '</b> línea' + (g.totalLineas === 1 ? '' : 's')
@@ -1696,7 +1785,9 @@
                      + (resultado.yaExistian ? ' · ' + resultado.yaExistian + ' ya existía(n) (sin duplicar)' : '')
                      + (duplicadas.length ? ' · <b style="color:var(--danger)">' + duplicadas.length + ' duplicada(s) no importada(s)</b>' : '')
                      + (resultado.fallidas.length ? ' · <b style="color:var(--danger)">' + resultado.fallidas.length + ' no se pudieron guardar</b>' : '')
-                     + (resultado.fechaIngreso ? '<br>Fecha de ingreso: <b>' + escapeHtml(_fechaLarga(resultado.fechaIngreso)) + '</b>' : '')
+                     + (resultado.fechaIngreso ? '<br>Fecha de ingreso: <b>' + escapeHtml(_fechaLarga(resultado.fechaIngreso)) + '</b>'
+                        + (resultado.fechaIngresoModo === 'documento' ? ' (la del documento)' : '')
+                        : (resultado.fechaIngresoModo === 'documento' ? '<br>Fecha de ingreso: <b>la de cada documento</b>' : ''))
                      + '</div></div>';
 
             if (duplicadas.length) {
@@ -1783,10 +1874,11 @@
                     if (!filas || filas.length === 0) { showNotification('El archivo no contiene datos'); return; }
 
                     const parsed = _parsearExcelCompras(filas);
-                    // v5.27 — la fecha de ingreso empieza VACÍA a propósito: se
-                    // pide en cada importación y no se adivina. Y antes de dejar
-                    // confirmar se verifica qué entradas ya están ingresadas.
-                    parsed.fechaIngreso = '';
+                    // v5.65 — la fecha de ingreso se llena SOLA con la fecha del
+                    // documento de cada entrada (antes, v5.27, empezaba vacía); la
+                    // persona la puede cambiar. Antes de dejar confirmar se
+                    // verifica qué entradas ya están ingresadas.
+                    comprasAplicarFechaDocumento(parsed);
                     parsed.verificando = true;
                     _comprasImportPendiente = parsed;
                     comprasImportView = 'vista_previa';
@@ -1817,8 +1909,8 @@
             if (!parsed || !parsed.grupos || parsed.grupos.length === 0) return;
             if (_comprasConfirmando) return;
 
-            // v5.27 — fecha de ingreso obligatoria (una para todo el archivo).
-            const vf = comprasValidarFechaIngreso(parsed.fechaIngreso, _comprasHoyISO());
+            // v5.27 — fecha de ingreso obligatoria. v5.65 — por documento o la elegida.
+            const vf = comprasValidarFechasImportacion(parsed, _comprasHoyISO());
             if (!vf.ok) {
                 showNotification('⚠️ ' + vf.error);
                 const el = document.getElementById('cp-fecha-ingreso');
@@ -1848,7 +1940,8 @@
                 showNotification('⏳ Guardando ' + importables.length + ' entrada(s)…');
 
                 const resultado = { creadas: 0, reingresadas: 0, yaExistian: 0, duplicadas: [], fallidas: [],
-                                    grupos: parsed.grupos, fechaIngreso: parsed.fechaIngreso };
+                                    grupos: parsed.grupos, fechaIngreso: parsed.fechaIngreso,
+                                    fechaIngresoModo: parsed.fechaIngresoModo || 'manual' };
                 for (const g of parsed.grupos) {
                     if (g.fechaInvalida) {
                         resultado.fallidas.push({ compraId: g.compraId, folio: g.folio, motivo: 'sin fecha válida — no se pudo asignar semana' });
@@ -1861,7 +1954,7 @@
                     const compra = {
                         compraId: g.compraId, folio: g.folio, docSap: g.docSap,
                         fecha: g.fecha, semanaId: g.semanaId,
-                        fechaIngreso: parsed.fechaIngreso,
+                        fechaIngreso: comprasFechaIngresoGrupo(parsed, g),
                         proveedorCodigo: g.proveedorCodigo, proveedorNombre: g.proveedorNombre,
                         importe: g.importe, lineas: g.lineas, totalLineas: g.totalLineas,
                         origen: 'excel', creadoPor: currentUserUid || null, creadoEn: Date.now()
@@ -2234,7 +2327,8 @@
             var html = '<div style="padding:4px 0 8px">';
             // v5.64 — menú ⋮ en el encabezado con «Exportar a Excel» (js/97-exportar-compras.js).
             var _cab = UI.cabecera('Compras', 'Entradas de mercancía del bar: captura una a mano o importa el archivo de SAP.');
-            if (_comprasMostrandoLista() && typeof comprasMenuHtml === 'function') _cab = _cab.replace(/<\/header>$/, comprasMenuHtml() + '</header>');
+            // v5.65 — solo con un rango de fechas elegido (pedido de Eduardo): sin fechas no hay menú de exportar.
+            if (comprasRangoActivo() && typeof comprasMenuHtml === 'function') _cab = _cab.replace(/<\/header>$/, comprasMenuHtml() + '</header>');
             html += _cab;
 
             // ── Acciones ──────────────────────────────────────────────────────

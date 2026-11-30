@@ -387,6 +387,28 @@
                  + '</div></div>';
         }
 
+        /**
+         * v5.65 — el ⋮ (y con él «Exportar a Excel») solo existe con un rango de
+         * fechas elegido (pedido de Eduardo, 30-nov-2026). Al poner o quitar
+         * fechas, la pantalla no se reconstruye: esto lo agrega o lo quita del
+         * encabezado sin tocar los campos de fecha.
+         */
+        function comprasMenuSincronizar() {
+            if (typeof document === 'undefined' || !document.querySelector) return;
+            var w = document.querySelector('[data-cp-menu-wrap]');
+            var debe = comprasRangoActivo() && typeof hasPermission === 'function' && hasPermission('purchases.read');
+            if (!debe) {
+                _cpExport.menu = false;
+                if (w && w.parentNode) w.parentNode.removeChild(w);
+                return;
+            }
+            if (w) return;
+            var res = document.getElementById('cp-resumen');
+            var raiz = res ? res.parentNode : null;
+            var cab = raiz ? raiz.querySelector('.pg-cab') : null;
+            if (cab) cab.insertAdjacentHTML('beforeend', comprasMenuHtml());
+        }
+
         function _cpMenuPintar(enfocar) {
             var w = document.querySelector('[data-cp-menu-wrap]');
             if (!w) return;
@@ -458,6 +480,11 @@
                 return Promise.resolve({ ok: false, motivo: 'sin_xlsx' });
             }
             var rango = comprasRangoActivo();
+            if (!rango) {
+                // v5.65 — sin rango de fechas no se exporta (el menú tampoco aparece).
+                showNotification('📅 Elige un rango de fechas (Desde / Hasta) para exportar las compras');
+                return Promise.resolve({ ok: false, motivo: 'sin_rango' });
+            }
             var cache = _comprasRangoCache;
             var cacheVigente = rango && cache.clave === _comprasClaveRango();
             if (cacheVigente && cache.estado === 'cargando') {
@@ -475,7 +502,7 @@
             if (cacheVigente && cache.estado === 'parcial') {
                 avisos.push('No se pudo consultar el servidor (' + (_COMPRAS_RANGO_MOTIVOS[cache.motivo] || _COMPRAS_RANGO_MOTIVOS.error)
                     + '): solo se incluyen las entradas guardadas en este dispositivo. El rango puede estar incompleto.');
-            } else if (rango && !cacheVigente) {
+            } else if (!cacheVigente) {
                 avisos.push('El rango no se consultó al servidor: solo se incluyen las entradas guardadas en este dispositivo.');
             }
             if (cacheVigente && cache.truncado) {
@@ -542,6 +569,7 @@
         if (typeof window !== 'undefined') {
             window.exportarComprasExcel   = exportarComprasExcel;
             window.comprasMenuHtml        = comprasMenuHtml;
+            window.comprasMenuSincronizar = comprasMenuSincronizar;
             window.comprasExportFilas     = comprasExportFilas;
             window.comprasExportNombre    = comprasExportNombre;
             window.comprasExportArchivos  = comprasExportArchivos;
