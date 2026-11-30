@@ -2254,6 +2254,8 @@
             // ── Rango de fechas de ingreso y resumen ──────────────────────────
             html += _comprasRangoHtml();
             html += '<div id="cp-resumen">' + _comprasResumenHtml() + '</div>';
+            // v5.64 — «Exportar a Excel» (js/97-exportar-compras.js): mismo alcance que el resumen.
+            if (_comprasMostrandoLista() && typeof comprasExportBotonHtml === 'function') html += comprasExportBotonHtml();
 
             // ── Lista ─────────────────────────────────────────────────────────
             if (!_comprasMostrandoLista()) {
