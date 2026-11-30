@@ -612,6 +612,7 @@ function _idbPruneSyncedQueue() {
                 recetas = idbData.recetas;
                 // Hotfix 4.14 — mismo saneo que en loadFromLocalStorage.
                 if (typeof _migrarRecetasNomenclatura === 'function') _migrarRecetasNomenclatura(recetas);
+                if (typeof _consolidarRecetasDuplicadas === 'function') _consolidarRecetasDuplicadas(recetas, 'IndexedDB');   // v5.66
             }
             if (Array.isArray(idbData.ventas))
                 ventas = idbData.ventas;
@@ -798,7 +799,7 @@ function _idbPruneSyncedQueue() {
             return null;
         }
         function _asignarMovida(k, v) {
-            if (k === 'recetas')        { recetas = v; if (typeof _migrarRecetasNomenclatura === 'function') _migrarRecetasNomenclatura(recetas); }
+            if (k === 'recetas')        { recetas = v; if (typeof _migrarRecetasNomenclatura === 'function') _migrarRecetasNomenclatura(recetas); if (typeof _consolidarRecetasDuplicadas === 'function') _consolidarRecetasDuplicadas(recetas, 'IndexedDB'); }
             else if (k === 'compras')        compras = v;
             else if (k === 'movimientos')    movimientos = v;
             else if (k === 'ventas')         ventas = v;

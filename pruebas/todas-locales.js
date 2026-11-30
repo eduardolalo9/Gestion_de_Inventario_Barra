@@ -129,6 +129,7 @@ const PRUEBAS = [
     'prueba-v562-respaldos.js',        // v5.62 — respaldo semanal (rama, aviso de fallo, ida y vuelta del cifrado, Drive inmutable) y herramienta de restauración
     'prueba-v563-almacenamiento.js',    // v5.63 — almacenamiento: límite real, copia duplicada solo tras verificar, sin borrados masivos, respaldos en IndexedDB
     'prueba-v564-exportar-compras.js',   // v5.64 — Compras: exportar «Costos de compra» a Excel con el formato del reporte (encabezado, fila fija, TOTAL)
+    'prueba-v566-recetas-duplicadas.js',  // v5.66 — recetas duplicadas: unificar por PV solo copias idénticas, en todas las entradas; sin importar antes de la nube
     'prueba-sheetjs-0203.js',          // v5.59 — SheetJS 0.20.3 propio: SHA-256, CSP, SW, NaN/Infinity/nulos, fechas CSV, XLS, Existencias, plantillas
 ];
 

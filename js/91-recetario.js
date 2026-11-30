@@ -226,6 +226,110 @@
         }
         window._migrarRecetasNomenclatura = _migrarRecetasNomenclatura;
 
+        // ══════════════════════════════════════════════════════════════════════
+        //  v5.66 — RECETAS DUPLICADAS (misma receta con dos o tres ids)
+        //  ────────────────────────────────────────────────────────────────────
+        //  Causa: la identidad de una receta en la sincronización es su `id`, pero
+        //  su identidad real es el PV (código único del punto de venta, el que usa
+        //  el importador y el consumo teórico). Si se importaba el Excel en un
+        //  dispositivo que todavía no tenía el recetario de la nube, cada receta
+        //  salía como «Nueva» con un id nuevo; al llegar la nube,
+        //  _mergeArrayByIdPreferCloud() conservaba las dos (ids distintos) y la
+        //  siguiente publicación subía la lista duplicada a todos. Medido en la
+        //  copia de la PC (30-nov-2026): 2,306 = 1,344 PV únicos + 962 copias, todas
+        //  con el mismo contenido; 950 se crearon juntas el 23-nov.
+        //
+        //  Se unifica SOLO lo que es la misma receta: mismo PV y contenido idéntico
+        //  (nombre, categoría, activa, ingredientes con cantidad y unidad, método,
+        //  cristalería, hielo y decoración). Nunca por nombre. Si dos recetas con
+        //  el mismo PV difieren, se conservan las dos y se avisa (las revisa una
+        //  persona). Se queda la más antigua (criterio igual en todos los
+        //  dispositivos); las copias retiradas se guardan completas en IndexedDB
+        //  (`recetasRetiradas`) para poder revertir.
+        // ══════════════════════════════════════════════════════════════════════
+        function _recetaClavePV(r) {
+            var pv = (r && r.pv !== undefined && r.pv !== null) ? String(r.pv).trim().toUpperCase() : '';
+            return pv || null;
+        }
+        function _recetaFirma(r) {
+            var ing = (Array.isArray(r.ingredientes) ? r.ingredientes : []).map(function(i) {
+                i = i || {};
+                return [String(i.productoId == null ? '' : i.productoId), String(Number(i.cantidad)), String(i.uom || '').trim().toLowerCase()].join('|');
+            }).sort();
+            return JSON.stringify([String(r.nombre || '').trim().toLowerCase(), String(r.categoria || '').trim(), r.activa !== false, ing,
+                String(r.metodo || ''), String(r.cristaleria || ''), String(r.hielo || ''), String(r.decoracion || '')]);
+        }
+        function _recetaMasAntigua(a, b) {
+            var ca = Number(a.creadoEn) || Infinity, cb = Number(b.creadoEn) || Infinity;
+            if (ca !== cb) return ca < cb ? a : b;
+            return String(a.id) <= String(b.id) ? a : b;
+        }
+        var _recetasConflictoPV = 0;   // PV repetidos con contenido distinto (no se tocan)
+
+        function _consolidarRecetasDuplicadas(lista, origen) {
+            if (!Array.isArray(lista) || lista.length < 2) { _recetasConflictoPV = 0; return 0; }
+            var grupos = new Map();
+            lista.forEach(function(r) {
+                var k = _recetaClavePV(r);
+                if (!k) return;
+                if (!grupos.has(k)) grupos.set(k, []);
+                grupos.get(k).push(r);
+            });
+            var retirar = new Map();   // id retirado → id que se conserva
+            var conflictos = 0;
+            grupos.forEach(function(g) {
+                if (g.length < 2) return;
+                var porFirma = new Map();
+                g.forEach(function(r) {
+                    var f = _recetaFirma(r);
+                    if (!porFirma.has(f)) porFirma.set(f, []);
+                    porFirma.get(f).push(r);
+                });
+                if (porFirma.size > 1) conflictos++;
+                porFirma.forEach(function(iguales) {
+                    if (iguales.length < 2) return;
+                    var queda = iguales.reduce(_recetaMasAntigua);
+                    iguales.forEach(function(r) { if (r !== queda) retirar.set(r, queda.id); });
+                });
+            });
+            _recetasConflictoPV = conflictos;
+            if (!retirar.size) return 0;
+            var retiradas = [];
+            var quedan = lista.filter(function(r) {
+                if (!retirar.has(r)) return true;
+                retiradas.push({ receta: r, conservadaId: retirar.get(r) });
+                return false;
+            });
+            lista.length = 0;
+            Array.prototype.push.apply(lista, quedan);   // mismo arreglo: quien lo tenga referenciado ve el cambio
+            _guardarRecetasRetiradas(retiradas, origen);
+            try {
+                var prev = parseInt(localStorage.getItem('inventarioApp_recetasUnificadas') || '0', 10) || 0;
+                // máximo, no suma: mientras la nube siga duplicada, cada recepción retira las MISMAS copias otra vez
+                localStorage.setItem('inventarioApp_recetasUnificadas', String(Math.max(prev, retiradas.length)));
+            } catch (_) {}
+            console.info('[Recetario] Unificadas ' + retiradas.length + ' copia(s) idéntica(s) de recetas (' + (origen || 'local') + '). Quedan ' + lista.length + '.');
+            return retiradas.length;
+        }
+        window._consolidarRecetasDuplicadas = _consolidarRecetasDuplicadas;
+
+        // Copia completa de lo retirado, para revertir: IndexedDB `recetasRetiradas` (no es un «respaldo:», no
+        // aparece en Restaurar y no se borra con la rotación). Se agrega, nunca se reemplaza.
+        function _guardarRecetasRetiradas(retiradas, origen) {
+            if (typeof _idbGet !== 'function' || typeof _idbSet !== 'function') return Promise.resolve();
+            var ts = Date.now();
+            return _idbGet('recetasRetiradas').then(function(prev) {
+                var arr = Array.isArray(prev) ? prev : [];
+                var ya = new Set(arr.map(function(e) { return e && e.receta && e.receta.id; }));
+                retiradas.forEach(function(e) {
+                    if (ya.has(e.receta.id)) return;
+                    arr.push({ ts: ts, origen: origen || 'local', conservadaId: e.conservadaId, receta: JSON.parse(JSON.stringify(e.receta)) });
+                });
+                return _idbSet('recetasRetiradas', arr);
+            }).catch(function(e) { console.warn('[Recetario] No se pudo guardar la copia de las recetas retiradas:', e); });
+        }
+
+
         // ── Navegación de la pestaña ─────────────────────────────────────────
         function _recetarioAbrirFicha(id) {
             recetarioView = 'ficha';
@@ -680,6 +784,18 @@
             return html;
         }
 
+        // v5.66 — solo para quien edita: copias unificadas en este dispositivo que la nube aún tiene, y PV repetidos con
+        // contenido distinto (no se tocan; los decide una persona).
+        function _recetarioAvisoDuplicados() {
+            var unificadas = 0;
+            try { unificadas = parseInt(localStorage.getItem('inventarioApp_recetasUnificadas') || '0', 10) || 0; } catch (_) {}
+            var txt = [];
+            if (unificadas > 0) txt.push('Se unificaron ' + unificadas.toLocaleString('es-MX') + ' copias idénticas de recetas en este dispositivo. Publica el recetario para corregirlo en la nube.');
+            if (_recetasConflictoPV > 0) txt.push(_recetasConflictoPV + ' código(s) PV aparecen en recetas con contenido distinto; revísalas (buscar por código) y elimina la que sobre.');
+            if (!txt.length) return '';
+            return '<div class="pf-aviso" role="status" data-rec-aviso-duplicados>' + escapeHtml(txt.join(' ')) + '</div>';
+        }
+
         function _renderRecetarioResultados() {
             var puedeEditar = hasPermission('recipe.edit');
             var porInsumo = BusquedaUI.filtroActivo('recetario', 'porInsumo');
@@ -711,6 +827,7 @@
             }
 
             var html = BusquedaUI.resumen('recetario', res.coincidencias, res.total, 'receta', 'recetas');
+            if (puedeEditar) html += _recetarioAvisoDuplicados();
             // v5.39 (densidad) — tarjeta de receta en dos renglones cortos: nombre +
             // insignia; debajo categoría · insumos y el costo a la derecha en mono.
             html += '<div class="rec-lista">';
