@@ -411,6 +411,11 @@
                 showNotification('⚠️ No tienes permiso para importar recetas');
                 return;
             }
+            // v5.66 — sin el recetario de la nube, todas saldrían como «Nuevas» y se duplicarían al llegar.
+            if (typeof _recetarioNubeLista === 'function' && !_recetarioNubeLista()) {
+                showNotification('⏳ Espera a que se cargue el recetario de la nube antes de importar (revisa la conexión)');
+                return;
+            }
             const input = document.getElementById('fileInputRecetario');
             if (input) input.click();
         }
@@ -467,6 +472,10 @@
         function confirmarImportacionRecetario() {
             const parsed = _recetarioImportPendiente;
             if (!parsed || !parsed.recetas || parsed.recetas.length === 0) return;
+            if (typeof _recetarioNubeLista === 'function' && !_recetarioNubeLista()) {
+                showNotification('⏳ Espera a que se cargue el recetario de la nube antes de importar (revisa la conexión)');
+                return;
+            }
 
             _crearBackupNombrado('pre_importacion_recetario_' + Date.now());
             const now = Date.now();
@@ -495,6 +504,8 @@
                 });
                 creadas++;
             });
+            // v5.66 — si el Excel traía el mismo PV en una receta que ya existía dos veces, quedan unificadas.
+            if (typeof _consolidarRecetasDuplicadas === 'function') _consolidarRecetasDuplicadas(recetas, 'importar');
 
             saveToLocalStorage();
             // FASE 11A — cambió el recetario: el consumo teórico se recalcula.

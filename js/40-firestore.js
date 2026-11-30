@@ -29,6 +29,7 @@
             // Hotfix 4.14 — cura las recetas guardadas con el esquema anterior
             // (nombre dentro de `pv`). Idempotente: ver js/91-recetario.js.
             if (typeof _migrarRecetasNomenclatura === 'function') _migrarRecetasNomenclatura(recetas);
+            if (typeof _consolidarRecetasDuplicadas === 'function') _consolidarRecetasDuplicadas(recetas, 'localStorage');   // v5.66
             // FASE 10 — las ventas de la última semana consultada, para que la
             // pestaña muestre algo al abrir la app sin red.
             ventas         = safeGet('inventarioApp_ventas',         []);

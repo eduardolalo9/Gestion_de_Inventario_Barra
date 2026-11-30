@@ -257,8 +257,10 @@ const listaBase = [
     }
 
     // ══ 4. Integración estática ═══════════════════════════════════════════
-    chk('index.html carga js/97-exportar-compras.js con la versión vigente', /<script src="js\/97-exportar-compras\.js\?v=5\.65"><\/script>/.test(idx));
-    chk('sw.js lo precarga (funciona sin conexión)', /'\.\/js\/97-exportar-compras\.js\?v=' \+ APP_VERSION/.test(sw) && /const APP_VERSION = '5\.65'/.test(sw));
+    // v5.66: se compara con la versión vigente de sw.js (antes estaba fija en 5.65)
+    const verVigente = (sw.match(/const APP_VERSION = '([\d.]+)'/) || [])[1] || '';
+    chk('index.html carga js/97-exportar-compras.js con la versión vigente', idx.includes('<script src="js/97-exportar-compras.js?v=' + verVigente + '"></script>'), verVigente);
+    chk('sw.js lo precarga (funciona sin conexión)', /'\.\/js\/97-exportar-compras\.js\?v=' \+ APP_VERSION/.test(sw) && parseFloat(verVigente) >= 5.65);
     chk('★ renderComprasTab pone el menú ⋮ dentro del encabezado de Compras, SOLO con rango de fechas', /UI\.cabecera\('Compras'[\s\S]{0,500}if \(comprasRangoActivo\(\) && typeof comprasMenuHtml === 'function'\)[^\n]*comprasMenuHtml\(\) \+ '<\/header>'/.test(modCompras));
     chk('v5.65 — Al poner o quitar fechas el ⋮ se agrega o se quita sin reconstruir la pantalla', /_comprasRefrescarPanel[\s\S]{0,800}comprasMenuSincronizar\(\)/.test(modCompras));
     chk('Ya no hay botón suelto debajo del resumen', !/comprasExportBotonHtml/.test(modCompras) && !/\.cp-exportar\s*\{/.test(css));

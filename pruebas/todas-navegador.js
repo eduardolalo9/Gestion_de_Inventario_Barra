@@ -105,6 +105,7 @@ const PRUEBAS = [
     'prueba-v563-almacenamiento-navegador.js', // v5.63 — almacenamiento: límite real de localStorage, sin copia duplicada (verificada), respaldos en IndexedDB, aviso real
     'prueba-v564-exportar-compras-navegador.js', // v5.64 — Compras: clic real en «Exportar a Excel», descarga y relectura del .xlsx; TOTAL = resumen de la pantalla
     'prueba-v565-fecha-documento-navegador.js', // v5.65 — Importar compras: fecha de ingreso = fecha del documento (automática y editable)
+    'prueba-v566-recetas-duplicadas-navegador.js', // v5.66 — Recetario sin duplicados: recarga, contador, búsqueda, importar, publicar/recibir, 4 anchos × 2 temas, sin conexión
     'prueba-sheetjs-0203-navegador.js', // v5.59 — SheetJS 0.20.3 del propio origen: sin CDN, CSP estricta, Excel sin red (Service Worker)
 ];
 

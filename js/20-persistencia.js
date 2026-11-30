@@ -562,6 +562,7 @@
                         // v5.26) simplemente no trae estas claves y se deja el
                         // dato actual tal cual, sin pisarlo con undefined.
                         if (Array.isArray(data.recetas))          recetas           = data.recetas;
+                        if (Array.isArray(data.recetas) && typeof _consolidarRecetasDuplicadas === 'function') _consolidarRecetasDuplicadas(recetas, 'respaldo');   // v5.66
                         if (Array.isArray(data.compras))          compras           = data.compras;
                         if (Array.isArray(data.movimientos))      movimientos       = data.movimientos;
                         if (Array.isArray(data.ventas))           ventas            = data.ventas;

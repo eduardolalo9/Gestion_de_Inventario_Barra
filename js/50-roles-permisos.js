@@ -1428,13 +1428,21 @@
         // edita, todos consultan" — ver claude/recetario-diseno-tecnico-2026-09-26.md).
         async function publicarRecetarioFirestore() {
             if (!_db || !hasPermission('recipe.edit')) return;
+            // v5.66 — nunca se publica una receta dos veces.
+            if (typeof _consolidarRecetasDuplicadas === 'function') _consolidarRecetasDuplicadas(recetas, 'publicar');
+            const version = Date.now();
             try {
                 await _db.collection('recetario').doc('recetas').set({
                     recetas:      recetas,
                     publicadoPor: currentUserUid,
-                    publicadoEn:  Date.now(),
-                    version:      Date.now()
+                    publicadoEn:  version,
+                    version:      version
                 });
+                try {
+                    localStorage.setItem('inventarioApp_recetarioVersion', String(version));
+                    localStorage.removeItem('inventarioApp_recetasUnificadas');
+                } catch (_) {}
+                if (typeof saveToLocalStorage === 'function') saveToLocalStorage();
                 await crearNotificacion('recetario', 'Admin publicó el recetario actualizado (' + recetas.length + ' recetas)', null, true);
                 showNotification('✅ Recetario publicado a todos los usuarios');
             } catch (e) {
@@ -1467,8 +1475,13 @@
             return true;
         }
         window._vaciarRecetarioPublicado = _vaciarRecetarioPublicado;
+        window._recetarioNubeLista = function() { return !_db || _recetarioNubeRecibida; };
 
+        // v5.66 — true cuando este dispositivo ya recibió el recetario de la nube (o supo que no existe). Antes de eso no
+        // se importa: el importador compara contra la memoria y, vacía, daba todas por «Nuevas» con otro id (duplicados).
+        let _recetarioNubeRecibida = false;
         function _aplicarSnapshotRecetario(snap, origenLog) {
+            _recetarioNubeRecibida = true;
             if (!snap.exists) return;
             const data = snap.data();
             if (!Array.isArray(data.recetas)) return;
@@ -1486,6 +1499,8 @@
             }
             if (data.recetas.length === 0) return;
             recetas = _mergeArrayByIdPreferCloud(recetas, data.recetas);
+            // v5.66 — la unión por id dejaba juntas dos copias de la misma receta (mismo PV, ids distintos).
+            if (typeof _consolidarRecetasDuplicadas === 'function') _consolidarRecetasDuplicadas(recetas, 'nube');
             // Hotfix 4.14 — el documento publicado puede traer recetas del
             // esquema anterior (nombre dentro de `pv`). Se curan al recibirlas,
             // así cada dispositivo se arregla solo sin esperar a que el
