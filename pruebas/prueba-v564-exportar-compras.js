@@ -171,9 +171,13 @@ const listaBase = [
 // ══ 3. Pantalla: botón y flujo ═══════════════════════════════════════════
 {
     const { ctx } = nuevoContexto();
-    chk('Botón visible con purchases.read', /id="cpExportarBtn"/.test(ctx.comprasExportBotonHtml()) && /onclick="exportarComprasExcel\(\)"/.test(ctx.comprasExportBotonHtml()));
+    const m = ctx.comprasMenuHtml();
+    chk('Menú ⋮ con purchases.read: botón de tres puntos y opción «Exportar a Excel» (cerrada al inicio)',
+        /id="cpMenuBtn"[^>]*aria-haspopup="menu"/.test(m) && /fa-ellipsis-vertical/.test(m) && /id="cpExportarBtn"[^>]*data-cp-accion="exportar"/.test(m)
+        && /<span>Exportar a Excel<\/span>/.test(m) && /id="cpMenuLista" role="menu" aria-label="Compras" hidden/.test(m));
+    chk('El menú no usa manejadores en línea (compatible con CSP estricto)', !/onclick=/.test(m));
     ctx._permisos = {};
-    chk('★ Sin purchases.read no hay botón', ctx.comprasExportBotonHtml() === '');
+    chk('★ Sin purchases.read no hay menú', ctx.comprasMenuHtml() === '');
 }
 
 (async function() {
@@ -245,8 +249,9 @@ const listaBase = [
     // ══ 4. Integración estática ═══════════════════════════════════════════
     chk('index.html carga js/97-exportar-compras.js con la versión vigente', /<script src="js\/97-exportar-compras\.js\?v=5\.64"><\/script>/.test(idx));
     chk('sw.js lo precarga (funciona sin conexión)', /'\.\/js\/97-exportar-compras\.js\?v=' \+ APP_VERSION/.test(sw) && /const APP_VERSION = '5\.64'/.test(sw));
-    chk('★ renderComprasTab inserta el botón debajo del resumen', /cp-resumen[\s\S]{0,400}comprasExportBotonHtml\(\)/.test(modCompras));
-    chk('Estilo .cp-exportar definido', /\.cp-exportar\s*\{/.test(css));
+    chk('★ renderComprasTab pone el menú ⋮ dentro del encabezado de Compras', /UI\.cabecera\('Compras'[\s\S]{0,300}comprasMenuHtml\(\) \+ '<\/header>'/.test(modCompras));
+    chk('Ya no hay botón suelto debajo del resumen', !/comprasExportBotonHtml/.test(modCompras) && !/\.cp-exportar\s*\{/.test(css));
+    chk('Estilo del menú en el encabezado (.pg-cab > .cp-menu)', /\.pg-cab > \.cp-menu\s*\{/.test(css));
     chk('El módulo no escribe en Firestore ni en localStorage',
         !/\.set\(|\.update\(|\.add\(|\.delete\(|localStorage|guardarCompra|_db\.collection/.test(mod.replace(/^\s*\/\/.*$/gm, '')));
 

@@ -1,6 +1,6 @@
 // v5.64 — Exportar compras a Excel, en Chromium real (servidor con CSP estricto).
 //   node pruebas/prueba-v564-exportar-compras-navegador.js   (servidor en :8080)
-// Clic REAL en «Exportar a Excel» de la pestaña Compras → se descarga el
+// Clic REAL en ⋮ → «Exportar a Excel» de la pestaña Compras → se descarga el
 // .xlsx → se relee con la SheetJS de la app y se comparan las cifras con el
 // resumen de la pantalla. También: el botón en móvil y PC, sin desbordes.
 'use strict';
@@ -58,15 +58,32 @@ async function preparar(nav, vista) {
   for (const v of [{ n: 'móvil 390', w: 390, h: 844 }, { n: 'PC 1440', w: 1440, h: 900 }]) {
     const { ctx, p, errs } = await preparar(nav, v);
     const tag = '[' + v.n + ']';
-    const boton = await p.evaluate(() => {
-      const b = document.getElementById('cpExportarBtn'); if (!b) return null;
-      const q = b.getBoundingClientRect(); const res = document.getElementById('cp-resumen');
-      return { txt: b.textContent.trim(), alto: q.height, izq: q.left, der: q.right, vw: window.innerWidth,
-               despuesDelResumen: !!(res && b.closest('.cp-exportar') && b.closest('.cp-exportar').previousElementSibling === res) };
+    const menu = await p.evaluate(() => {
+      const b = document.getElementById('cpMenuBtn'); if (!b) return null;
+      const q = b.getBoundingClientRect(); const cab = b.closest('.pg-cab');
+      const l = document.getElementById('cpMenuLista');
+      return { enCabecera: !!cab && !!cab.querySelector('.pg-cab__tit') && cab.querySelector('.pg-cab__tit').textContent === 'Compras',
+               alto: q.height, ancho: q.width, izq: q.left, der: q.right, vw: window.innerWidth, cerrado: !!l && l.hidden,
+               sinBotonSuelto: !document.querySelector('.cp-exportar') };
     });
-    chk(tag + ' Botón «Exportar a Excel» visible debajo del resumen', boton && boton.txt === 'Exportar a Excel' && boton.despuesDelResumen, JSON.stringify(boton));
-    chk(tag + ' Botón ≥ 40 px de alto y dentro de la pantalla', boton && boton.alto >= 40 && boton.izq >= 0 && boton.der <= boton.vw + 0.5, JSON.stringify(boton));
-    chk(tag + ' Sin desplazamiento horizontal', await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+    chk(tag + ' ★ Botón ⋮ en el encabezado de Compras, cerrado al inicio, sin botón suelto', menu && menu.enCabecera && menu.cerrado && menu.sinBotonSuelto, JSON.stringify(menu));
+    chk(tag + ' Botón ⋮ de 44 px y dentro de la pantalla', menu && menu.alto >= 44 && menu.ancho >= 44 && menu.izq >= 0 && menu.der <= menu.vw + 0.5, JSON.stringify(menu));
+    await p.click('#cpMenuBtn'); await p.waitForTimeout(120);
+    const abierto = await p.evaluate(() => {
+      const l = document.getElementById('cpMenuLista'); const it = document.getElementById('cpExportarBtn');
+      if (!l || !it) return null; const q = it.getBoundingClientRect();
+      return { visible: !l.hidden && q.height > 0, txt: it.textContent.trim(), alto: q.height, der: q.right, izq: q.left, vw: window.innerWidth,
+               expandido: document.getElementById('cpMenuBtn').getAttribute('aria-expanded') };
+    });
+    chk(tag + ' ★ Al tocar ⋮ aparece «Exportar a Excel» (≥ 44 px, dentro de la pantalla)',
+        abierto && abierto.visible && abierto.txt === 'Exportar a Excel' && abierto.alto >= 44 && abierto.izq >= 0 && abierto.der <= abierto.vw + 0.5 && abierto.expandido === 'true', JSON.stringify(abierto));
+    chk(tag + ' Sin desplazamiento horizontal con el menú abierto', await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+    await p.keyboard.press('Escape'); await p.waitForTimeout(80);
+    chk(tag + ' Esc cierra el menú', await p.evaluate(() => document.getElementById('cpMenuLista').hidden));
+    await p.click('#cpMenuBtn'); await p.waitForTimeout(80);
+    await p.mouse.click(5, v.h - 200); await p.waitForTimeout(80);
+    chk(tag + ' Tocar fuera cierra el menú', await p.evaluate(() => document.getElementById('cpMenuLista').hidden));
+    await p.click('#cpMenuBtn'); await p.waitForTimeout(80);
 
     const totalPantalla = await p.evaluate(() => _resumenCompras(_comprasAlcance()).importe);
     const [descarga] = await Promise.all([p.waitForEvent('download', { timeout: 8000 }), p.click('#cpExportarBtn')]);
@@ -82,7 +99,7 @@ async function preparar(nav, vista) {
     chk(tag + ' ★ TOTAL del Excel = «Total compras» de la pantalla (1,388.98)',
         ws && ws['K5'].v === 'TOTAL' && ws['L5'].v === 1388.98 && Math.round(totalPantalla * 100) === 138898 && ws['L5'].f === 'SUM(L2:L4)', ws && JSON.stringify(ws['L5']));
     chk(tag + ' Código «0012» como texto y fecha como fecha', ws && ws['E4'].v === '0012' && ws['E4'].t === 's' && ws['A2'].t === 'd');
-    chk(tag + ' El botón vuelve a quedar disponible', await p.evaluate(() => { const b = document.getElementById('cpExportarBtn'); return !!b && !b.disabled; }));
+    chk(tag + ' El menú se cierra al exportar y la opción vuelve a quedar disponible', await p.evaluate(() => { const b = document.getElementById('cpExportarBtn'); return !!b && !b.disabled && document.getElementById('cpMenuLista').hidden; }));
     chk(tag + ' Aviso de éxito en pantalla', await p.evaluate(() => /Costos_compra_/.test(document.body.innerText)));
     chk(tag + ' Sin errores de JavaScript', errs.length === 0, errs.join(' | '));
     await ctx.close();
@@ -91,8 +108,8 @@ async function preparar(nav, vista) {
   // Sin permiso de ver compras: no hay botón (ni pestaña).
   {
     const { ctx, p } = await preparar(nav, { w: 390, h: 844 });
-    const hay = await p.evaluate(() => { _authzState.permissions = new Set(['inventory.read']); renderTab(); return !!document.getElementById('cpExportarBtn'); });
-    chk('Sin purchases.read no hay botón de exportar', !hay);
+    const hay = await p.evaluate(() => { _authzState.permissions = new Set(['inventory.read']); renderTab(); return !!document.getElementById('cpExportarBtn') || !!document.getElementById('cpMenuBtn'); });
+    chk('Sin purchases.read no hay menú ni opción de exportar', !hay);
     await ctx.close();
   }
   await nav.close();

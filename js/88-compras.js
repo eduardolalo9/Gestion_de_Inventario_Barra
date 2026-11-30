@@ -2232,7 +2232,10 @@
             }
 
             var html = '<div style="padding:4px 0 8px">';
-            html += UI.cabecera('Compras', 'Entradas de mercancía del bar: captura una a mano o importa el archivo de SAP.');
+            // v5.64 — menú ⋮ en el encabezado con «Exportar a Excel» (js/97-exportar-compras.js).
+            var _cab = UI.cabecera('Compras', 'Entradas de mercancía del bar: captura una a mano o importa el archivo de SAP.');
+            if (_comprasMostrandoLista() && typeof comprasMenuHtml === 'function') _cab = _cab.replace(/<\/header>$/, comprasMenuHtml() + '</header>');
+            html += _cab;
 
             // ── Acciones ──────────────────────────────────────────────────────
             // «Captura manual» es la acción principal y «Importar archivo» la
@@ -2254,8 +2257,6 @@
             // ── Rango de fechas de ingreso y resumen ──────────────────────────
             html += _comprasRangoHtml();
             html += '<div id="cp-resumen">' + _comprasResumenHtml() + '</div>';
-            // v5.64 — «Exportar a Excel» (js/97-exportar-compras.js): mismo alcance que el resumen.
-            if (_comprasMostrandoLista() && typeof comprasExportBotonHtml === 'function') html += comprasExportBotonHtml();
 
             // ── Lista ─────────────────────────────────────────────────────────
             if (!_comprasMostrandoLista()) {

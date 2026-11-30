@@ -550,8 +550,9 @@ html[data-theme="light"] .cp-rango__fecha { color-scheme: light; }
 .cp-rango__limpiar[hidden] { display: none; }
 .cp-periodo { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-size: var(--d-fs-sm); color: var(--txt-secondary); }
 .cp-periodo b { color: var(--txt-primary); font-family: var(--f-mono); font-weight: 600; }
-/* v5.64 — «Exportar a Excel» de Compras, debajo del resumen */
-.cp-exportar { display: flex; justify-content: flex-end; margin: 4px 0 10px; }
+/* v5.64 — menú ⋮ del encabezado de Compras («Exportar a Excel»); mismo componente rec-menu */
+.pg-cab > .cp-menu { margin: -6px -8px 0 0; align-self: flex-start; }
+.pg-cab > .cp-menu .rec-menu__lista { right: 0; top: 44px; min-width: 200px; }
 .cp-aviso { margin: 0 0 8px; padding: 8px 10px; border-radius: var(--d-radio); border: 1px solid var(--border-mid); background: var(--card); font-size: var(--d-fs-sm); color: var(--txt-secondary); }
 .cp-aviso--alerta { border-color: var(--warn); color: var(--txt-primary); }
 /* Compras: «Proveedores» y «Total compras» no caben en 4 columnas a 390 px con el relleno normal; el texto pasa a 2 líneas en vez de cortarse. */

@@ -1,7 +1,7 @@
         // ══════════════════════════════════════════════════════════════════════
         //  v5.64 — EXPORTAR COMPRAS A EXCEL («Costos de compra»)
         //  ────────────────────────────────────────────────────────────────────
-        //  Encargo de Eduardo (30-nov-2026): botón en la ventana de Compras que
+        //  Encargo de Eduardo (30-nov-2026): opción del menú ⋮ de Compras que
         //  descargue, en Excel, TODAS las líneas de insumos ingresadas, con el
         //  mismo formato que el reporte de ejemplo «costos_compra.xlsx»:
         //
@@ -56,7 +56,7 @@
         var COMPRAS_EXPORT_ANCHOS = [12, 10, 12, 32, 14, 40, 14, 10, 12, 24, 12, 14];
         var COMPRAS_EXPORT_HOJA = 'Costos de compra';
         var COMPRAS_EXPORT_ALMACEN_NOMBRE = 'BARRA MOCHOMOS MONTERREY';
-        var _cpExport = { enCurso: false };
+        var _cpExport = { enCurso: false, menu: false };
 
         function _cpRed(n, dec) {
             var f = Math.pow(10, dec);
@@ -350,6 +350,12 @@
 
         // ── Capa de aplicación (lee el estado de la pantalla; no escribe datos) ─
 
+        // ── v5.64 · Menú ⋮ del encabezado de Compras ─────────────────────────
+        // Pedido de Eduardo (30-nov-2026): la exportación vive en el menú de tres
+        // puntos del encabezado, no como botón suelto. Mismo componente que el ⋮
+        // de Recetario, Inventario y Control de negativos (rec-menu): se abre y
+        // cierra con el botón, con Esc o tocando fuera; las flechas recorren las
+        // opciones. Sin purchases.read el menú no existe.
         function _cpBoton() { return document.getElementById('cpExportarBtn'); }
 
         function _cpPintarBoton(ocupado) {
@@ -364,17 +370,57 @@
 
         function _cpTerminar() { _cpExport.enCurso = false; _cpPintarBoton(false); }
 
-        /** HTML del botón (lo inserta renderComprasTab). Vacío sin permiso de ver compras. */
-        function comprasExportBotonHtml() {
+        /** HTML del menú ⋮ (lo inserta renderComprasTab en el encabezado). Vacío sin permiso de ver compras. */
+        function comprasMenuHtml() {
             if (typeof hasPermission !== 'function' || !hasPermission('purchases.read')) return '';
-            var oc = _cpExport.enCurso;
-            return '<div class="cp-exportar">'
-                 + '<button type="button" id="cpExportarBtn" class="bt bt--secundario bt--auto" onclick="exportarComprasExcel()"'
+            var oc = _cpExport.enCurso, ab = !!_cpExport.menu;
+            return '<div class="rec-menu cp-menu" data-cp-menu-wrap>'
+                 + '<button type="button" class="rec-menu__btn" id="cpMenuBtn" data-cp-menu aria-haspopup="menu" aria-controls="cpMenuLista"'
+                 + ' aria-expanded="' + (ab ? 'true' : 'false') + '" aria-label="Más opciones de Compras" title="Más opciones">'
+                 + '<i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i></button>'
+                 + '<div class="rec-menu__lista" id="cpMenuLista" role="menu" aria-label="Compras"' + (ab ? '' : ' hidden') + '>'
+                 + '<button type="button" role="menuitem" class="rec-menu__item" id="cpExportarBtn" data-cp-accion="exportar"'
                  + (oc ? ' disabled aria-busy="true"' : ' aria-busy="false"')
-                 + ' aria-label="Exportar compras a Excel"'
                  + ' title="Descarga «Costos de compra»: una fila por insumo de las entradas del periodo y proveedor elegidos, con el TOTAL">'
                  + '<i class="fa-solid ' + (oc ? 'fa-arrows-rotate fa-spin' : 'fa-file-excel') + '" aria-hidden="true"></i>'
-                 + '<span>' + (oc ? 'Generando Excel…' : 'Exportar a Excel') + '</span></button></div>';
+                 + '<span>' + (oc ? 'Generando Excel…' : 'Exportar a Excel') + '</span></button>'
+                 + '</div></div>';
+        }
+
+        function _cpMenuPintar(enfocar) {
+            var w = document.querySelector('[data-cp-menu-wrap]');
+            if (!w) return;
+            var l = w.querySelector('.rec-menu__lista'), b = w.querySelector('[data-cp-menu]');
+            if (l) l.hidden = !_cpExport.menu;
+            if (b) b.setAttribute('aria-expanded', _cpExport.menu ? 'true' : 'false');
+            if (_cpExport.menu && l) { var it = l.querySelector('[role="menuitem"]:not([disabled])'); if (it && it.focus) it.focus(); }
+            else if (enfocar && b && b.focus) b.focus();
+        }
+
+        if (typeof document !== 'undefined' && document.addEventListener) {
+            document.addEventListener('click', function(e) {
+                var t = e.target && e.target.closest ? e.target : null;
+                if (!t) return;
+                if (t.closest('[data-cp-menu]')) { _cpExport.menu = !_cpExport.menu; _cpMenuPintar(false); return; }
+                var item = t.closest('[data-cp-accion]');
+                if (item) {
+                    _cpExport.menu = false; _cpMenuPintar(false);
+                    if (item.getAttribute('data-cp-accion') === 'exportar' && !item.disabled) exportarComprasExcel();
+                    return;
+                }
+                if (_cpExport.menu && !t.closest('[data-cp-menu-wrap]')) { _cpExport.menu = false; _cpMenuPintar(false); }
+            });
+            document.addEventListener('keydown', function(e) {
+                if (!_cpExport.menu) return;
+                if (e.key === 'Escape') { _cpExport.menu = false; _cpMenuPintar(true); return; }
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    var items = Array.prototype.slice.call(document.querySelectorAll('#cpMenuLista [role="menuitem"]'));
+                    if (!items.length) return;
+                    var i = items.indexOf(document.activeElement);
+                    var j = e.key === 'ArrowDown' ? (i + 1) % items.length : (i <= 0 ? items.length - 1 : i - 1);
+                    items[j].focus(); e.preventDefault();
+                }
+            });
         }
 
         function _cpDescargar(bytes, nombre) {
@@ -495,7 +541,7 @@
 
         if (typeof window !== 'undefined') {
             window.exportarComprasExcel   = exportarComprasExcel;
-            window.comprasExportBotonHtml = comprasExportBotonHtml;
+            window.comprasMenuHtml        = comprasMenuHtml;
             window.comprasExportFilas     = comprasExportFilas;
             window.comprasExportNombre    = comprasExportNombre;
             window.comprasExportArchivos  = comprasExportArchivos;
