@@ -181,18 +181,26 @@ const listaBase = [
 }
 
 (async function() {
-    // Sin rango: exporta lo cargado (vigentes), descarga una vez, total = resumen de la pantalla.
+    // v5.65 — sin rango de fechas NO se exporta (y el menú no aparece).
     {
         const { ctx, notas, descargas } = nuevoContexto({ compras: listaBase, products: catalogo });
         const res = await ctx.exportarComprasExcel();
+        chk('★ v5.65 — Sin rango de fechas no exporta y lo dice', !res.ok && res.motivo === 'sin_rango' && descargas.length === 0 && notas.some(n => /rango de fechas/.test(n)), res.motivo);
+    }
+    // Con rango que abarca todo: exporta lo vigente, descarga una vez, total = resumen de la pantalla.
+    {
+        const { ctx, notas, descargas } = nuevoContexto({ compras: listaBase, products: catalogo });
+        vm.runInContext("_comprasFiltroDesde = '2026-11-01'; _comprasFiltroHasta = '2026-11-30'; _comprasRangoCache = { clave: '2026-11-01|2026-11-30', items: [], estado: 'ok', truncado: false, motivo: '' }", ctx);
+        const res = await ctx.exportarComprasExcel();
         const resumen = vm.runInContext('_resumenCompras(_comprasAlcance())', ctx);
-        chk('★ Exporta y descarga un archivo con el nombre del día', res.ok && descargas.length === 1 && /^Costos_compra_\d{4}-\d{2}-\d{2}\.xlsx$/.test(descargas[0].nombre), JSON.stringify(res.motivo));
+        chk('★ Exporta y descarga un archivo con el periodo en el nombre', res.ok && descargas.length === 1 && descargas[0].nombre === 'Costos_compra_2026-11-01_a_2026-11-30.xlsx', JSON.stringify(res.motivo));
         chk('★ El TOTAL del Excel = «Total compras» de la pantalla', res.ok && Math.round(resumen.importe * 100) === Math.round(res.total * 100), resumen.importe + ' vs ' + res.total);
         chk('El aviso final menciona líneas, entradas y canceladas excluidas', notas.some(n => /5 línea\(s\) de 3 entrada\(s\)/.test(n) && /1 cancelada/.test(n)), notas.join(' | '));
     }
     // Proveedor elegido: solo ese proveedor.
     {
         const { ctx } = nuevoContexto({ compras: listaBase, products: catalogo });
+        vm.runInContext("_comprasFiltroDesde = '2026-11-01'; _comprasFiltroHasta = '2026-11-30'; _comprasRangoCache = { clave: '2026-11-01|2026-11-30', items: [], estado: 'ok', truncado: false, motivo: '' }", ctx);
         vm.runInContext('_comprasFiltroProveedor = _claveProveedorCompra(compras[2])', ctx);
         const res = await ctx.exportarComprasExcel();
         chk('★ Con proveedor elegido: solo sus líneas', res.ok && res.filas.length === 2 && res.filas.every(f => f.proveedor === 'VINOTECA MEXICO'), res.filas && res.filas.length);
@@ -229,6 +237,7 @@ const listaBase = [
     // Sin permiso / sin filas / sin librería.
     {
         const { ctx, descargas } = nuevoContexto({ compras: listaBase, products: catalogo });
+        vm.runInContext("_comprasFiltroDesde = '2026-11-01'; _comprasFiltroHasta = '2026-11-30'; _comprasRangoCache = { clave: '2026-11-01|2026-11-30', items: [], estado: 'ok', truncado: false, motivo: '' }", ctx);
         ctx._permisos = {};
         const r1 = await ctx.exportarComprasExcel();
         ctx._permisos = { 'purchases.read': true }; ctx.compras = [listaBase[3]];
@@ -241,15 +250,17 @@ const listaBase = [
     // Solo lee: no toca compras ni movimientos.
     {
         const { ctx } = nuevoContexto({ compras: JSON.parse(JSON.stringify(listaBase)), products: catalogo });
+        vm.runInContext("_comprasFiltroDesde = '2026-11-01'; _comprasRangoCache = { clave: '2026-11-01|', items: [], estado: 'ok', truncado: false, motivo: '' }", ctx);
         const antes = JSON.stringify(ctx.compras) + JSON.stringify(ctx.movimientos);
         await ctx.exportarComprasExcel();
         chk('★ Solo lee: compras y movimientos idénticos después de exportar', antes === JSON.stringify(ctx.compras) + JSON.stringify(ctx.movimientos));
     }
 
     // ══ 4. Integración estática ═══════════════════════════════════════════
-    chk('index.html carga js/97-exportar-compras.js con la versión vigente', /<script src="js\/97-exportar-compras\.js\?v=5\.64"><\/script>/.test(idx));
-    chk('sw.js lo precarga (funciona sin conexión)', /'\.\/js\/97-exportar-compras\.js\?v=' \+ APP_VERSION/.test(sw) && /const APP_VERSION = '5\.64'/.test(sw));
-    chk('★ renderComprasTab pone el menú ⋮ dentro del encabezado de Compras', /UI\.cabecera\('Compras'[\s\S]{0,300}comprasMenuHtml\(\) \+ '<\/header>'/.test(modCompras));
+    chk('index.html carga js/97-exportar-compras.js con la versión vigente', /<script src="js\/97-exportar-compras\.js\?v=5\.65"><\/script>/.test(idx));
+    chk('sw.js lo precarga (funciona sin conexión)', /'\.\/js\/97-exportar-compras\.js\?v=' \+ APP_VERSION/.test(sw) && /const APP_VERSION = '5\.65'/.test(sw));
+    chk('★ renderComprasTab pone el menú ⋮ dentro del encabezado de Compras, SOLO con rango de fechas', /UI\.cabecera\('Compras'[\s\S]{0,500}if \(comprasRangoActivo\(\) && typeof comprasMenuHtml === 'function'\)[^\n]*comprasMenuHtml\(\) \+ '<\/header>'/.test(modCompras));
+    chk('v5.65 — Al poner o quitar fechas el ⋮ se agrega o se quita sin reconstruir la pantalla', /_comprasRefrescarPanel[\s\S]{0,800}comprasMenuSincronizar\(\)/.test(modCompras));
     chk('Ya no hay botón suelto debajo del resumen', !/comprasExportBotonHtml/.test(modCompras) && !/\.cp-exportar\s*\{/.test(css));
     chk('Estilo del menú en el encabezado (.pg-cab > .cp-menu)', /\.pg-cab > \.cp-menu\s*\{/.test(css));
     chk('El módulo no escribe en Firestore ni en localStorage',

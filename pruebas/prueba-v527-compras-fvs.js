@@ -284,11 +284,12 @@ const compraBase = (id, extra) => Object.assign({
         chk('Hoy o antes es válida', v('2026-10-12', '2026-10-12').ok === true && v('2026-09-30', '2026-10-12').ok === true);
         const conf = extraerFuncion(comp, 'confirmarImportacionCompras');
         chk('★ Confirmar valida la fecha, RE-verifica duplicados justo antes de escribir y omite los bloqueados',
-            /comprasValidarFechaIngreso\(parsed\.fechaIngreso/.test(conf) && /await comprasVerificarDuplicados\(parsed\)/.test(conf)
+            /comprasValidarFechasImportacion\(parsed, _comprasHoyISO\(\)\)/.test(conf) && /await comprasVerificarDuplicados\(parsed\)/.test(conf)
             && /g\.duplicado && g\.duplicado\.bloquea/.test(conf) && /verificacionCompleta === false/.test(conf));
         chk('★ La fecha de ingreso se guarda en la compra; `fecha` (SAP) y `semanaId` no cambian (informativa)',
-            /fechaIngreso: parsed\.fechaIngreso/.test(conf) && /fecha: g\.fecha, semanaId: g\.semanaId/.test(conf));
-        chk('La importación empieza con la fecha VACÍA (no se adivina)', /parsed\.fechaIngreso = '';/.test(comp));
+            /fechaIngreso: comprasFechaIngresoGrupo\(parsed, g\)/.test(conf) && /fecha: g\.fecha, semanaId: g\.semanaId/.test(conf));
+        // v5.65 — decisión nueva de Eduardo (30-nov-2026): ya no empieza vacía, se llena con la fecha del documento.
+        chk('v5.65 — La importación llena la fecha de ingreso con la fecha del documento (editable)', /comprasAplicarFechaDocumento\(parsed\);/.test(comp) && !/parsed\.fechaIngreso = '';/.test(comp));
         const prev = extraerFuncion(comp, 'renderVistaPreviaCompras');
         chk('La vista previa pide la fecha (input date con máximo hoy) y desactiva Confirmar sin ella', /type="date" max="/.test(prev)
             && /Elige la fecha de ingreso para continuar/.test(prev) && /disabled aria-disabled="true"/.test(prev));

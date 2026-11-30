@@ -50,14 +50,23 @@ async function preparar(nav, vista) {
     activeTab = 'compras'; comprasImportView = 'lista'; renderTab();
   }, { prods: PRODS, compras: COMPRAS });
   await p.waitForTimeout(300);
-  return { ctx, p, errs };
+  // v5.65 — el ⋮ solo existe con rango de fechas: sin fechas no hay menú.
+  const sinRango = await p.evaluate(() => !document.getElementById('cpMenuBtn') && !document.getElementById('cpExportarBtn'));
+  // Se elige el rango con los campos reales; la consulta al servidor (sin Firebase aquí) se simula como completa.
+  await p.fill('#cp-desde', '2026-11-01'); await p.fill('#cp-hasta', '2026-11-30');
+  await p.evaluate(() => { _comprasRangoCache = { clave: _comprasClaveRango(), items: [], estado: 'ok', truncado: false, motivo: '' }; _comprasRefrescarPanel(); });
+  await p.waitForTimeout(200);
+  const conRango = await p.evaluate(() => !!document.getElementById('cpMenuBtn'));
+  return { ctx, p, errs, sinRango, conRango };
 }
 
 (async () => {
   const nav = await chromium.launch(require('./_lanzar-navegador')());
   for (const v of [{ n: 'móvil 390', w: 390, h: 844 }, { n: 'PC 1440', w: 1440, h: 900 }]) {
-    const { ctx, p, errs } = await preparar(nav, v);
+    const { ctx, p, errs, sinRango, conRango } = await preparar(nav, v);
     const tag = '[' + v.n + ']';
+    chk(tag + ' ★ v5.65 — Sin rango de fechas NO aparece el ⋮ de exportar', sinRango);
+    chk(tag + ' ★ v5.65 — Al elegir Desde/Hasta aparece el ⋮ (sin recargar la pantalla)', conRango);
     const menu = await p.evaluate(() => {
       const b = document.getElementById('cpMenuBtn'); if (!b) return null;
       const q = b.getBoundingClientRect(); const cab = b.closest('.pg-cab');
@@ -89,7 +98,7 @@ async function preparar(nav, vista) {
     const [descarga] = await Promise.all([p.waitForEvent('download', { timeout: 8000 }), p.click('#cpExportarBtn')]);
     const ruta = await descarga.path();
     const bytes = fs.readFileSync(ruta);
-    chk(tag + ' ★ Clic real → descarga Costos_compra_AAAA-MM-DD.xlsx', /^Costos_compra_\d{4}-\d{2}-\d{2}\.xlsx$/.test(descarga.suggestedFilename()), descarga.suggestedFilename());
+    chk(tag + ' ★ Clic real → descarga Costos_compra_2026-11-01_a_2026-11-30.xlsx', descarga.suggestedFilename() === 'Costos_compra_2026-11-01_a_2026-11-30.xlsx', descarga.suggestedFilename());
     const wb = XLSX.read(bytes, { type: 'buffer', cellDates: true, cellFormula: true });
     const ws = wb.Sheets['Costos de compra'];
     const aoa = ws ? XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null }) : [];
@@ -102,6 +111,9 @@ async function preparar(nav, vista) {
     chk(tag + ' El menú se cierra al exportar y la opción vuelve a quedar disponible', await p.evaluate(() => { const b = document.getElementById('cpExportarBtn'); return !!b && !b.disabled && document.getElementById('cpMenuLista').hidden; }));
     chk(tag + ' Aviso de éxito en pantalla', await p.evaluate(() => /Costos_compra_/.test(document.body.innerText)));
     chk(tag + ' Sin errores de JavaScript', errs.length === 0, errs.join(' | '));
+    // Quitar las fechas → el ⋮ desaparece.
+    await p.evaluate(() => comprasLimpiarRango()); await p.waitForTimeout(200);
+    chk(tag + ' v5.65 — «Quitar fechas» quita el ⋮', await p.evaluate(() => !document.getElementById('cpMenuBtn')));
     await ctx.close();
   }
 
