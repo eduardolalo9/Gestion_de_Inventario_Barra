@@ -29,7 +29,7 @@
 // pruebas/prueba-integridad-split.js falla si se desincronizan: un index.html
 // nuevo sirviendo un .js viejo desde cache es el fallo mas dificil de
 // diagnosticar que puede tener una PWA partida en archivos.
-const APP_VERSION = '5.63';
+const APP_VERSION = '5.64';
 const CACHE_NAME  = 'barinventory-v' + APP_VERSION;
 
 // SW8 FIX: OFFLINE_URL calculado desde el scope del SW en tiempo de ejecución.
@@ -127,6 +127,7 @@ const WARM_URLS = [
     './js/94-venta-turno.js?v=' + APP_VERSION,        // FASE 14
     './js/95-exportacion.js?v=' + APP_VERSION,
     './js/96-importar.js?v=' + APP_VERSION,         // v5.18
+    './js/97-exportar-compras.js?v=' + APP_VERSION,     // v5.64 — exportar compras a Excel («Costos de compra»)
     './js/97-exportar-diferencias.js?v=' + APP_VERSION, // v5.35
     './js/97-exportar-existencias.js?v=' + APP_VERSION, // v5.32 — exportar existencias a Excel
     './js/97-exportar-conteo.js?v=' + APP_VERSION,      // v5.54 — exportar / compartir el conteo activo
