@@ -1339,6 +1339,47 @@
         let _auditSyncPending = false;
 
         /** Guarda el conteo propio del usuario en Firestore (solo escribe su UID) */
+        // ══════════════════════════════════════════════════════════════════
+        //  v5.67 — LA MISMA CUENTA EN DOS APARATOS (PC Y TELÉFONO)
+        //  ────────────────────────────────────────────────────────────────
+        //  Los dos escriben el MISMO userAuditoria/{uid}, pero cada uno guarda
+        //  su conteo en memoria (myAuditoriaConteo). Antes, el aparato que iba
+        //  atrasado subía su mapa entero con merge y REGRESABA en el servidor
+        //  lo que el otro había corregido (muestreo, Físico vs Sistema,
+        //  reconteo), y nunca recibía el número nuevo: la PC y el teléfono
+        //  mostraban cifras distintas. Ver pruebas/prueba-dos-dispositivos-
+        //  integracion.js.
+        //
+        //  Regla, producto por producto y área por área: gana el registro con
+        //  el _ts más reciente (la misma regla con la que el cierre consolida
+        //  a los contadores). Empate → se queda el local. Pura: no toca
+        //  Firestore ni globales.
+        //  Devuelve { conteo: fusionado, adoptadas: [{ pid, area }, …] } con
+        //  las entradas que vienen del servidor.
+        // ══════════════════════════════════════════════════════════════════
+        function _fusionarConteoPropio(local, servidor) {
+            var out = {}, adoptadas = [];
+            Object.keys(local || {}).forEach(function(pid) {
+                if (local[pid] && typeof local[pid] === 'object') out[pid] = Object.assign({}, local[pid]);
+            });
+            Object.keys(servidor || {}).forEach(function(pid) {
+                var srvP = servidor[pid];
+                if (!srvP || typeof srvP !== 'object') return;
+                Object.keys(srvP).forEach(function(area) {
+                    var s = srvP[area];
+                    if (!s || typeof s !== 'object') return;
+                    var l = out[pid] ? out[pid][area] : null;
+                    var tsS = Number(s._ts) || 0;
+                    var tsL = l ? (Number(l._ts) || 0) : -1;
+                    if (l && tsS <= tsL) return;
+                    if (!out[pid]) out[pid] = {};
+                    out[pid][area] = Object.assign({}, s, { abiertas: Array.isArray(s.abiertas) ? s.abiertas.slice() : [] });
+                    adoptadas.push({ pid: pid, area: area });
+                });
+            });
+            return { conteo: out, adoptadas: adoptadas };
+        }
+
         async function syncMyAuditoriaToFirestore() {
             if (!_db || !currentUserUid || !navigator.onLine) {
                 // Offline: marcar pendiente para reintento al reconectar
@@ -1418,6 +1459,7 @@
                 //     al pasar a la sesión nueva, se archive como huérfano (5B)
                 //     en vez de perderse.
                 // ══════════════════════════════════════════════════════════
+                let adoptadasDelServidor = [];
                 const resultado = await _db.runTransaction(async function(tx) {
                     const actual = await tx.get(ref);
                     const sesionDoc = actual.exists ? ((actual.data() || {}).sessionId || null) : null;
@@ -1427,6 +1469,25 @@
                         tx.set(ref, datos);
                         return 'reemplazado';
                     }
+                    // v5.67 — misma sesión: lo que el OTRO aparato de esta
+                    // cuenta contó más reciente se conserva (y se adopta aquí
+                    // abajo). El mapa de conteo se escribe completo con
+                    // update() para no mezclar campos de dos registros
+                    // distintos (antes quedaba, p. ej., el número viejo con la
+                    // marca _fvs de la corrección); el resto del documento
+                    // sigue en merge (conserva los 'unlocks' del admin).
+                    if (actual.exists && sesionDoc && sesionLocal && sesionDoc === sesionLocal) {
+                        const fusion = _fusionarConteoPropio(conteoConTs, (actual.data() || {}).conteo || {});
+                        adoptadasDelServidor = fusion.adoptadas.map(function(e) {
+                            return { pid: e.pid, area: e.area, valor: fusion.conteo[e.pid][e.area] };
+                        });
+                        const sinConteo = Object.assign({}, datos);
+                        delete sinConteo.conteo;
+                        tx.set(ref, sinConteo, { merge: true });
+                        tx.update(ref, { conteo: fusion.conteo });
+                        return 'ok';
+                    }
+                    adoptadasDelServidor = [];
                     tx.set(ref, datos, { merge: true });
                     return 'ok';
                 });
@@ -1438,6 +1499,15 @@
                     return;
                 }
                 _auditSyncPending = false;
+                // v5.67 — este aparato muestra ahora el mismo número que el otro.
+                if (adoptadasDelServidor.length) {
+                    adoptadasDelServidor.forEach(function(e) {
+                        if (!myAuditoriaConteo[e.pid]) myAuditoriaConteo[e.pid] = {};
+                        myAuditoriaConteo[e.pid][e.area] = e.valor;
+                    });
+                    if (typeof saveToLocalStorage === 'function') saveToLocalStorage({ skipSyncTrigger: true });
+                    if (typeof renderTab === 'function') renderTab();
+                }
                 try { localStorage.setItem('inventarioApp_lastSyncedConteoSize', String(entradasActuales)); } catch(_) {}
                 console.info('[AuditUser] Mi conteo sincronizado ✓');
     } catch (err) {
