@@ -520,7 +520,8 @@
                 // este aparato guarde algo. Solo del inventario vigente: lo de
                 // una sesión anterior nunca entra al conteo actual.
                 // ─────────────────────────────────────────────────────────────
-                if (data.sessionId && _auditoriaSessionId && data.sessionId === _auditoriaSessionId
+                const sesionVigente = (typeof _auditoriaSessionId !== 'undefined') ? _auditoriaSessionId : null;
+                if (data.sessionId && sesionVigente && data.sessionId === sesionVigente
                     && data.conteo && typeof _fusionarConteoPropio === 'function') {
                     const fusion = _fusionarConteoPropio(myAuditoriaConteo, data.conteo);
                     if (fusion.adoptadas.length) {

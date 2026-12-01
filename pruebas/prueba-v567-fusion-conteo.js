@@ -41,7 +41,7 @@ r = fusionar({ A: { barra1: reg(5, 1000) } }, { A: { barra1: { enteras: 9, abier
 chk('Un registro del servidor sin _ts (viejo) no pisa uno local con _ts', r.conteo.A.barra1.enteras === 5);
 const datos = fs.readFileSync(path.join(RAIZ, 'js/45-inventario-datos.js'), 'utf8');
 chk('★ El listener propio (Path E) usa la misma fusión y solo con la sesión vigente',
-    /data\.sessionId === _auditoriaSessionId[\s\S]{0,120}_fusionarConteoPropio/.test(datos));
+    /data\.sessionId === sesionVigente[\s\S]{0,120}_fusionarConteoPropio/.test(datos));
 chk('★ La subida escribe el mapa de conteo completo (update) en la misma sesión', /tx\.update\(ref, \{ conteo: fusion\.conteo \}\)/.test(src));
 
 C.forEach(c => console.log('  ' + (c.ok ? '✅' : '❌') + ' ' + c.n + (c.ok ? '' : '  ←  ' + c.d)));
