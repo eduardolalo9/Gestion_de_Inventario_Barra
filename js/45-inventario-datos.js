@@ -511,6 +511,27 @@
                     showNotification('↩️ El administrador reabrió un área para que la corrijas');
                     renderTab();
                 }
+
+                // ─────────────────────────────────────────────────────────────
+                // Path E (v5.67): la MISMA cuenta en otro aparato contó o
+                // corrigió algo (muestreo, Físico vs Sistema, reconteo). Se
+                // trae aquí lo más reciente, producto por producto, para que la
+                // PC y el teléfono muestren el mismo número sin esperar a que
+                // este aparato guarde algo. Solo del inventario vigente: lo de
+                // una sesión anterior nunca entra al conteo actual.
+                // ─────────────────────────────────────────────────────────────
+                if (data.sessionId && _auditoriaSessionId && data.sessionId === _auditoriaSessionId
+                    && data.conteo && typeof _fusionarConteoPropio === 'function') {
+                    const fusion = _fusionarConteoPropio(myAuditoriaConteo, data.conteo);
+                    if (fusion.adoptadas.length) {
+                        fusion.adoptadas.forEach(function(e) {
+                            if (!myAuditoriaConteo[e.pid]) myAuditoriaConteo[e.pid] = {};
+                            myAuditoriaConteo[e.pid][e.area] = fusion.conteo[e.pid][e.area];
+                        });
+                        saveToLocalStorage({ skipSyncTrigger: true });
+                        renderTab();
+                    }
+                }
             }, function(err) { console.warn('[AuditUser] Error listener propio:', err); });
         }
 

@@ -35,7 +35,7 @@ chk('Aviso para quien edita: copias unificadas pendientes de publicar y PV en co
 
 const ver = (sw.match(/const APP_VERSION = '([\d.]+)'/) || [])[1];
 const vs = [...new Set([...html.matchAll(/\?v=([\d.]+)/g)].map(m => m[1]))];
-chk('Versión 5.66 en sw.js y en todos los ?v= de index.html', ver === '5.66' && vs.length === 1 && vs[0] === '5.66', ver + ' ' + vs.join(','));
+chk('Versión 5.66 o posterior en sw.js, igual en todos los ?v= de index.html', parseFloat(ver) >= 5.66 && vs.length === 1 && vs[0] === ver, ver + ' ' + vs.join(','));
 
 const fallos = C.filter(c => !c.ok);
 C.forEach(c => console.log('  ' + (c.ok ? '✅' : '❌') + ' ' + c.n + (c.ok ? '' : '  ←  ' + c.d)));
