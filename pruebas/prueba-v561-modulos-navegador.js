@@ -126,10 +126,14 @@ async function descargar(p, accion) {
   await p.click('.vs-flecha[aria-label="Semana siguiente"]'); await p.waitForTimeout(200);
   chk('Ventas: › regresa a la semana activa', await p.evaluate(() => _vs.semana === null && _vsEsActiva()));
   await p.click('.vs-seg .fvs-tab:nth-child(2)'); await p.waitForTimeout(200);
-  const v2 = await p.evaluate(() => ({ vista: _vs.vista, mes: _vs.mes, hoy: fechaISOLocal(new Date()).slice(0, 7), txt: document.querySelector('.vs-periodo__txt').textContent, seg: [...document.querySelectorAll('.vs-seg .fvs-tab')].map(b => b.getAttribute('aria-pressed')).join(','), sig: document.querySelector('.vs-flecha[aria-label="Mes siguiente"]').disabled, etq: _vsEtiquetaMes(fechaISOLocal(new Date()).slice(0, 7)) }));
-  chk('★ Ventas: «Mes» cambia a la vista del mes de la semana (Mes resaltado, nombre del mes, › en el tope)', v2.vista === 'mes' && v2.mes === v2.hoy && v2.txt === v2.etq && v2.seg === 'false,true' && v2.sig, JSON.stringify(v2));
+  // v5.68 — la regla es «Mes abre el mes DE LA SEMANA que se mira» (v5.61): en la semana del cambio de mes
+  // (p. ej. lunes 30-nov con hoy 1-dic) ese mes NO es el de hoy y › queda habilitado. Antes la prueba comparaba
+  // contra el mes de hoy y fallaba solo esa semana. El caso del cambio de mes, con fecha fija, está en
+  // prueba-v568-ventas-mes.js.
+  const v2 = await p.evaluate(() => { const ms = String(_vsSemanaVista()).slice(0, 7), hoy = fechaISOLocal(new Date()).slice(0, 7); return { vista: _vs.vista, mes: _vs.mes, mesSemana: ms, hoy: hoy, txt: document.querySelector('.vs-periodo__txt').textContent, seg: [...document.querySelectorAll('.vs-seg .fvs-tab')].map(b => b.getAttribute('aria-pressed')).join(','), sig: document.querySelector('.vs-flecha[aria-label="Mes siguiente"]').disabled, etq: _vsEtiquetaMes(ms), topeEsperado: ms >= hoy }; });
+  chk('★ Ventas: «Mes» cambia a la vista del mes de la semana (Mes resaltado, nombre del mes, › en el tope)', v2.vista === 'mes' && v2.mes === v2.mesSemana && v2.txt === v2.etq && v2.seg === 'false,true' && v2.sig === v2.topeEsperado, JSON.stringify(v2));
   await p.click('.vs-flecha[aria-label="Mes anterior"]'); await p.waitForTimeout(200);
-  chk('Ventas: en Mes, ‹ va al mes anterior', await p.evaluate(() => { const d = new Date(); const a = new Date(d.getFullYear(), d.getMonth() - 1, 1); return _vs.mes === a.getFullYear() + '-' + String(a.getMonth() + 1).padStart(2, '0'); }));
+  chk('Ventas: en Mes, ‹ va al mes anterior al mostrado', await p.evaluate((ms) => { const a = new Date(Number(ms.slice(0, 4)), Number(ms.slice(5, 7)) - 2, 1); return _vs.mes === a.getFullYear() + '-' + String(a.getMonth() + 1).padStart(2, '0'); }, v2.mesSemana));
   await p.click('.vs-seg .fvs-tab:nth-child(1)'); await p.waitForTimeout(200);
   chk('★ Ventas: «Semana» regresa a la semana activa', await p.evaluate(() => _vs.vista === 'semana' && _vsEsActiva()));
   await p.evaluate(() => { document.querySelector('.vs-seg .fvs-tab:nth-child(1)').click(); }); await p.waitForTimeout(150);

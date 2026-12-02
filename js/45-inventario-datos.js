@@ -543,7 +543,10 @@
         let _adminRenderTimer = null; // FIX-8: debounce para renders del admin
 
 function subscribeAllUsersAuditoria() {
-            if (!_db || !isAdmin()) return;
+            // v5.68 — también quien puede ver todos los conteos (inventory.viewAll,
+            // p. ej. un Subjefe en su teléfono): las reglas ya le dejan leer.
+            const puedeVerTodos = isAdmin() || (typeof puedeVerConteosAjenos === 'function' && puedeVerConteosAjenos());
+            if (!_db || !puedeVerTodos) return;
             if (typeof _unsubAllUsers === 'function') { _unsubAllUsers(); _unsubAllUsers = null; }
             const colRef = _db.collection('inventarioApp').doc(FIRESTORE_DOC_ID)
                               .collection('userAuditoria');
@@ -566,6 +569,26 @@ function subscribeAllUsersAuditoria() {
                         isAdmin:   data.isAdmin || false
                     };
                 });
+                // v5.68 — el documento PROPIO también llega por aquí. En modo
+                // administrador no hay listener propio (subscribeMyAuditoria se
+                // apaga), así que es la única vía para que el conteo de ESTE
+                // aparato reciba lo que la misma cuenta corrigió en otro (PC ↔
+                // teléfono). Misma regla que v5.67: gana el _ts más reciente.
+                const propio = currentUserUid ? snap.docs.find(function(d) { return d.id === currentUserUid; }) : null;
+                const sesionVigente = (typeof _auditoriaSessionId !== 'undefined') ? _auditoriaSessionId : null;
+                if (propio && typeof _fusionarConteoPropio === 'function' && typeof myAuditoriaConteo !== 'undefined') {
+                    const dp = propio.data() || {};
+                    if (dp.sessionId && sesionVigente && dp.sessionId === sesionVigente && dp.conteo) {
+                        const fusion = _fusionarConteoPropio(myAuditoriaConteo, dp.conteo);
+                        if (fusion.adoptadas.length) {
+                            fusion.adoptadas.forEach(function(e) {
+                                if (!myAuditoriaConteo[e.pid]) myAuditoriaConteo[e.pid] = {};
+                                myAuditoriaConteo[e.pid][e.area] = fusion.conteo[e.pid][e.area];
+                            });
+                            if (typeof saveToLocalStorage === 'function') saveToLocalStorage({ skipSyncTrigger: true });
+                        }
+                    }
+                }
                 // Reconstruir auditoriaConteo agregado (suma/promedio de todos los usuarios)
         _recalcAdminAggregatedConteo();
         // FIX-8: Debounce render — max 1 cada 500ms con múltiples usuarios
@@ -573,7 +596,13 @@ function subscribeAllUsersAuditoria() {
         _adminRenderTimer = setTimeout(function() {
             if (activeTab === 'inventario' || activeTab === 'inicio') renderTab();
         }, 500);
-            }, function(err) { console.warn('[AuditAdmin] Error listener usuarios:', err); });
+            }, function(err) {
+                // v5.68 — se suelta el listener caído (p. ej. permiso denegado si la
+                // app llegó antes que las reglas) para que la siguiente
+                // reconciliación vuelva a intentarlo en vez de creer que escucha.
+                _unsubAllUsers = null;
+                console.warn('[AuditAdmin] Error listener usuarios:', err);
+            });
         }
 
         /**

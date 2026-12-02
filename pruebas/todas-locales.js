@@ -131,6 +131,8 @@ const PRUEBAS = [
     'prueba-v564-exportar-compras.js',   // v5.64 — Compras: exportar «Costos de compra» a Excel con el formato del reporte (encabezado, fila fija, TOTAL)
     'prueba-v566-recetas-duplicadas.js',  // v5.66 — recetas duplicadas: unificar por PV solo copias idénticas, en todas las entradas; sin importar antes de la nube
     'prueba-v567-fusion-conteo.js',       // v5.67 — PC y teléfono de la misma cuenta: mismo número (gana el _ts más reciente)
+    'prueba-v568-viewall-en-vivo.js',     // v5.68 — inventory.viewAll (no admin) ve los conteos de todos en vivo
+    'prueba-v568-ventas-mes.js',          // v5.68 — Ventas «Mes» en la semana del cambio de mes/año, con reloj fijo
     'prueba-sheetjs-0203.js',          // v5.59 — SheetJS 0.20.3 propio: SHA-256, CSP, SW, NaN/Infinity/nulos, fechas CSV, XLS, Existencias, plantillas
 ];
 

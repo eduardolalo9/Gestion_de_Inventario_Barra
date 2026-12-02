@@ -773,7 +773,7 @@
             if (!currentUserUid) return; // sin sesión, nada que reconciliar
 
             const modoNuevo = isAdmin() ? 'admin' : 'usuario';
-            if (modoNuevo === _modoListenersActual) return; // nada cambió → no-op
+            if (modoNuevo === _modoListenersActual) { _reconciliarConteosAjenosNoAdmin(); return; } // modo igual → solo el permiso viewAll
 
             const modoAnterior = _modoListenersActual;
             _modoListenersActual = modoNuevo;
@@ -825,6 +825,32 @@
                 subscribeMyAuditoria(); // Usuario escucha sus propios desbloqueos
 
                 console.info('[Permisos] Listeners reconciliados → modo USUARIO' + (modoAnterior ? ' (antes: ' + modoAnterior + ')' : ' (arranque)'));
+                _reconciliarConteosAjenosNoAdmin();
+            }
+        }
+
+        // ══════════════════════════════════════════════════════════════════════
+        //  v5.68 — CONTEOS DE TODOS EN VIVO PARA inventory.viewAll (no admin)
+        //  ────────────────────────────────────────────────────────────────────
+        //  Un Subjefe con "ver todos los conteos" abría Físico vs Sistema en el
+        //  teléfono y no veía a los demás: el listener de todos los conteos solo
+        //  se encendía en modo admin (y las reglas no le dejaban leer). El
+        //  permiso puede concederse o retirarse en tiempo real sin que cambie
+        //  el modo admin/usuario, así que se reconcilia aparte, en cada llamada.
+        //  Idempotente. El modo admin ya enciende el listener por su cuenta.
+        // ══════════════════════════════════════════════════════════════════════
+        function _reconciliarConteosAjenosNoAdmin() {
+            if (!currentUserUid || isAdmin()) return;
+            const quiere = typeof puedeVerConteosAjenos === 'function' && puedeVerConteosAjenos();
+            const escucha = typeof _unsubAllUsers === 'function';
+            if (quiere && !escucha) {
+                subscribeAllUsersAuditoria();
+                console.info('[Permisos] inventory.viewAll → conteos de todos en vivo');
+            } else if (!quiere && escucha) {
+                _unsubAllUsers(); _unsubAllUsers = null;
+                allUsersAuditoria = {};
+                _purgarConteosAjenosLocales();
+                console.info('[Permisos] Sin inventory.viewAll → se apaga el listener de conteos ajenos');
             }
         }
 
