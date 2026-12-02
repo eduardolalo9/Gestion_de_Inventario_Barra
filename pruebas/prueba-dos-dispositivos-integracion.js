@@ -60,7 +60,7 @@ function extraerFuncion(fuente, nombre) {
 }
 
 /** Un aparato: su propia memoria y su propio localStorage, la cuenta 'jefe'. */
-function montar(db, uid, sesion) {
+function montar(db, uid, sesion, rol) {
     const datos = leer('js/45-inventario-datos.js');
     const avisos = [];
     const deps = {
@@ -68,7 +68,8 @@ function montar(db, uid, sesion) {
         AREAS_CONTEO: ['almacen', 'barra1', 'barra2'],
         myAuditoriaConteo: {}, myAuditoriaStatus: {}, myAuditoriaUnlocks: {}, myAuditoriaFinalizadas: {},
         _auditoriaSessionId: sesion, _auditSyncPending: false, _unsubMyAuditoria: null,
-        isAdmin: () => true, hasPermission: () => true,
+        isAdmin: () => true, hasPermission: () => true, puedeVerConteosAjenos: () => true,
+        allUsersAuditoria: {}, auditoriaConteo: {}, _unsubAllUsers: null, _adminRenderTimer: null, activeTab: 'inicio',
         handleAuditSessionChange: () => ({ procesado: false }),
         showNotification: (t) => avisos.push(String(t)),
         renderTab() {}, saveToLocalStorage() {},
@@ -77,14 +78,19 @@ function montar(db, uid, sesion) {
         console: { warn() {}, error() {}, info() {}, log() {} },
         setTimeout: setTimeout, clearTimeout: clearTimeout
     };
+    if (rol === 'subjefe') { deps.isAdmin = () => false; deps.puedeVerConteosAjenos = () => true; }
     deps.window = deps;
     const codigo =
         extraerFuncion(leer('js/30-indexeddb.js'), '_contarEntradasConteo') + '\n' +
         leer('js/40-firestore.js') + '\n' +
         extraerFuncion(datos, 'subscribeMyAuditoria') + '\n' +
+        extraerFuncion(leer('js/00-nucleo.js'), 'estadoAreasVacio') + '\n' +
+        extraerFuncion(datos, 'subscribeAllUsersAuditoria') + '\n' +
+        extraerFuncion(datos, '_abiertasDivergen') + '\n' +
+        extraerFuncion(datos, '_recalcAdminAggregatedConteo') + '\n' +
         // Sin nombrar funciones nuevas: así la prueba corre también contra el
         // código anterior y demuestra qué fallaba.
-        '; return { syncMyAuditoriaToFirestore, subscribeMyAuditoria };';
+        '; return { syncMyAuditoriaToFirestore, subscribeMyAuditoria, subscribeAllUsersAuditoria };';
     const api = new Function('deps', 'with (deps) {\n' + codigo + '\n}')(deps);
     api.deps = deps; api.avisos = avisos;
     return api;
@@ -158,6 +164,32 @@ async function main() {
         chk('D4 · Y la PC, con su 7 más viejo, ya no lo regresa (6 se queda)',
             s.conteo.P1.barra1.enteras === 6 && pc.deps.myAuditoriaConteo.P1.barra1.enteras === 6,
             'servidor = ' + JSON.stringify(s.conteo.P1.barra1) + ' · PC = ' + JSON.stringify(pc.deps.myAuditoriaConteo.P1.barra1));
+
+        // ── D6: en modo ADMIN no hay listener propio; el de todos los conteos
+        //        trae al aparato lo que la misma cuenta corrigió en el otro ──
+        const telAdmin = montar(testEnv.authenticatedContext('jefe').firestore(), 'jefe', 'S1');
+        telAdmin.deps.myAuditoriaConteo = JSON.parse(JSON.stringify(base));
+        telAdmin.subscribeAllUsersAuditoria();
+        await esperar(800);
+        chk('★ D6 · Admin: el listener de todos los conteos trae a SU conteo la corrección del otro aparato (6)',
+            telAdmin.deps.myAuditoriaConteo.P1.barra1.enteras === 6, 'teléfono admin P1/barra1 = ' + JSON.stringify(telAdmin.deps.myAuditoriaConteo.P1.barra1));
+        chk('D6 · …y el consolidado (Físico vs Sistema) muestra lo mismo',
+            telAdmin.deps.auditoriaConteo.P1 && telAdmin.deps.auditoriaConteo.P1.barra1.enteras === 6, JSON.stringify(telAdmin.deps.auditoriaConteo.P1));
+        if (typeof telAdmin.deps._unsubAllUsers === 'function') telAdmin.deps._unsubAllUsers();
+
+        // ── D7: un Subjefe con inventory.viewAll (no admin) ve el consolidado ──
+        await testEnv.withSecurityRulesDisabled(async (ctx) => {
+            const d = ctx.firestore();
+            await d.doc('roles/SUBJEFE_BARRA').set({ roleId: 'SUBJEFE_BARRA', nombre: 'Subjefe', esSistema: true, permissions: ['inventory.count', 'inventory.viewAll'] });
+            await d.doc('usuarios/sub1').set({ uid: 'sub1', role: 'SUBJEFE_BARRA', status: 'activo' });
+        });
+        const sub = montar(testEnv.authenticatedContext('sub1').firestore(), 'sub1', 'S1', 'subjefe');
+        sub.subscribeAllUsersAuditoria();
+        await esperar(800);
+        chk('★ D7 · Un Subjefe con viewAll (no admin) recibe en vivo el consolidado: el mismo 6 que la PC del admin',
+            sub.deps.auditoriaConteo.P1 && sub.deps.auditoriaConteo.P1.barra1.enteras === 6,
+            'subjefe ve ' + JSON.stringify(sub.deps.auditoriaConteo.P1) + ' · avisos: ' + sub.avisos.join(' | '));
+        if (typeof sub.deps._unsubAllUsers === 'function') sub.deps._unsubAllUsers();
 
         // ── D5: nada de un inventario anterior entra al vigente ─────────────
         await testEnv.withSecurityRulesDisabled(async (ctx) => {

@@ -2044,6 +2044,54 @@ async function main() {
         await assertFails(rutaVentas(admin1, '2026-09-14').update({ totalUnidades: 1 }));
     });
 
+    // ══════════════════════════════════════════════════════════════════
+    //  v5.68 — QUIEN PUEDE VER TODOS LOS CONTEOS (inventory.viewAll) LOS
+    //  LEE EN VIVO. Antes userAuditoria/{uid} solo se dejaba leer por su
+    //  dueño o un admin: un Subjefe con viewAll abría Físico vs Sistema en
+    //  el teléfono y no veía los conteos de los demás (números distintos a
+    //  la PC del admin). Se abre SOLO la lectura, con el mismo permiso que
+    //  ya protege conteoMultiUsuario y conteoAreas. Escribir no cambia.
+    // ══════════════════════════════════════════════════════════════════
+    async function sembrarViewAll(overrides) {
+        await sembrarFase2(async (db) => {
+            await db.doc('roles/SUBJEFE_BARRA').set({
+                roleId: 'SUBJEFE_BARRA', nombre: 'Subjefe de Barra', esSistema: true,
+                permissions: ['inventory.count', 'inventory.viewAll']
+            });
+            await db.doc('usuarios/subjefe1').set(Object.assign({ uid: 'subjefe1', role: 'SUBJEFE_BARRA' },
+                overrides ? { permissionOverrides: overrides } : {}));
+            await rutaAuditoria(db, 'bartender2').set({ uid: 'bartender2', sessionId: 'inv-activo', isAdmin: false,
+                conteo: { 'PRD-001': { barra1: { enteras: 3, abiertas: [], _ts: 1 } } } });
+        });
+    }
+
+    await prueba('VA-1. ★ Con inventory.viewAll se lee el conteo de otro usuario', async () => {
+        await sembrarViewAll();
+        await assertSucceeds(rutaAuditoria(subjefe1, 'bartender2').get());
+    });
+
+    await prueba('VA-2. ★ Con inventory.viewAll se escucha la colección completa (así la lee la app)', async () => {
+        await sembrarViewAll();
+        await assertSucceeds(subjefe1.collection('inventarioApp/barra-principal/userAuditoria').get());
+    });
+
+    await prueba('VA-3. ★ inventory.viewAll NO da escritura sobre el conteo de otro', async () => {
+        await sembrarViewAll();
+        await assertFails(rutaAuditoria(subjefe1, 'bartender2').set({ uid: 'bartender2', sessionId: 'inv-activo', conteo: {} }));
+        await assertFails(rutaAuditoria(subjefe1, 'bartender2').delete());
+    });
+
+    await prueba('VA-4. Un override "deny" individual de inventory.viewAll quita la lectura', async () => {
+        await sembrarViewAll({ 'inventory.viewAll': 'deny' });
+        await assertFails(rutaAuditoria(subjefe1, 'bartender2').get());
+        await assertFails(subjefe1.collection('inventarioApp/barra-principal/userAuditoria').get());
+    });
+
+    await prueba('VA-5. Sin inventory.viewAll (bartender) sigue sin poder leer la colección ajena', async () => {
+        await sembrarViewAll();
+        await assertFails(bt1.collection('inventarioApp/barra-principal/userAuditoria').get());
+    });
+
     await testEnv.cleanup();
 
     console.log('\n── Resumen ──');

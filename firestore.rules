@@ -588,7 +588,13 @@
                  // verificaba en el cliente (reabrirAlmacenAdmin), lo cual el
                  // propio ticket dice explícitamente que no basta.
                  match /userAuditoria/{uid} {
-                   allow read: if request.auth != null && (request.auth.uid == uid || isAdminUser());
+                   // v5.68 — quien puede ver todos los conteos (inventory.viewAll,
+                   // p. ej. un Subjefe) los LEE en vivo: Físico vs Sistema en su
+                   // teléfono muestra el mismo consolidado que la PC del admin.
+                   // Mismo permiso que ya abre conteoMultiUsuario y conteoAreas.
+                   // Solo lectura: create/update/delete no cambian.
+                   allow read: if request.auth != null
+                     && (request.auth.uid == uid || isAdminUser() || hasPerm('inventory.viewAll'));
                    // 'delete' se mantiene INDEPENDIENTE de 'create'/'update' a
                    // propósito: request.resource es null en un delete, así que
                    // la condición de abajo (que lee

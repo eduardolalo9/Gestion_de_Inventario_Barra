@@ -49,7 +49,17 @@ const PUERTO = process.env.PUERTO || '8080';
       alto(el) { return +el.getBoundingClientRect().height.toFixed(1); }
     };
   });
-  const tema = t => p.evaluate(t => document.documentElement.setAttribute('data-theme', t), t);
+  // v5.68 — al cambiar de tema, .it-modulo anima su fondo (.15 s) y la prueba medía a los 120 ms: si la
+  // transición no había terminado, el contraste salía de un fondo a medio camino (4.15–4.16) y fallaba a veces.
+  // Ahora se espera a que terminen las transiciones antes de medir; el umbral (4.5:1) no cambia.
+  const tema = async t => {
+    await p.evaluate(t => document.documentElement.setAttribute('data-theme', t), t);
+    // Solo transiciones finitas: getAnimations() también trae animaciones infinitas (pulso del
+    // semáforo de sincronización) cuya promesa nunca se cumple.
+    await p.evaluate(() => Promise.all(document.getAnimations()
+      .filter(a => typeof CSSTransition !== 'undefined' && a instanceof CSSTransition)
+      .map(a => a.finished.catch(() => {}))));
+  };
   const irInicio = () => p.evaluate(() => { activeTab = 'inicio'; renderTab(); });
 
   // ══ A · INICIO ═══════════════════════════════════════════════════════════
