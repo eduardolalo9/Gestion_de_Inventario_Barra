@@ -961,6 +961,7 @@
             try { d = JSON.parse(localStorage.getItem(FVS_MUESTREO_LS) || 'null'); } catch (_) { d = null; }
             if (!d || d.inventoryId !== inv || !Array.isArray(d.ids)) d = { inventoryId: inv, ids: [], revisados: {} };
             if (!d.revisados || typeof d.revisados !== 'object') d.revisados = {};
+            if (!d.corregidos || typeof d.corregidos !== 'object') d.corregidos = {};
             _fvsMuestreoCache = d;
             return d;
         }
@@ -974,6 +975,7 @@
                     inventoryId: _inventarioActivoId,
                     ids: Array.isArray(m.ids) ? m.ids.map(String) : [],
                     revisados: (m.revisados && typeof m.revisados === 'object') ? m.revisados : {},
+                    corregidos: (m.corregidos && typeof m.corregidos === 'object') ? m.corregidos : {},
                     nube: true
                 };
             }
@@ -1013,7 +1015,8 @@
             if (_fvsMuestreoEnNube()) {
                 if (!_fvsMuestreoPuedeEditar()) { showNotification('⚠️ Solo administración arma la lista, con el Inventario Físico abierto'); return false; }
                 var m = _fvsMuestreo();
-                var copia = { ids: m.ids.slice(), revisados: Object.assign({}, m.revisados) };
+                var copia = { ids: m.ids.slice(), revisados: Object.assign({}, m.revisados),
+                              corregidos: JSON.parse(JSON.stringify(m.corregidos || {})) };
                 cambio(copia);
                 _inventarioActivo.muestreo = Object.assign({}, _inventarioActivo.muestreo || {}, copia);
                 var FV = firebase.firestore.FieldValue;
@@ -1048,8 +1051,9 @@
         }
         function fvsMuestreoQuitar(id) {
             id = String(id);
-            _fvsMuestreoCambiar(function(x) { x.ids = x.ids.filter(function(k) { return k !== id; }); delete x.revisados[id]; },
-                function(FV, FP) { return ['muestreo.ids', FV.arrayRemove(id), new FP('muestreo', 'revisados', id), FV.delete()]; });
+            _fvsMuestreoCambiar(function(x) { x.ids = x.ids.filter(function(k) { return k !== id; }); delete x.revisados[id]; if (x.corregidos) delete x.corregidos[id]; },
+                function(FV, FP) { return ['muestreo.ids', FV.arrayRemove(id), new FP('muestreo', 'revisados', id), FV.delete(),
+                                           new FP('muestreo', 'corregidos', id), FV.delete()]; });
             renderTab();
         }
         function fvsMuestreoRevisado(id) {
@@ -1061,8 +1065,8 @@
         }
         function fvsMuestreoVaciar() {
             var vaciar = function() {
-                _fvsMuestreoCambiar(function(x) { x.ids = []; x.revisados = {}; },
-                    function() { return ['muestreo.ids', [], 'muestreo.revisados', {}]; });
+                _fvsMuestreoCambiar(function(x) { x.ids = []; x.revisados = {}; x.corregidos = {}; },
+                    function() { return ['muestreo.ids', [], 'muestreo.revisados', {}, 'muestreo.corregidos', {}]; });
                 renderTab();
             };
             if (typeof showConfirm === 'function') showConfirm('¿Vaciar la lista de muestreo?\n\nSolo se quita la lista; los conteos no cambian.', vaciar);
@@ -1075,6 +1079,40 @@
             showNotification(k ? 'Muestra aleatoria: ' + k + ' producto' + (k === 1 ? '' : 's') + ' agregado' + (k === 1 ? '' : 's') : 'No quedan productos por agregar');
             _fvsVista.tab = 'muestreo';
             renderTab();
+        }
+
+        // ══════════════════════════════════════════════════════════════════
+        //  v5.69 — EL BARTENDER VE EL NÚMERO CORREGIDO POR ADMINISTRACIÓN
+        //  ────────────────────────────────────────────────────────────────
+        //  Decisión de Eduardo (2-dic-2026): en la «Lista de reconteo», quien
+        //  cuenta ve, además de SU conteo, el número que administración dejó
+        //  como bueno. Alcance deliberado: SOLO los productos de la lista de
+        //  muestreo (los que administración pidió revisar) y SOLO cuando un
+        //  administrador corrigió ese producto/área. El resto del inventario
+        //  sigue en conteo ciego: el bartender no puede leer conteos ajenos y
+        //  las reglas no cambian.
+        //  La corrección viaja en el mismo documento del inventario que ya
+        //  lleva la lista (inventories/{id}.muestreo.corregidos), que toda
+        //  cuenta activa lee y solo administración escribe mientras está
+        //  abierto. Solo se publica cuando el conteo del admin YA llegó al
+        //  servidor, para que nunca se muestre un número que no es el que rige.
+        // ══════════════════════════════════════════════════════════════════
+        function _muestreoPublicarCorreccion(pid, area, valor) {
+            pid = String(pid);
+            if (!_fvsMuestreoPuedeEditar()) return false;
+            var m = _fvsMuestreo();
+            if (m.ids.indexOf(pid) === -1) return false;
+            var reg = {
+                enteras:  Number(valor && valor.enteras) || 0,
+                abiertas: (valor && Array.isArray(valor.abiertas)) ? valor.abiertas.slice() : [],
+                ts:       Date.now(),
+                por:      String(currentUserUid || '')
+            };
+            return _fvsMuestreoCambiar(function(x) {
+                x.corregidos = x.corregidos || {};
+                x.corregidos[pid] = Object.assign({}, x.corregidos[pid]);
+                x.corregidos[pid][area] = reg;
+            }, function(FV, FP) { return [new FP('muestreo', 'corregidos', pid, area), reg]; });
         }
 
         // ══════════════════════════════════════════════════════════════════
@@ -1139,11 +1177,17 @@
                 h += '<div class="fvs-mu__areas">';
                 areasL.forEach(function(area) {
                     var reg = _muestreoMiRegistro(id, area), tot = _muestreoTotal(p, reg);
+                    // v5.69 — lo que administración dejó como bueno (solo si corrigió este producto/área).
+                    var corr = (m.corregidos && m.corregidos[id]) ? m.corregidos[id][area] : null;
+                    var totCorr = corr ? _muestreoTotal(p, corr) : null;
+                    var txtCorr = corr ? 'Administración: ' + _fvsFmtCant(p, totCorr) : '';
                     h += '<div class="fvs-mu__area"><span class="fvs-mu__aetq">' + escapeHtml(_fvsEtiquetaArea(area)) + '</span>'
                        + '<button type="button" class="fvs-t__celda" data-mc-accion="contar" data-mc-pid="' + escapeHtml(id) + '" data-mc-area="' + escapeHtml(area) + '"'
-                       + ' aria-label="Volver a contar ' + escapeHtml(p.name || id) + ' en ' + escapeHtml(_fvsEtiquetaArea(area)) + '">'
+                       + ' aria-label="Volver a contar ' + escapeHtml(p.name || id) + ' en ' + escapeHtml(_fvsEtiquetaArea(area))
+                       + (corr ? ' · ' + escapeHtml(txtCorr) : '') + '">'
                        + '<span class="fvs-t__val num">' + (tot === null ? '—' : _fvsFmtCant(p, tot)) + '</span>'
-                       + '<span class="fvs-t__det">' + (reg ? escapeHtml(_fvsDesglose(p, reg)) : 'sin contar') + '</span>'
+                       + '<span class="fvs-t__det">' + (reg ? 'Tu conteo · ' + escapeHtml(_fvsDesglose(p, reg)) : 'sin contar') + '</span>'
+                       + (corr ? '<span class="fvs-t__det fvs-mu__corr">' + escapeHtml(txtCorr) + '</span>' : '')
                        + '<i class="fa-solid fa-pen fvs-t__lapiz" aria-hidden="true"></i></button></div>';
                 });
                 h += '</div></article>';
@@ -1180,7 +1224,14 @@
             var p = products.find(function(x) { return String(x.id) === String(pid); });
             showNotification('✅ Reconteo guardado: ' + ((p && p.name) || pid) + ' en ' + _fvsEtiquetaArea(area));
             if (typeof _db !== 'undefined' && _db && navigator.onLine && typeof syncMyAuditoriaToFirestore === 'function') {
-                syncMyAuditoriaToFirestore().catch(function(e) { console.warn('[Muestreo] Sync del reconteo:', e); });
+                syncMyAuditoriaToFirestore().then(function() {
+                    // v5.69 — el conteo de administración es el que rige: se publica
+                    // para el equipo solo cuando ya llegó al servidor.
+                    if (typeof isAdmin === 'function' && isAdmin() && !(typeof _auditSyncPending !== 'undefined' && _auditSyncPending)
+                        && typeof _muestreoPublicarCorreccion === 'function') {
+                        _muestreoPublicarCorreccion(pid, area, nuevo);
+                    }
+                }).catch(function(e) { console.warn('[Muestreo] Sync del reconteo:', e); });
             }
             renderTab();
         }
@@ -1488,6 +1539,7 @@
                     showNotification('⚠️ Corrección guardada en este dispositivo, pero no llegó al servidor. Revisa la conexión antes de cerrar el inventario.');
                 } else {
                     showNotification('✅ Corregido: ' + ((p && p.name) || pid) + ' en ' + _fvsEtiquetaArea(area));
+                    if (typeof _muestreoPublicarCorreccion === 'function') _muestreoPublicarCorreccion(pid, area, nuevo);   // v5.69 — lo ve quien cuenta, si está en la lista
                 }
             } finally {
                 _fvsGuardando = false;
