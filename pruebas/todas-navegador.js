@@ -107,6 +107,8 @@ const PRUEBAS = [
     'prueba-v565-fecha-documento-navegador.js', // v5.65 — Importar compras: fecha de ingreso = fecha del documento (automática y editable)
     'prueba-v566-recetas-duplicadas-navegador.js', // v5.66 — Recetario sin duplicados: recarga, contador, búsqueda, importar, publicar/recibir, 4 anchos × 2 temas, sin conexión
     'prueba-sheetjs-0203-navegador.js', // v5.59 — SheetJS 0.20.3 del propio origen: sin CDN, CSP estricta, Excel sin red (Service Worker)
+    'prueba-v570-productos-menu-navegador.js', // v5.70 — Productos: todas las acciones en el ⋮ del encabezado
+    'prueba-v570-recetario-excel-navegador.js', // v5.70 — Recetario: ⋮ Exportar → ⋮ Importar el mismo archivo, sin incidencias; publicar tras importar
 ];
 
 function esperarServidor(intentos) {

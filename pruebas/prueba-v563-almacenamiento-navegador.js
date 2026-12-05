@@ -133,7 +133,7 @@ const URL = 'http://127.0.0.1:' + PUERTO + '/index.html';
   await p.evaluate(async () => { const r = await navigator.serviceWorker.ready; return !!r.active; });
   await p.reload({ waitUntil: 'load' }); await p.waitForTimeout(1200);
   const cachesSw = await p.evaluate(async () => (await caches.keys()));
-  chk('★ Las actualizaciones no acumulan cachés: hay una sola, la de esta versión', cachesSw.length === 1 && /^barinventory-v5\.6[3-9]/.test(cachesSw[0]), JSON.stringify(cachesSw));
+  chk('★ Las actualizaciones no acumulan cachés: hay una sola, la de esta versión', cachesSw.length === 1 && /^barinventory-v5\.(6[3-9]|[7-9]\d|\d{3,})/.test(cachesSw[0]), JSON.stringify(cachesSw));
   await ctx.setOffline(true);
   await p.reload({ waitUntil: 'load' }).catch(() => {}); await p.waitForTimeout(1500);
   const off = await p.evaluate(async (f) => { try { await new Promise(r => setTimeout(r, 300)); return { carga: typeof saveToLocalStorage === 'function', r: typeof recetas !== 'undefined' && recetas.length > 600 }; } catch (e) { return { e: String(e) }; } }, firma);

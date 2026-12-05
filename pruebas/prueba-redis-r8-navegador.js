@@ -88,26 +88,30 @@ async function abrir(nav, ancho) {
       // v5.28 (pedido de Eduardo, 15-oct-2026) — las acciones de Productos
       // dejan el encabezado y van en la barra .pa-barra arriba de la lista:
       // Agregar, Importar, Publicar y Eliminar (círculo aislado con divisor).
-      await p.evaluate(() => { document.documentElement.setAttribute('data-theme', 'dark'); activeTab = 'productos'; renderTab(); updateHeaderActions(); });
+      // v5.70 (5-dic-2026) — TODAS van en un ⋮ del encabezado de la pantalla (prueba-v570-productos-menu-navegador.js).
+      // El barrido anterior termina con el modal de producto abierto: se cierra antes de usar la pantalla.
+      await p.evaluate(() => { if (typeof closeProductModal === 'function') closeProductModal(); if (typeof sbClose === 'function') sbClose(); document.documentElement.setAttribute('data-theme', 'dark'); activeTab = 'productos'; renderTab(); updateHeaderActions(); });
       await p.waitForTimeout(300);
+      await p.click('[data-pa-menu]'); await p.waitForTimeout(150);
       const h = await p.evaluate(() => {
-        const bs = [...document.querySelectorAll('.pa-barra button')]; const rects = bs.map(b => b.getBoundingClientRect());
-        return { n: bs.length, dentro: rects.every(r => r.left >= 0 && r.right <= innerWidth), altos: rects.map(r => Math.round(r.height)),
-          desbordan: bs.filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.className),
+        const bs = [...document.querySelectorAll('#paMenuLista [role="menuitem"]')]; const rects = bs.map(b => b.getBoundingClientRect());
+        return { n: bs.length, barra: document.querySelectorAll('.pa-barra, .pa-btn').length, dentro: rects.every(r => r.left >= 0 && r.right <= innerWidth), altos: rects.map(r => Math.round(r.height)),
+          desbordan: bs.filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.textContent.trim()),
           nombres: bs.map(b => (b.getAttribute('aria-label') || b.innerText || '').trim()), encabezado: document.querySelectorAll('#headerActions .hd-btn').length,
           sw: document.documentElement.scrollWidth };
       });
-      chk('Productos (admin, 390 px): 4 acciones (Agregar, Importar, Publicar, Eliminar), todas dentro de la pantalla', h.n === 4 && h.dentro && h.sw <= 390
-          && /Agregar/.test(h.nombres[0]) && /Importar/.test(h.nombres[1]) && /Publicar/.test(h.nombres[2]), JSON.stringify(h));
-      chk('Ningún botón de la barra recorta su texto y todos miden >= 44 px; el encabezado ya no las repite', h.desbordan.length === 0 && h.altos.every(a => a >= 44) && h.encabezado === 0, JSON.stringify(h));
-      chk('"Eliminar todos los productos" es un círculo de 44 px con su nombre completo en aria-label',
-          h.nombres[3] === 'Eliminar todos los productos' && await p.evaluate(() => { const r = document.querySelector('.pa-eliminar').getBoundingClientRect(); return Math.round(r.width) === 44 && Math.round(r.height) === 44; }), '');
+      chk('Productos (admin, 390 px): un ⋮ con 5 opciones (Agregar, Importar, Publicar, Exportar, Eliminar), todas dentro de la pantalla', h.n === 5 && h.barra === 0 && h.dentro && h.sw <= 390
+          && /Agregar/.test(h.nombres[0]) && /Importar/.test(h.nombres[1]) && /Publicar/.test(h.nombres[2]) && /Exportar/.test(h.nombres[3]), JSON.stringify(h));
+      chk('Ninguna opción recorta su texto y todas miden >= 44 px; la barra superior no las repite', h.desbordan.length === 0 && h.altos.every(a => a >= 44) && h.encabezado === 0, JSON.stringify(h));
+      chk('"Eliminar todos los productos" vive en el ⋮, con su nombre completo en aria-label y 44 px de alto',
+          await p.evaluate(() => { const e = document.querySelector('[data-pa-accion="eliminar"]'); return !!e && e.getAttribute('aria-label') === 'Eliminar todos los productos' && Math.round(e.getBoundingClientRect().height) >= 44; }), '');
+      await p.keyboard.press('Escape');
     }
     if (ancho >= 820) {
       await p.evaluate(() => { activeTab = 'productos'; renderTab(); });
       await p.waitForTimeout(250);
-      const una = await p.evaluate(() => { const a = [...document.querySelectorAll('.pa-barra button')].map(b => Math.round(b.getBoundingClientRect().top + b.getBoundingClientRect().height / 2)); return new Set(a).size === 1 && a.length === 4; });
-      chk('[' + ancho + '] las 4 acciones van en una sola fila', una, '');
+      const una = await p.evaluate(() => { const b = document.querySelector('.pg-cab > .pa-menu [data-pa-menu]'), t = document.querySelector('.pg-cab__tit'); if (!b || !t) return false; const r = b.getBoundingClientRect(), q = t.getBoundingClientRect(); return r.top < q.bottom && r.right <= innerWidth; });
+      chk('[' + ancho + '] el ⋮ de Productos va en la fila del título, a la derecha', una, '');
       await p.evaluate(() => { activeTab = 'inicio'; renderTab(); sbOpen(); }); await p.waitForTimeout(350);
       const alt = await p.evaluate(() => [...document.querySelectorAll('.sb-item')].filter(b => b.getBoundingClientRect().height > 0).map(b => Math.round(b.getBoundingClientRect().height)));
       chk('[' + ancho + '] el menú lateral no comprime sus entradas (todas ≥44 px)', alt.length > 5 && alt.every(a => a >= 44), alt.join(','));

@@ -52,16 +52,18 @@ chk('Inicio: _panelExistenciaSemana se conserva (FASE 14/16 la prueban)', /funct
 chk('Inicio: la tarjeta de pedido sugerido abre la pantalla nueva (v5.47: la pestaña Pedidos)', /abrirPedidoSugerido\(\)/.test(tablero));
 
 // ═══ 2 · PRODUCTOS ══════════════════════════════════════════════════════════
-const fnBarra = extraerFuncion(r70, '_productosBarraAcciones');
-chk('Productos: barra con Agregar, Importar, Publicar y Eliminar en ese orden',
-    /pa-btn--agregar[\s\S]*pa-btn--importar[\s\S]*pa-btn--publicar[\s\S]*pa-divisor[\s\S]*pa-eliminar/.test(fnBarra));
-chk('Productos: Agregar → openProductModal(); Importar → módulo Importar (catálogo)',
-    /openProductModal\(\)/.test(fnBarra) && /importarElegirArchivo\(\\?'catalogo\\?'\)/.test(fnBarra));
-chk('Productos: Eliminar sigue usando deleteAllProducts() (que ya pide confirmación)', /deleteAllProducts\(\)/.test(fnBarra)
+const fnBarra = extraerFuncion(r70, '_productosMenuHtml');
+// v5.70 — TODAS las acciones del catálogo en el ⋮ del encabezado (mismos eventos y permisos).
+chk('Productos: el ⋮ trae Agregar, Importar, Publicar, Exportar y Eliminar, en ese orden',
+    /data-pa-accion="agregar"[\s\S]*data-pa-accion="importar"[\s\S]*data-pa-accion="publicar"[\s\S]*h \+= exportar;[\s\S]*data-pa-accion="eliminar"/.test(fnBarra));
+chk('Productos: Agregar → openProductModal(); Importar → importarElegirArchivo(\'catalogo\'); Publicar → publicarCatalogoFirestore()',
+    /acc === 'agregar'\) openProductModal\(\)/.test(r70) && /acc === 'importar'\) importarElegirArchivo\('catalogo'\)/.test(r70) && /acc === 'publicar'\) publicarCatalogoFirestore\(\)/.test(r70));
+chk('Productos: Eliminar (menú) sigue usando deleteAllProducts() (que ya pide confirmación)', /acc === 'eliminar'\) deleteAllProducts\(\)/.test(r70)
     && /confirm|Confirm|confirmar/.test(extraerFuncion(leer(fs.readdirSync(path.join(RAIZ, 'js')).map(f => 'js/' + f).find(f => /function deleteAllProducts\(/.test(leer(f)))), 'deleteAllProducts')));
-chk('Productos: Eliminar tiene aria-label (es solo ícono)', /aria-label="Eliminar todos los productos"/.test(fnBarra));
-chk('Productos: Publicar se resalta solo con cambios (pa-btn--pendiente condicionado)', /pendiente \?[\s\S]{0,80}pa-btn--pendiente/.test(fnBarra) || /if \(pendiente\)/.test(fnBarra) || /pendiente\s*\?\s*' pa-btn--pendiente'/.test(fnBarra));
-chk('Productos: la barra solo la ve admin', /if \(admin\) html \+= _productosBarraAcciones\(\)/.test(r70));
+chk('Productos: Eliminar tiene aria-label y se deshabilita sin productos', /aria-label="Eliminar todos los productos"' \+ \(products\.length \? '' : ' disabled'\)/.test(fnBarra));
+chk('Productos: cambios sin publicar → punto en el ⋮ y «Publicar cambios pendientes»', /pendiente \? '<span class="pa-menu__punto"/.test(fnBarra) && /pendiente \? 'Publicar cambios pendientes' : 'Publicar catálogo'/.test(fnBarra));
+chk('Productos: Agregar/Importar/Publicar/Eliminar solo admin; Exportar con inventory.export', /if \(admin\) \{[\s\S]*data-pa-accion="agregar"/.test(fnBarra) && /if \(!admin && !exportar\) return ''/.test(fnBarra)
+    && /_productosMenuHtml\(admin\)/.test(r70));
 chk('Productos: microcopy "N productos • M visibles"', /productos • /.test(extraerFuncion(r70, '_renderProductosResultados')) || /pa-micro/.test(extraerFuncion(r70, '_renderProductosResultados')));
 
 // Huella del catálogo (código real de js/50)
@@ -269,7 +271,7 @@ chk('Equipo: el editor sigue guardando con las mismas funciones (sin cambios de 
 // ═══ 7 · CSS, ÍCONOS Y ACCESIBILIDAD ════════════════════════════════════════
 const bloque528 = css.slice(css.indexOf('v5.28'));
 chk('CSS v5.28: sin colores hex a mano (todo con tokens)', !/#[0-9a-fA-F]{3,8}\b/.test(bloque528.replace(/url\("data:image\/svg\+xml[^"]*"\)/g, '')));
-['pa-barra', 'pa-eliminar', 'cat-prod__linea', 'mc-cab', 'mc-pill', 'ps-pie', 'ps-lista', 'if-card--avance', 'if-card--nota', 'bt-pila--rejilla', 'eq-card', 'vs-kpis', 'vs-kpi', 'vs-fila', 'vs-vacio', 'vs-flecha', 'vs-btn']
+['pa-menu__punto', 'cat-prod__linea', 'mc-cab', 'mc-pill', 'ps-pie', 'ps-lista', 'if-card--avance', 'if-card--nota', 'bt-pila--rejilla', 'eq-card', 'vs-kpis', 'vs-kpi', 'vs-fila', 'vs-vacio', 'vs-flecha', 'vs-btn']
     .forEach(c => chk('CSS: .' + c + ' tiene estilo', new RegExp('\\.' + c + '[\\s,{.:]').test(css)));
 chk('Ventas: flechas y botones de 44 px o más', /\.vs-flecha \{[^}]*width: 44px; height: 44px/.test(css) && /\.vs-btn \{[^}]*min-height: 48px/.test(css));
 chk('Ventas: todos sus íconos están en el kit', (ven.slice(ven.indexOf('v5.28 — VENTAS SEMANALES')).match(/fa-[a-z-]+/g) || [])

@@ -95,7 +95,7 @@ const URL = 'http://127.0.0.1:' + PUERTO + '/index.html';
   await buscar('', false);
 
   // ═══ Menú ⋮ ═══
-  await p.click('#tabContent .rec-menu__btn');
+  await p.click('#tabContent [data-rec-menu]');   // v5.70: el ⋮ de la tarjeta, no el del encabezado
   const menu = await p.evaluate(() => { const l = document.querySelector('#tabContent .rec-menu__lista:not([hidden])'); return l ? [...l.querySelectorAll('[role=menuitem]')].map(b => b.textContent.trim()) : null; });
   chk('El ⋮ de la tarjeta abre Editar · Desactivar/Activar · Eliminar', menu && menu.length === 3 && /Editar/.test(menu[0]) && /Eliminar/.test(menu[2]), JSON.stringify(menu));
   await p.keyboard.press('Escape');

@@ -103,10 +103,11 @@ chk('Filtros (autofilter), anchos (!cols) y primera fila fija (pane frozen)', /'
 // ── Integración ──────────────────────────────────────────────────────────
 chk('index.html carga js/97 antes de js/98 y del arranque', idx.indexOf('js/97-exportar-existencias.js') > 0 && idx.indexOf('js/97-exportar-existencias.js') < idx.indexOf('js/98-navegacion-atras.js') && idx.indexOf('js/98-navegacion-atras.js') < idx.indexOf('js/99-window-arranque.js'));
 chk('sw.js lo calienta (WARM_URLS), no en PRECACHE', /'\.\/js\/97-exportar-existencias\.js\?v=' \+ APP_VERSION/.test(sw) && !/PRECACHE_URLS\s*=\s*\[[^\]]*97-exportar/.test(sw));
-chk('Productos inserta el botón fuera de la región de búsqueda (exporta el catálogo completo)',
-    /if \(typeof existenciasExportBotonHtml === 'function'\) html \+= existenciasExportBotonHtml\(\);[\s\S]*BusquedaUI\.barra\('catalogo'/.test(render));
-const bloqueCss = util.slice(util.indexOf('/* v5.32'));
-chk('Estilos del botón en utilidades.css, solo tokens (cero hex), táctil ≥ 44 px', bloqueCss.length > 100 && !/#[0-9a-fA-F]{3,8}\b/.test(bloqueCss) && /min-height: 44px/.test(bloqueCss));
+chk('Productos pone el botón en el ⋮ del encabezado, fuera de la región de búsqueda (v5.70; exporta el catálogo completo)',
+    /existenciasExportBotonHtml\(\)[\s\S]*h \+= exportar;/.test(render) && /_productosMenuHtml\(admin\)[\s\S]*BusquedaUI\.barra\('catalogo'/.test(render) && /acc === 'exportar'\) exportarExistenciasExcel\(\)/.test(render));
+const dens = leer('css/densidad.css');
+chk('v5.70: es una opción del ⋮ (rec-menu__item, ≥ 44 px, con estilo de deshabilitada mientras genera)',
+    /class="rec-menu__item" data-pa-accion="exportar"/.test(mod) && /\.rec-menu__item \{[^}]*min-height: 44px/.test(dens) && /\.rec-menu__item:disabled \{/.test(dens));
 chk('Icono Excel ya definido en utilidades.css', /^\.fa-file-excel\b/m.test(util) && /^\.fa-spin\b/m.test(util));
 
 const fallos = C.filter(c => !c.ok);

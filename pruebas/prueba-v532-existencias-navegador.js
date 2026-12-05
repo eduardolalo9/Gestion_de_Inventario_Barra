@@ -134,7 +134,7 @@ function rutaXlsxLocal() {
     const n0 = descargas.length;
     await p.evaluate(() => { window.__escrituras = []; window.__toasts = []; });
     const antes = await foto();
-    await p.click('#exExistenciasBtn');
+    await p.click('#paMenuBtn'); await p.click('#exExistenciasBtn');   // v5.70: es una opción del ⋮ de Productos
     const hubo = await p.waitForSelector('#_cfmOk', { timeout: 2500 }).then(() => true).catch(() => false);
     let textoConfirm = '';
     if (hubo) {
@@ -149,7 +149,8 @@ function rutaXlsxLocal() {
     return Object.assign(r, { hubo, textoConfirm, nuevas: descargas.slice(n0), intacto: antes === despues });
   };
 
-  // ── Botón ────────────────────────────────────────────────────────────────
+  // ── Botón (v5.70: opción del ⋮ de Productos; se abre el menú para medirlo) ──
+  await p.click('#paMenuBtn'); await p.waitForTimeout(150);
   const btn = await p.evaluate(() => {
     const b = document.getElementById('exExistenciasBtn'); if (!b) return null;
     const r = b.getBoundingClientRect(); const ico = b.querySelector('i');
@@ -167,12 +168,14 @@ function rutaXlsxLocal() {
       document.documentElement.setAttribute('data-theme', t);
       await new Promise(ok => setTimeout(ok, 500));   // el fondo del botón tiene transición
       const b = document.getElementById('exExistenciasBtn'); const cs = getComputedStyle(b);
-      const a = lum(cs.color), f = lum(cs.backgroundColor); r[t] = Math.round(((Math.max(a, f) + 0.05) / (Math.min(a, f) + 0.05)) * 10) / 10;
+      document.activeElement.blur();   // v5.70: la opción es transparente; el fondo es el del menú
+      const a = lum(cs.color), f = lum(getComputedStyle(b.closest('.rec-menu__lista')).backgroundColor); r[t] = Math.round(((Math.max(a, f) + 0.05) / (Math.min(a, f) + 0.05)) * 10) / 10;
     }
     document.documentElement.setAttribute('data-theme', 'light');
     return r;
   });
   chk('Texto del botón legible (AA ≥ 4.5:1) en claro y oscuro', contraste.light >= 4.5 && contraste.dark >= 4.5, JSON.stringify(contraste));
+  await p.keyboard.press('Escape');
   await p.screenshot({ path: process.env.CAPTURA || '/tmp/v532-productos.png' }).catch(() => {});
 
   // ── 1+2+12 · Existencia registrada, multiárea, especiales, Excel = app; doble toque ──

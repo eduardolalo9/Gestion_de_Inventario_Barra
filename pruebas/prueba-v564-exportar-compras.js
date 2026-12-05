@@ -264,7 +264,7 @@ const listaBase = [
     chk('★ renderComprasTab pone el menú ⋮ dentro del encabezado de Compras, SOLO con rango de fechas', /UI\.cabecera\('Compras'[\s\S]{0,500}if \(comprasRangoActivo\(\) && typeof comprasMenuHtml === 'function'\)[^\n]*comprasMenuHtml\(\) \+ '<\/header>'/.test(modCompras));
     chk('v5.65 — Al poner o quitar fechas el ⋮ se agrega o se quita sin reconstruir la pantalla', /_comprasRefrescarPanel[\s\S]{0,800}comprasMenuSincronizar\(\)/.test(modCompras));
     chk('Ya no hay botón suelto debajo del resumen', !/comprasExportBotonHtml/.test(modCompras) && !/\.cp-exportar\s*\{/.test(css));
-    chk('Estilo del menú en el encabezado (.pg-cab > .cp-menu)', /\.pg-cab > \.cp-menu\s*\{/.test(css));
+    chk('Estilo del menú en el encabezado (.pg-cab > .cp-menu)', /\.pg-cab > \.cp-menu[\s,][^{]*\{/.test(css));
     chk('El módulo no escribe en Firestore ni en localStorage',
         !/\.set\(|\.update\(|\.add\(|\.delete\(|localStorage|guardarCompra|_db\.collection/.test(mod.replace(/^\s*\/\/.*$/gm, '')));
 

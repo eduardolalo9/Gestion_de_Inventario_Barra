@@ -35,12 +35,12 @@ const PUERTO = process.env.PUERTO || '8080';
     // ── Productos ─────────────────────────────────────────────────────────
     await ir('productos'); await p.waitForTimeout(200);
     const pr = await p.evaluate(() => ({
-      n: document.querySelectorAll('.pa-barra button').length,
-      recortes: [...document.querySelectorAll('.pa-barra button')].filter(b => b.scrollWidth > b.clientWidth + 1).length,
+      n: document.querySelectorAll('.pg-cab > .pa-menu [data-pa-menu]').length + document.querySelectorAll('.pa-barra, .pa-btn').length * 10,   // v5.70: todas las acciones en el ⋮ del encabezado; ya no hay barra
+      recortes: [...document.querySelectorAll('#paMenuLista [role="menuitem"] span')].filter(b => b.scrollWidth > b.clientWidth + 1).length,
       micro: (document.querySelector('.pa-micro') || {}).innerText || '',
       linea: [...document.querySelectorAll('.cat-prod__linea')].every(l => { const a = l.querySelector('.cat-prod__cod').getBoundingClientRect(), u = l.querySelector('.cat-prod__uom').getBoundingClientRect(); return Math.abs((a.top + a.bottom) / 2 - (u.top + u.bottom) / 2) < 14; })
     }));
-    chk('[' + ANCHO + '] Productos: barra de 4 acciones sin texto recortado', pr.n === 4 && pr.recortes === 0, JSON.stringify(pr));
+    chk('[' + ANCHO + '] Productos: un solo ⋮ en el encabezado (sin barra) y sus opciones sin texto recortado', pr.n === 1 && pr.recortes === 0, JSON.stringify(pr));
     chk('[' + ANCHO + '] Productos: microcopy "3 productos • 3 visibles"', /3 productos • 3 visibles/.test(pr.micro), pr.micro);
     chk('[' + ANCHO + '] Productos: código, nombre y unidad en el mismo renglón', pr.linea);
     chk('[' + ANCHO + '] Productos: sin desplazamiento horizontal', await sinDesborde());

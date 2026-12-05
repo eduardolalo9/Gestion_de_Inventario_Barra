@@ -34,8 +34,8 @@ const PUERTO = process.env.PUERTO || '8080';
 
   // ── Header y estado vacío ───────────────────────────────────────────────
   const vacio = await p.evaluate(() => document.getElementById('tabContent').innerText);
-  chk('Con recipe.edit, el header ofrece "Nueva receta" y "Publicar recetario"',
-      await p.evaluate(() => !!document.querySelector('[onclick="openRecetaModal()"]') && !!document.querySelector('[onclick="publicarRecetarioFirestore()"]')), '');
+  chk('Con recipe.edit, el ⋮ del encabezado ofrece "Nueva receta" y "Publicar recetario" (v5.70)',
+      await p.evaluate(() => !!document.querySelector('#rchMenuLista [data-rch-accion="nueva"]') && !!document.querySelector('#rchMenuLista [data-rch-accion="publicar"]')), '');
   chk('Sin recetas, la lista lo dice y ofrece agregar la primera', /Aún no hay recetas/.test(vacio) && /Agrega la primera/.test(vacio), vacio.slice(0, 120));
 
   // ── Crear una receta con dos ingredientes ──────────────────────────────
@@ -141,6 +141,7 @@ const PUERTO = process.env.PUERTO || '8080';
   await p.waitForTimeout(100);
   chk('Sin recipe.edit, el header dice "Solo lectura" y no ofrece Nueva receta / Publicar',
       await p.evaluate(() => !document.querySelector('[onclick="openRecetaModal()"]') && !document.querySelector('[onclick="publicarRecetarioFirestore()"]') &&
+          !document.querySelector('[data-rch-accion="nueva"], [data-rch-accion="publicar"]') &&
           /solo lectura/i.test(document.getElementById('headerActions').innerText)), '');
   const listaSoloLectura = await p.evaluate(() => document.getElementById('tabContent').innerText);
   chk('Sin recipe.edit, la tarjeta muestra el nombre pero NO el costo (bartender no ve costos)',

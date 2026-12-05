@@ -576,22 +576,20 @@
                 // Conteo — botón Excel para exportar
                 headerActions.innerHTML = _hdBtn('exportarAuditoriaExcel()', 'fa-download', 'Excel', '', 'ok');
             } else if (activeTab === 'productos') {
-                // v5.28 — las acciones del catálogo (Agregar, Importar, Publicar,
-                // Eliminar) bajaron a la barra propia de la pantalla
-                // (_productosBarraAcciones): el encabezado queda limpio.
+                // v5.70 — las acciones del catálogo (Agregar, Importar, Publicar,
+                // Exportar, Eliminar) viven en el ⋮ del encabezado de la pantalla
+                // (_productosMenuHtml): la barra superior queda limpia.
                 if (isAdmin()) {
                     headerActions.innerHTML = '';
                 } else {
                     headerActions.innerHTML = _chipSoloLectura();
                 }
             } else if (activeTab === 'recetario') {
-                // RECETARIO-1 — mismo criterio que Productos: sin recipe.edit
-                // no hay botones de escritura, solo la etiqueta de solo lectura.
+                // RECETARIO-1 — sin recipe.edit, solo la etiqueta de solo lectura.
+                // v5.70 — «Nueva receta» y «Publicar recetario» pasaron al ⋮ del
+                // encabezado de la pantalla (recetarioMenuHtml, js/92), como Productos.
                 if (hasPermission('recipe.edit')) {
-                    headerActions.innerHTML = '<div class="hd-fila">' +
-                        _hdBtn('openRecetaModal()', 'fa-plus', 'Nueva receta', 'Nueva', 'primario') +
-                        _hdBtn('publicarRecetarioFirestore()', 'fa-cloud-arrow-up', 'Publicar recetario', 'Publicar', 'acento') +
-                        '</div>';
+                    headerActions.innerHTML = '';
                 } else {
                     headerActions.innerHTML = _chipSoloLectura();
                 }
@@ -901,48 +899,95 @@
         }
 
         // ══════════════════════════════════════════════════════════════════
-        //  v5.28 — BARRA DE ACCIONES DEL CATÁLOGO (pedido de Eduardo, 15-oct-2026)
-        //  Jerarquía de izquierda a derecha:
-        //    Agregar   primario, el más usado (pill sólido, flex 1.2)
-        //    Importar  secundario alto (outline) → catálogo .xlsx al importador
-        //    Publicar  secundario bajo: gris sin cambios; verde con cambios
-        //              sin publicar (siempre se puede tocar)
-        //    Eliminar  círculo 44 px aislado tras un divisor, lejos de Agregar
-        //              (evita el toque equivocado); pide confirmación en
-        //              deleteAllProducts().
+        //  ACCIONES DEL CATÁLOGO — historia: v5.28 barra propia (Agregar ·
+        //  Importar · Publicar · Eliminar); v5.70 todo pasa al ⋮ del encabezado.
         // ══════════════════════════════════════════════════════════════════
-        function _productosBarraAcciones() {
-            var pendiente = (typeof catalogoTieneCambiosSinPublicar === 'function') ? catalogoTieneCambiosSinPublicar() : false;
-            var h = '<div class="pa-barra" role="toolbar" aria-label="Acciones del catálogo">';
-            h += '<button type="button" class="pa-btn pa-btn--agregar" onclick="openProductModal()">'
-               + '<span>Agregar</span><span class="pa-btn__circulo" aria-hidden="true"><i class="fa-solid fa-plus"></i></span></button>';
-            h += '<button type="button" class="pa-btn pa-btn--importar" onclick="importarElegirArchivo(\'catalogo\')"'
-               + ' aria-label="Importar catálogo desde Excel">'
-               + '<i class="fa-solid fa-file-arrow-up" aria-hidden="true"></i><span>Importar</span></button>';
-            h += '<button type="button" class="pa-btn pa-btn--publicar' + (pendiente ? ' pa-btn--pendiente' : '') + '"'
-               + ' onclick="publicarCatalogoFirestore()"'
-               + ' aria-label="Publicar catálogo — ' + (pendiente ? 'hay cambios sin publicar' : 'sin cambios pendientes') + '">'
-               + '<i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i><span>Publicar</span>'
-               + (pendiente ? '<span class="pa-btn__punto" aria-hidden="true"></span>' : '') + '</button>';
-            h += '<span class="pa-divisor" aria-hidden="true"></span>';
-            h += '<button type="button" class="pa-eliminar" onclick="deleteAllProducts()"'
-               + ' aria-label="Eliminar todos los productos" title="Eliminar todos los productos"'
-               + (products.length ? '' : ' disabled') + '>'
-               + '<i class="fa-solid fa-trash" aria-hidden="true"></i></button>';
-            h += '</div>';
-            return h;
+        // v5.70 — pedido de Eduardo (5-dic-2026): TODAS las acciones del catálogo dentro de un solo ⋮ en el
+        // encabezado de Productos (mismo lugar que el ⋮ de Compras y Conteo); la pantalla queda para el catálogo.
+        //   Agregar producto · Importar desde Excel · Publicar catálogo · Exportar existencias · Eliminar todos
+        // Mismas funciones, mismos eventos y mismos permisos que antes: openProductModal, importarElegirArchivo,
+        // publicarCatalogoFirestore, exportarExistenciasExcel (js/97, inventory.export, también sin ser
+        // administrador; conserva el id #exExistenciasBtn) y deleteAllProducts (doble confirmación). Con cambios
+        // sin publicar, el ⋮ lleva un punto verde y la opción dice «Publicar cambios pendientes».
+        // Sin manejadores en línea: delegación por data-pa-*.
+        var _paMenuAbierto = false;
+        function _productosMenuHtml(admin) {
+            var exportar = (typeof existenciasExportBotonHtml === 'function') ? existenciasExportBotonHtml() : '';
+            if (!admin && !exportar) return '';
+            var pendiente = admin && (typeof catalogoTieneCambiosSinPublicar === 'function') && catalogoTieneCambiosSinPublicar();
+            _paMenuAbierto = false;   // cada pintado de la pantalla arranca con el menú cerrado
+            var h = '<div class="rec-menu pa-menu" data-pa-menu-wrap>'
+                  + '<button type="button" class="rec-menu__btn" id="paMenuBtn" data-pa-menu aria-haspopup="menu" aria-controls="paMenuLista"'
+                  + ' aria-expanded="false" aria-label="Acciones del catálogo' + (pendiente ? ' — hay cambios sin publicar' : '') + '" title="Acciones del catálogo">'
+                  + '<i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i>'
+                  + (pendiente ? '<span class="pa-menu__punto" aria-hidden="true"></span>' : '') + '</button>'
+                  + '<div class="rec-menu__lista" id="paMenuLista" role="menu" aria-label="Catálogo" hidden>';
+            if (admin) {
+                h += '<button type="button" role="menuitem" class="rec-menu__item" data-pa-accion="agregar">'
+                   + '<i class="fa-solid fa-plus" aria-hidden="true"></i><span>Agregar producto</span></button>'
+                   + '<button type="button" role="menuitem" class="rec-menu__item" data-pa-accion="importar" aria-label="Importar catálogo desde Excel">'
+                   + '<i class="fa-solid fa-file-arrow-up" aria-hidden="true"></i><span>Importar desde Excel</span></button>'
+                   + '<button type="button" role="menuitem" class="rec-menu__item" data-pa-accion="publicar"'
+                   + ' aria-label="Publicar catálogo — ' + (pendiente ? 'hay cambios sin publicar' : 'sin cambios pendientes') + '">'
+                   + '<i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i><span>' + (pendiente ? 'Publicar cambios pendientes' : 'Publicar catálogo') + '</span></button>';
+            }
+            h += exportar;
+            if (admin) {
+                h += '<button type="button" role="menuitem" class="rec-menu__item rec-menu__item--peligro" data-pa-accion="eliminar"'
+                   + ' aria-label="Eliminar todos los productos"' + (products.length ? '' : ' disabled') + '>'
+                   + '<i class="fa-solid fa-trash" aria-hidden="true"></i><span>Eliminar todos los productos</span></button>';
+            }
+            return h + '</div></div>';
+        }
+
+        function _paMenuPintar(enfocar) {
+            var w = document.querySelector('[data-pa-menu-wrap]');
+            if (!w) return;
+            var l = w.querySelector('.rec-menu__lista'), b = w.querySelector('[data-pa-menu]');
+            if (l) l.hidden = !_paMenuAbierto;
+            if (b) b.setAttribute('aria-expanded', _paMenuAbierto ? 'true' : 'false');
+            if (_paMenuAbierto && l) { var it = l.querySelector('[role="menuitem"]:not([disabled])'); if (it && it.focus) it.focus(); }
+            else if (enfocar && b && b.focus) b.focus();
+        }
+        if (typeof document !== 'undefined' && document.addEventListener) {
+            document.addEventListener('click', function(e) {
+                var t = e.target && e.target.closest ? e.target : null;
+                if (!t) return;
+                if (t.closest('[data-pa-menu]')) { _paMenuAbierto = !_paMenuAbierto; _paMenuPintar(false); return; }
+                var item = t.closest('[data-pa-accion]');
+                if (item) {
+                    _paMenuAbierto = false; _paMenuPintar(false);
+                    if (item.disabled) return;
+                    var acc = item.getAttribute('data-pa-accion');
+                    if (acc === 'agregar') openProductModal();
+                    else if (acc === 'importar') importarElegirArchivo('catalogo');
+                    else if (acc === 'publicar') publicarCatalogoFirestore();
+                    else if (acc === 'exportar') exportarExistenciasExcel();
+                    else if (acc === 'eliminar') deleteAllProducts();
+                    return;
+                }
+                if (_paMenuAbierto && !t.closest('[data-pa-menu-wrap]')) { _paMenuAbierto = false; _paMenuPintar(false); }
+            });
+            document.addEventListener('keydown', function(e) {
+                if (!_paMenuAbierto) return;
+                if (e.key === 'Escape') { _paMenuAbierto = false; _paMenuPintar(true); return; }
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    var items = Array.prototype.slice.call(document.querySelectorAll('#paMenuLista [role="menuitem"]:not([disabled])'));
+                    if (!items.length) return;
+                    e.preventDefault();
+                    var k = items.indexOf(document.activeElement);
+                    k = e.key === 'ArrowDown' ? (k + 1) % items.length : (k - 1 + items.length) % items.length;
+                    items[k].focus();
+                }
+            });
         }
 
         function renderProductosTab() {
             const admin = isAdmin();
-            let html = UI.cabecera('Productos', 'Catálogo del bar: existencias, precios y datos de cada producto.');
-
-            // v5.28 — barra de acciones arriba, sin necesidad de hacer scroll.
-            if (admin) html += _productosBarraAcciones();
-            // v5.32 — «Exportar existencias a Excel» (js/97). Lo ve quien tiene
-            // inventory.export (también sin ser administrador). Va fuera de la
-            // región de búsqueda: exporta siempre el catálogo completo.
-            if (typeof existenciasExportBotonHtml === 'function') html += existenciasExportBotonHtml();
+            // v5.70 — todas las acciones (y «Exportar existencias», que ve quien tiene inventory.export) van en
+            // el ⋮ del encabezado; quedan fuera de la región de búsqueda: actúan sobre el catálogo completo.
+            let html = UI.cabecera('Productos', 'Catálogo del bar: existencias, precios y datos de cada producto.')
+                .replace(/<\/header>$/, _productosMenuHtml(admin) + '</header>');
 
             // ── Buscador ──────────────────────────────────────────────────────
             // Mismo buscador y mismo estado que Inicio (clave 'catalogo'): filtrar

@@ -25,7 +25,7 @@ chk('★ Se aplica DESPUÉS de unir con la nube', /_mergeArrayByIdPreferCloud\(r
 chk('★ Publicar unifica ANTES de subir y recuerda la versión propia', /async function publicarRecetarioFirestore\(\)[\s\S]{0,300}_consolidarRecetasDuplicadas\(recetas, 'publicar'\)[\s\S]{0,700}inventarioApp_recetarioVersion', String\(version\)/.test(roles));
 chk('Importar unifica al confirmar', origenes(imp).includes('importar'));
 chk('★ Causa: no se importa antes de recibir el recetario de la nube (al abrir el archivo y al confirmar)',
-  (imp.match(/_recetarioNubeLista\(\)/g) || []).length === 2 && /_recetarioNubeRecibida = true;/.test(roles) && /window\._recetarioNubeLista = function\(\) \{ return !_db \|\| _recetarioNubeRecibida; \}/.test(roles));
+  (imp.match(/_recetarioNubeLista\(\)/g) || []).length === 3 /* abrir, confirmar y (v5.70) exportar */ && /_recetarioNubeRecibida = true;/.test(roles) && /window\._recetarioNubeLista = function\(\) \{ return !_db \|\| _recetarioNubeRecibida; \}/.test(roles));
 chk('El importador sigue emparejando por PV y por nombre solo si es inequívoco', /candidatas\.length === 1/.test(imp));
 
 const nuevo = [cuerpo, rec.slice(rec.indexOf('function _guardarRecetasRetiradas'), rec.indexOf('// ── Navegación de la pestaña'))].join('\n');
