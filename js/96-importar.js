@@ -665,6 +665,23 @@
             });
         }
 
+        /** v5.70 — «Publicar ahora» del resultado cuando la publicación automática no se pudo hacer. */
+        async function importarPublicarCatalogo() {
+            var r = _impResultado;
+            if (!r || r.seccion !== 'catalogo' || r.publicado) return false;
+            if (!hasPermission('catalog.publish')) { showNotification('⚠️ No tienes permiso para publicar el catálogo'); return false; }
+            if (typeof _db === 'undefined' || !_db || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+                showNotification('📴 Sin conexión — conecta a internet y vuelve a tocar «Publicar ahora»'); return false;
+            }
+            var b = document.getElementById('impPublicarCatalogo');
+            if (b) { b.disabled = true; b.setAttribute('aria-busy', 'true'); }
+            var ok = false;
+            try { ok = (await publicarCatalogoFirestore()) === true; } catch (e) { ok = false; }
+            if (ok && _impResultado === r) r.publicado = true;
+            if (typeof activeTab !== 'undefined' && activeTab === 'importar') renderTab();
+            return ok;
+        }
+
         /** Corte de existencias: un solo documento (atómico), inmutable. */
         async function importarAplicarExistencias() {
             var p = _impPendiente;
@@ -985,7 +1002,10 @@
                 h += '<div class="imp-ok"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Catálogo aplicado: <b>' + (s.nuevos || 0) + '</b> alta(s), <b>' + (s.actualizados || 0) + '</b> actualización(es).</div>';
                 h += r.publicado
                     ? '<div class="imp-ok"><i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i> Publicado a todos los dispositivos.</div>'
-                    : _impMensajes(['Se aplicó en este dispositivo, pero NO se pudo publicar (sin conexión o sin permiso). Publícalo desde Productos con "Publicar catálogo" cuando haya conexión.'], 'aviso', 'fa-triangle-exclamation');
+                    : _impMensajes(['Se aplicó en este dispositivo, pero NO se pudo publicar (sin conexión o sin permiso). Publica para que todos vean la última actualización.'], 'aviso', 'fa-triangle-exclamation')
+                      // v5.70 — sugerir publicar ahí mismo (antes había que ir a Productos).
+                      + '<div class="imp-acc"><button type="button" class="bt bt--primario" id="impPublicarCatalogo" onclick="importarPublicarCatalogo()">'
+                      + '<i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i> Publicar ahora</button></div>';
                 if (s.pvRepetidos && s.pvRepetidos.length) h += _impMensajes(['PV repetidos: ' + s.pvRepetidos.slice(0, 6).join(', ') + ' — las ventas no cruzarán bien hasta corregirlos.'], 'aviso', 'fa-triangle-exclamation');
             } else {
                 h += '<div class="imp-ok"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Corte <b>' + escapeHtml(r.id) + '</b> registrado: '
@@ -994,7 +1014,7 @@
                    + '<div class="imp-ayuda">Desde ahora el Total = este corte + compras posteriores − consumo por recetas posterior. '
                    + 'Lo ves en Inicio → "Origen del Total" y en la ficha de cada producto.</div>';
             }
-            h += '<div class="imp-acc"><button type="button" class="bt bt--primario" onclick="importarVolver()">Listo</button></div>';
+            h += '<div class="imp-acc"><button type="button" class="bt ' + (r.seccion === 'catalogo' && !r.publicado ? 'bt--secundario' : 'bt--primario') + '" onclick="importarVolver()">Listo</button></div>';
             return h;
         }
 
@@ -1070,6 +1090,7 @@
         window.importarCambiarFaltantes  = importarCambiarFaltantes;
         window.importarProcesarFilas     = importarProcesarFilas;
         window.importarAplicarCatalogo   = importarAplicarCatalogo;
+        window.importarPublicarCatalogo  = importarPublicarCatalogo;
         window.importarAplicarExistencias = importarAplicarExistencias;
         window.importarElegirUltimoCorte = importarElegirUltimoCorte;
         window.importarCargarUltimoCorte = importarCargarUltimoCorte;

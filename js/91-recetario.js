@@ -656,14 +656,18 @@
                 // Atrás; en teléfono y tableta no cambia nada (solo la ficha, como siempre).
                 var ficha = _renderRecetaFicha(recetarioFichaId);
                 if (recetarioView === 'ficha' && _recetarioPanelLateral()) {   // si la receta ya no existe, ficha ya es la lista
-                    return '<div class="rc-panel"><div class="rc-panel__lista">' + UI.cabecera('Recetario', 'Recetas con sus insumos y su costo.') + _renderRecetarioLista() + '</div>'
+                    return '<div class="rc-panel"><div class="rc-panel__lista">' + _recetarioCab() + _renderRecetarioLista() + '</div>'
                          + '<div class="rc-panel__ficha" role="region" aria-label="Ficha de la receta">' + ficha + '</div></div>';
                 }
                 return ficha;
             }
-            return UI.cabecera('Recetario', 'Recetas con sus insumos y su costo.') + _renderRecetarioLista();
+            return _recetarioCab() + _renderRecetarioLista();
         }
         window.renderRecetarioTab = renderRecetarioTab;
+        /** v5.70 — encabezado con el ⋮ Importar / Exportar a Excel (js/92); sin js/92, el encabezado de siempre. */
+        function _recetarioCab() {
+            return (typeof recetarioCabeceraHtml === 'function') ? recetarioCabeceraHtml() : UI.cabecera('Recetario', 'Recetas con sus insumos y su costo.');
+        }
 
         /** D8-B — ¿se muestra la ficha como panel junto a la lista? Solo en pantallas de escritorio (≥ 1280 px). */
         function _recetarioPanelLateral() {

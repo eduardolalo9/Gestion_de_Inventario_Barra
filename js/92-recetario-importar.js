@@ -396,6 +396,13 @@
                 html += '<div style="color:var(--txt-secondary);font-size:.86rem">Sin incidencias.</div>';
             }
 
+            // v5.70 — sugerir publicar: lo importado solo vive en este dispositivo hasta publicarlo.
+            if ((resultado.creadas || resultado.actualizadas) && hasPermission('recipe.edit')) {
+                html += '<div style="margin-top:14px;color:var(--txt-secondary);font-size:.86rem"><i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i> '
+                      + 'Publica el recetario para que todos vean la última actualización.</div>'
+                      + '<div style="margin-top:10px"><button type="button" class="bt bt--primario" id="rcImpPublicar" onclick="publicarRecetarioFirestore()">'
+                      + '<i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i> Publicar recetario ahora</button></div>';
+            }
             html += '<div style="margin-top:16px"><button type="button" onclick="cerrarResultadoImportacionRecetario()" '
                   + 'style="padding:0 15px;min-height:44px;border-radius:var(--r-md);background:var(--surface);'
                   + 'border:1px solid var(--border-mid);color:var(--txt-primary);cursor:pointer">Aceptar</button></div>';
@@ -543,3 +550,216 @@
             renderTab();
         }
         window._recetarioVerIncidenciasGrupo = _recetarioVerIncidenciasGrupo;
+
+        // ══════════════════════════════════════════════════════════════════════
+        //  v5.70 — EXPORTAR EL RECETARIO A EXCEL (pedido de Eduardo, 5-dic-2026)
+        //  ────────────────────────────────────────────────────────────────────
+        //  Regla que no se negocia: el archivo que sale de aquí se vuelve a
+        //  importar con el importador de arriba SIN incidencias nuevas. Por eso
+        //  usa exactamente sus columnas (COLUMNAS_EXCEL_RECETARIO), la hoja
+        //  «Recetas» que él busca y Almacén = 12 en cada insumo (el filtro de
+        //  barra): sin ese 12, el importador omitiría la línea.
+        //    · Una fila por insumo; una receta sin insumos sale en una sola fila
+        //      con el código y la cantidad vacíos (el importador la acepta así).
+        //    · Código como TEXTO: Excel no le quita ceros ni lo vuelve 1.18E+06.
+        //    · UoM tal como está en la receta (no se "completa": cambiaría el dato).
+        //    · Lo que el importador no podría reconstruir se avisa al exportar:
+        //      recetas sin PV (se descartarían), PV repetidos (se unirían) y
+        //      cantidades vacías o ≤ 0 (se omitirían).
+        //  Solo lee: no toca `recetas`, ni Firestore, ni el localStorage.
+        // ══════════════════════════════════════════════════════════════════════
+        var RECETARIO_EXPORT_CABECERAS = ['PV', 'Receta', 'Categoría', 'Activa', 'Código insumo', 'Descripción insumo', 'Cantidad', 'UoM', 'Almacén'];
+        var _rcExport = { enCurso: false };
+
+        /** Filas (sin cabecera) y avisos del recetario. Función pura: la usan el botón y las pruebas. */
+        function recetarioExportFilas(lista, productos) {
+            var porId = {};
+            (productos || []).forEach(function(p) { if (p && p.id != null) porId[String(p.id)] = p; });
+            var orden = (lista || []).slice().sort(function(a, b) {
+                return String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es', { sensitivity: 'base' })
+                    || String(a.pv || '').localeCompare(String(b.pv || ''));
+            });
+            var filas = [], sinPV = [], pvVistos = {}, pvRepetidos = [], cantidadesInvalidas = [];
+            orden.forEach(function(r) {
+                var pv = String(r.pv == null ? '' : r.pv).trim();
+                var nombre = String(r.nombre || '').trim();
+                var cat = String(r.categoria || '').trim();
+                var activa = r.activa === false ? 'No' : 'Sí';
+                if (!pv) sinPV.push(nombre || '(sin nombre)');
+                else {
+                    var k = pv.toUpperCase();
+                    if (pvVistos[k] && pvRepetidos.indexOf(pv) === -1) pvRepetidos.push(pv);
+                    pvVistos[k] = true;
+                }
+                var ings = Array.isArray(r.ingredientes) ? r.ingredientes : [];
+                var escritas = 0;
+                ings.forEach(function(ing) {
+                    if (!ing) return;
+                    var cod = String(ing.productoId == null ? '' : ing.productoId).trim();
+                    var crudo = ing.cantidad;
+                    var vacia = crudo === undefined || crudo === null || String(crudo).trim() === '';
+                    if (!cod && vacia) return;   // renglón vacío del editor: no es un insumo
+                    var n = vacia ? NaN : Number(String(crudo).replace(/,/g, ''));
+                    var cant = (isFinite(n) && n > 0) ? n : (vacia ? '' : String(crudo));
+                    if (!cod || !(isFinite(n) && n > 0)) cantidadesInvalidas.push((nombre || pv) + (cod ? ' · ' + cod : ''));
+                    var p = porId[cod];
+                    var desc = (p && p.name) || ing.descripcionExcel || '';
+                    filas.push([pv, nombre, cat, activa, cod, desc, cant, String(ing.uom || '').trim(), ALMACEN_BARRA_CODIGO]);
+                    escritas++;
+                });
+                if (!escritas) filas.push([pv, nombre, cat, activa, '', '', '', '', '']);
+            });
+            return { filas: filas, recetas: orden.length, sinPV: sinPV, pvRepetidos: pvRepetidos, cantidadesInvalidas: cantidadesInvalidas };
+        }
+
+        /** Libro .xlsx (bytes) con la hoja «Recetas» y una hoja de instrucciones. */
+        function recetarioExportLibro(X, datos) {
+            var wb = X.utils.book_new();
+            // Vacío = celda en blanco de verdad (no texto vacío): Excel la trata como vacía al filtrar o sumar.
+            var ws = X.utils.aoa_to_sheet([RECETARIO_EXPORT_CABECERAS].concat(datos.filas.map(function(f) { return f.map(function(c) { return c === '' ? null : c; }); })));
+            // Código insumo y PV siempre como texto (columnas A y E).
+            var rango = X.utils.decode_range(ws['!ref']);
+            for (var r = 1; r <= rango.e.r; r++) {
+                [0, 4, 8].forEach(function(c) {
+                    var celda = ws[X.utils.encode_cell({ r: r, c: c })];
+                    if (celda && celda.v !== '' && celda.v != null) { celda.t = 's'; celda.v = String(celda.v); celda.z = '@'; }
+                });
+            }
+            ws['!cols'] = [{ wch: 13 }, { wch: 32 }, { wch: 16 }, { wch: 7 }, { wch: 14 }, { wch: 34 }, { wch: 10 }, { wch: 7 }, { wch: 9 }];
+            ws['!autofilter'] = { ref: ws['!ref'] };
+            X.utils.book_append_sheet(wb, ws, 'Recetas');
+            var notas = [['Instrucciones'],
+                ['Este archivo se puede volver a importar: Recetario → ⋮ → Importar desde Excel (o Importar desde Excel → Recetario).'],
+                ['Una fila por insumo; las filas con el mismo PV forman una receta. El PV manda: si ya existe, se actualiza.'],
+                ['No cambies los nombres de las columnas ni el nombre de la hoja «Recetas».'],
+                ['Almacén debe ser 12 (barra): las líneas de otro almacén no se importan.'],
+                ['Cantidad en la unidad del insumo (0.06 PZA = 6 % de la botella). Mayor que 0.'],
+                ['Importar actualiza insumos, nombre, categoría y Activa; el método, la cristalería, el hielo y la decoración se conservan.']];
+            if (datos.sinPV.length) notas.push(['⚠ ' + datos.sinPV.length + ' receta(s) sin PV: al importar se descartan. Asígnales PV antes: ' + datos.sinPV.slice(0, 10).join(', ')]);
+            if (datos.pvRepetidos.length) notas.push(['⚠ PV repetidos (al importar se unen en una sola receta): ' + datos.pvRepetidos.slice(0, 10).join(', ')]);
+            if (datos.cantidadesInvalidas.length) notas.push(['⚠ ' + datos.cantidadesInvalidas.length + ' insumo(s) sin código o con cantidad vacía o ≤ 0 (al importar se omiten): ' + datos.cantidadesInvalidas.slice(0, 10).join(', ')]);
+            var wn = X.utils.aoa_to_sheet(notas);
+            wn['!cols'] = [{ wch: 110 }];
+            X.utils.book_append_sheet(wb, wn, 'Instrucciones');
+            return X.write(wb, { bookType: 'xlsx', type: 'array' });
+        }
+
+        function _rcDescargar(bytes, nombre) {
+            var blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url; a.download = nombre; a.style.display = 'none';
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(function() { URL.revokeObjectURL(url); if (a.parentNode) a.parentNode.removeChild(a); }, 1500);
+        }
+
+        /** «Exportar a Excel» del ⋮ de Recetario. Devuelve { ok, motivo?, nombre?, datos? } (las pruebas lo leen). */
+        function recetarioExportarExcel() {
+            if (_rcExport.enCurso) return { ok: false, motivo: 'en_curso' };
+            if (!hasPermission('recipe.read')) { showNotification('⚠️ No tienes permiso para ver el recetario'); return { ok: false, motivo: 'sin_permiso' }; }
+            if (typeof XLSX === 'undefined') { showNotification('⏳ La librería de Excel todavía no carga. Intenta en unos segundos'); return { ok: false, motivo: 'sin_xlsx' }; }
+            // Sin el recetario de la nube saldría la copia vieja de este teléfono.
+            if (typeof _recetarioNubeLista === 'function' && !_recetarioNubeLista()) {
+                showNotification('⏳ Espera a que se cargue el recetario de la nube antes de exportar (revisa la conexión)');
+                return { ok: false, motivo: 'nube' };
+            }
+            var lista = (typeof recetas !== 'undefined' && Array.isArray(recetas)) ? recetas : [];
+            if (!lista.length) { showNotification('ℹ️ No hay recetas para exportar'); return { ok: false, motivo: 'vacio' }; }
+            _rcExport.enCurso = true;
+            try {
+                var datos = recetarioExportFilas(lista, (typeof products !== 'undefined') ? products : []);
+                var hoy = (typeof fechaISOLocal === 'function') ? fechaISOLocal(new Date()) : new Date().toISOString().slice(0, 10);
+                var nombre = 'Recetario_BarInventory_' + hoy + '.xlsx';
+                _rcDescargar(recetarioExportLibro(XLSX, datos), nombre);
+                var avisos = [];
+                if (datos.sinPV.length) avisos.push(datos.sinPV.length + ' sin PV');
+                if (datos.pvRepetidos.length) avisos.push(datos.pvRepetidos.length + ' PV repetido(s)');
+                if (datos.cantidadesInvalidas.length) avisos.push(datos.cantidadesInvalidas.length + ' insumo(s) con cantidad inválida');
+                showNotification('📥 ' + datos.recetas + ' receta(s) exportadas a ' + nombre
+                    + (avisos.length ? ' — ⚠️ ' + avisos.join(', ') + ': revisa la hoja Instrucciones' : ''));
+                return { ok: true, nombre: nombre, datos: datos };
+            } catch (e) {
+                console.error('[Recetario] Error exportando a Excel:', e);
+                showNotification('❌ No se pudo generar el Excel del recetario');
+                return { ok: false, motivo: 'error' };
+            } finally {
+                _rcExport.enCurso = false;
+            }
+        }
+
+        // ── Menú ⋮ del encabezado de Recetario (Importar · Exportar) ──────────
+        // Mismo componente rec-menu que Compras y Conteo. Atributos propios
+        // (data-rch-*): el ⋮ de cada receta usa data-rec-* y no se cruzan.
+        var _rchMenuAbierto = false;
+        function recetarioMenuHtml() {
+            if (typeof hasPermission !== 'function' || !hasPermission('recipe.read')) return '';
+            _rchMenuAbierto = false;
+            var h = '<div class="rec-menu rch-menu" data-rch-menu-wrap>'
+                  + '<button type="button" class="rec-menu__btn" id="rchMenuBtn" data-rch-menu aria-haspopup="menu" aria-controls="rchMenuLista"'
+                  + ' aria-expanded="false" aria-label="Más opciones del recetario" title="Más opciones">'
+                  + '<i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i></button>'
+                  + '<div class="rec-menu__lista" id="rchMenuLista" role="menu" aria-label="Recetario" hidden>';
+            // v5.70 — «Nueva receta» y «Publicar recetario» también viven aquí (antes en la barra superior).
+            if (hasPermission('recipe.edit')) {
+                h += '<button type="button" role="menuitem" class="rec-menu__item" data-rch-accion="nueva">'
+                   + '<i class="fa-solid fa-plus" aria-hidden="true"></i><span>Nueva receta</span></button>'
+                   + '<button type="button" role="menuitem" class="rec-menu__item" data-rch-accion="importar">'
+                   + '<i class="fa-solid fa-file-arrow-up" aria-hidden="true"></i><span>Importar desde Excel</span></button>'
+                   + '<button type="button" role="menuitem" class="rec-menu__item" data-rch-accion="publicar">'
+                   + '<i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i><span>Publicar recetario</span></button>';
+            }
+            h += '<button type="button" role="menuitem" class="rec-menu__item" data-rch-accion="exportar">'
+               + '<i class="fa-solid fa-file-excel" aria-hidden="true"></i><span>Exportar a Excel</span></button>';
+            return h + '</div></div>';
+        }
+        /** Encabezado de Recetario con su ⋮ (lo usa renderRecetarioTab). */
+        function recetarioCabeceraHtml() {
+            return UI.cabecera('Recetario', 'Recetas con sus insumos y su costo.').replace(/<\/header>$/, recetarioMenuHtml() + '</header>');
+        }
+        function _rchMenuPintar(enfocar) {
+            var w = document.querySelector('[data-rch-menu-wrap]');
+            if (!w) return;
+            var l = w.querySelector('.rec-menu__lista'), b = w.querySelector('[data-rch-menu]');
+            if (l) l.hidden = !_rchMenuAbierto;
+            if (b) b.setAttribute('aria-expanded', _rchMenuAbierto ? 'true' : 'false');
+            if (_rchMenuAbierto && l) { var it = l.querySelector('[role="menuitem"]'); if (it && it.focus) it.focus(); }
+            else if (enfocar && b && b.focus) b.focus();
+        }
+        if (typeof document !== 'undefined' && document.addEventListener) {
+            document.addEventListener('click', function(e) {
+                var t = e.target && e.target.closest ? e.target : null;
+                if (!t) return;
+                if (t.closest('[data-rch-menu]')) { _rchMenuAbierto = !_rchMenuAbierto; _rchMenuPintar(false); return; }
+                var item = t.closest('[data-rch-accion]');
+                if (item) {
+                    _rchMenuAbierto = false; _rchMenuPintar(false);
+                    var acc = item.getAttribute('data-rch-accion');
+                    if (acc === 'nueva') openRecetaModal();
+                    else if (acc === 'importar') recetarioImportarExcel();
+                    else if (acc === 'publicar') publicarRecetarioFirestore();
+                    else if (acc === 'exportar') recetarioExportarExcel();
+                    return;
+                }
+                if (_rchMenuAbierto && !t.closest('[data-rch-menu-wrap]')) { _rchMenuAbierto = false; _rchMenuPintar(false); }
+            });
+            document.addEventListener('keydown', function(e) {
+                if (!_rchMenuAbierto) return;
+                if (e.key === 'Escape') { _rchMenuAbierto = false; _rchMenuPintar(true); return; }
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    var items = Array.prototype.slice.call(document.querySelectorAll('#rchMenuLista [role="menuitem"]'));
+                    if (!items.length) return;
+                    e.preventDefault();
+                    var k = items.indexOf(document.activeElement);
+                    k = e.key === 'ArrowDown' ? (k + 1) % items.length : (k - 1 + items.length) % items.length;
+                    items[k].focus();
+                }
+            });
+        }
+
+        window.RECETARIO_EXPORT_CABECERAS = RECETARIO_EXPORT_CABECERAS;
+        window.recetarioExportFilas   = recetarioExportFilas;
+        window.recetarioExportLibro   = recetarioExportLibro;
+        window.recetarioExportarExcel = recetarioExportarExcel;
+        window.recetarioMenuHtml      = recetarioMenuHtml;
+        window.recetarioCabeceraHtml  = recetarioCabeceraHtml;

@@ -296,16 +296,19 @@
 
         function _exTerminar() { _exExport.enCurso = false; _exPintarBoton(false); }
 
-        /** HTML del botón (lo inserta renderProductosTab). Vacío sin permiso. */
+        /**
+         * HTML del botón (v5.70: una opción del ⋮ de Productos, _productosMenuHtml).
+         * Vacío sin permiso. Conserva el id #exExistenciasBtn y su <i>/<span>:
+         * _exPintarBoton lo sigue marcando «Generando Excel…» mientras trabaja.
+         */
         function existenciasExportBotonHtml() {
             if (typeof hasPermission !== 'function' || !hasPermission('inventory.export')) return '';
             var oc = _exExport.enCurso;
-            return '<div class="ex-fila">'
-                 + '<button type="button" id="exExistenciasBtn" class="ex-btn" onclick="exportarExistenciasExcel()"'
+            return '<button type="button" role="menuitem" id="exExistenciasBtn" class="rec-menu__item" data-pa-accion="exportar"'
                  + (oc ? ' disabled aria-busy="true"' : ' aria-busy="false"')
-                 + ' aria-label="Exportar existencias a Excel" title="Descargar Grupo, ID, Descripción, Unidad y En existencia de todo el catálogo">'
+                 + ' title="Descargar Grupo, ID, Descripción, Unidad y En existencia de todo el catálogo">'
                  + '<i class="fa-solid ' + (oc ? 'fa-arrows-rotate fa-spin' : 'fa-file-excel') + '" aria-hidden="true"></i>'
-                 + '<span>' + (oc ? 'Generando Excel…' : 'Exportar existencias a Excel') + '</span></button></div>';
+                 + '<span>' + (oc ? 'Generando Excel…' : 'Exportar existencias a Excel') + '</span></button>';
         }
 
         function _exDescargar(bytes, nombre) {

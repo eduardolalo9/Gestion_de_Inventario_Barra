@@ -544,25 +544,11 @@ table { border-collapse: collapse; }
 .fa-sort         { --bi-icono: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 9l4-4 4 4M8 15l4 4 4-4'/%3E%3C/svg%3E"); }
 .fa-ticket       { --bi-icono: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8a2 2 0 002-2h14a2 2 0 002 2v2a2 2 0 000 4v2a2 2 0 00-2 2H5a2 2 0 00-2-2v-2a2 2 0 000-4z'/%3E%3Cpath d='M13 6v12'/%3E%3C/svg%3E"); }
 
-/* — Productos: barra de acciones — */
-.pa-barra { display: flex; align-items: center; gap: 6px; padding: 10px; margin: 0 0 12px; background: var(--card); border: 1px solid var(--border-mid); border-radius: 12px; }
-.pa-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 0 10px; border-radius: 999px; font-family: var(--f-head); font-size: .8125rem; cursor: pointer; white-space: nowrap; min-width: 0; flex: 1; -webkit-tap-highlight-color: transparent; }
-.pa-btn:focus-visible, .pa-eliminar:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.pa-btn--agregar { flex: 1.2; background: var(--accent); color: var(--accent-on); border: 0; font-weight: 800; font-size: .875rem; letter-spacing: .2px; box-shadow: 0 2px 8px var(--accent-dim); justify-content: center; gap: 6px; padding: 0 6px 0 10px; }
-.pa-btn__circulo { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent-on); color: var(--accent); font-size: .7rem; flex-shrink: 0; }
-.pa-btn--importar { background: var(--card); color: var(--accent); border: 1.5px solid var(--accent); font-weight: 700; }
-.pa-btn--publicar { position: relative; background: var(--surface); color: var(--txt-secondary); border: 1px solid var(--border-mid); font-weight: 600; }
-.pa-btn--publicar.pa-btn--pendiente { background: var(--accent-dim); color: var(--accent); border-color: var(--accent); font-weight: 700; }
-.pa-btn__punto { position: absolute; top: 7px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
-.pa-divisor { width: 1px; align-self: stretch; margin: 4px 0 4px 4px; background: var(--border-mid); flex-shrink: 0; }
-.pa-eliminar { flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--bg); border: 1px solid var(--border-mid); color: var(--danger); font-size: .95rem; cursor: pointer; }
-.pa-eliminar:disabled { opacity: .45; cursor: not-allowed; }
+/* — Productos — v5.70: las acciones (Agregar, Importar, Publicar, Exportar, Eliminar) van en el ⋮ del
+   encabezado (rec-menu, ver densidad.css). Punto verde en el ⋮ = cambios del catálogo sin publicar. */
+.pa-menu__punto { position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
 .pa-micro { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 2px 2px 8px; font-size: .6875rem; color: var(--txt-secondary); }
 .pa-micro__der { color: var(--txt-muted); }
-/* 390 px no da para tres botones con ícono + texto + el círculo de Agregar:
-   en celular Importar y Publicar van solo con texto (el ícono es decorativo). */
-@media (max-width: 440px) { .pa-btn { flex: 1 1 auto; padding: 0 8px; } .pa-btn--importar > i, .pa-btn--publicar > i { display: none; } .pa-barra { padding: 8px; } }
-@media (max-width: 370px) { .pa-btn { font-size: .75rem; padding: 0 6px; } .pa-btn--agregar { font-size: .8125rem; padding: 0 4px 0 8px; gap: 4px; } }
 
 /* — Productos: fila en una línea — */
 .cat-prod { cursor: pointer; }
@@ -781,19 +767,9 @@ table { border-collapse: collapse; }
 /* v5.28 — estilos.css fija font-family/font-weight de todo <button> con
    !important (deuda documentada en .inv-modal__num). Los botones de los
    módulos rediseñados usan la tipografía de encabezado pedida (Manrope Bold). */
-.pa-btn, .vs-btn, .mc-pill, .ps-pie__btn, .vs-link, .ps-micro__sel { font-family: var(--f-head) !important; font-weight: 700 !important; letter-spacing: 0 !important; }
-.pa-btn--agregar { font-weight: 800 !important; }
-.pa-btn--publicar:not(.pa-btn--pendiente) { font-weight: 600 !important; }
+.vs-btn, .mc-pill, .ps-pie__btn, .vs-link, .ps-micro__sel { font-family: var(--f-head) !important; font-weight: 700 !important; letter-spacing: 0 !important; }
 
-/* v5.32 — «Exportar existencias a Excel» (js/97-exportar-existencias.js).
-   Secundario: contorno con el acento, debajo de la barra del catálogo.
-   Ocupado: deshabilitado + ícono girando + "Generando Excel…". */
-.ex-fila { display: flex; justify-content: flex-end; margin: 0 0 12px; }
-.ex-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--card); color: var(--accent); border: 1.5px solid var(--border-strong); font-family: var(--f-head) !important; font-size: .8125rem; font-weight: 700 !important; letter-spacing: 0 !important; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.ex-btn:hover { border-color: var(--accent); }
-.ex-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.ex-btn:disabled { opacity: .6; cursor: progress; }
-@media (min-width: 600px) { .ex-btn { width: auto; } }
+/* v5.32 — «Exportar existencias a Excel» (js/97): desde v5.70 es una opción del ⋮ de Productos (rec-menu__item). */
 
 
 /* ══════════════════════════════════════════════════════════════════════════

@@ -255,13 +255,7 @@ input:not([type="checkbox"]):not([type="radio"]):not(.sbx__input):not(.ps-input)
 /* ── Movimiento: nada decorativo ───────────────────────────────────────── */
 .inv-card, .prd-card, .ps-card, .sbx-res--refresco { animation: none !important; }
 
-/* ═══ CATÁLOGO · barra de acciones y tabla ══════════════════════════════════ */
-.pa-barra { padding: 4px; gap: 4px; margin: 0 0 6px; border-radius: var(--d-radio); border-color: var(--border); }
-.pa-btn { min-height: 44px; padding: 0 8px; border-radius: var(--d-radio-sm); font-size: var(--d-fs) !important; box-shadow: none !important; }
-.pa-btn--agregar { font-size: var(--d-fs) !important; }
-.pa-btn__circulo { width: 16px; height: 16px; font-size: .6rem; }
-.pa-btn__punto { top: 6px; right: 6px; width: 6px; height: 6px; }
-.pa-eliminar { width: 44px; height: 44px; border-radius: var(--d-radio-sm); background: transparent; }
+/* ═══ CATÁLOGO · tabla ═══════════════════════════════════════════════════════ */
 .pa-micro { margin: 0 2px 4px; font-size: var(--d-fs-sm); }
 .cat-tabla th { padding: 6px 8px !important; font-size: var(--d-fs-etq) !important; }
 .cat-tabla td { padding: 4px 8px !important; font-size: var(--d-fs) !important; vertical-align: middle; }
@@ -504,6 +498,7 @@ th.ped-tabla__n, th.ped-tabla__c { color: var(--txt-muted); }
 .rec-menu__item:hover, .rec-menu__item:focus-visible { background: var(--accent-dim); outline: none; }
 .rec-menu__item i { width: 16px; color: var(--txt-secondary); }
 .rec-menu__item--peligro, .rec-menu__item--peligro i { color: var(--danger); }
+.rec-menu__item:disabled { opacity: .5; cursor: not-allowed; background: transparent; }
 .rec-card__insumo { margin-top: 2px; font-size: var(--d-fs-sm); color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rec-card__insumo i { font-size: .7rem; }
 
@@ -551,8 +546,10 @@ html[data-theme="light"] .cp-rango__fecha { color-scheme: light; }
 .cp-periodo { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-size: var(--d-fs-sm); color: var(--txt-secondary); }
 .cp-periodo b { color: var(--txt-primary); font-family: var(--f-mono); font-weight: 600; }
 /* v5.64 — menú ⋮ del encabezado de Compras («Exportar a Excel»); mismo componente rec-menu */
-.pg-cab > .cp-menu { margin: -6px -8px 0 0; align-self: flex-start; }
-.pg-cab > .cp-menu .rec-menu__lista { right: 0; top: 44px; min-width: 200px; }
+.pg-cab > .cp-menu, .pg-cab > .pa-menu, .pg-cab > .rch-menu { margin: -6px -8px 0 0; align-self: flex-start; }
+.pg-cab > .cp-menu .rec-menu__lista, .pg-cab > .rch-menu .rec-menu__lista { right: 0; top: 44px; min-width: 200px; }
+/* v5.70 — mismo ⋮ en Productos (.pa-menu, 5 opciones) y Recetario (.rch-menu) */
+.pg-cab > .pa-menu .rec-menu__lista { right: 0; top: 44px; min-width: 248px; }
 .cp-aviso { margin: 0 0 8px; padding: 8px 10px; border-radius: var(--d-radio); border: 1px solid var(--border-mid); background: var(--card); font-size: var(--d-fs-sm); color: var(--txt-secondary); }
 .cp-aviso--alerta { border-color: var(--warn); color: var(--txt-primary); }
 /* Compras: «Proveedores» y «Total compras» no caben en 4 columnas a 390 px con el relleno normal; el texto pasa a 2 líneas en vez de cortarse. */
@@ -614,8 +611,6 @@ html[data-theme="light"] .bt--secundario { border-width: 1px; border-color: var(
 /* H2 — un nombre sin espacios ya no ensancha la tabla ni esconde Editar/Eliminar */
 .cat-prod__nom { overflow-wrap: anywhere; word-break: break-word; }
 @media (min-width: 768px) { .cat-prod__linea { max-width: 420px; } }
-/* H13 — escritorio: botones de ancho natural; el borrado queda aparte, a la derecha */
-@media (min-width: 768px) { .pa-barra .pa-btn { flex: 0 0 auto; padding: 0 18px; } .pa-divisor { margin-left: auto; } }
 /* H17 — sin el hueco de 20 px bajo el pie fijo del modal de producto */
 #productModal .modal-box { padding-bottom: 0; }
 /* D12 — «En carrito» vacío: deshabilitado y con su motivo a la vista */
