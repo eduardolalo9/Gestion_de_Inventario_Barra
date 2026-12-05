@@ -134,6 +134,7 @@ const PRUEBAS = [
     'prueba-v568-viewall-en-vivo.js',     // v5.68 — inventory.viewAll (no admin) ve los conteos de todos en vivo
     'prueba-v568-ventas-mes.js',          // v5.68 — Ventas «Mes» en la semana del cambio de mes/año, con reloj fijo
     'prueba-v569-bartender-correccion.js', // v5.69 — el bartender ve la corrección de administración (solo lista de muestreo)
+    'prueba-flujo-reglas.js',              // CI — el flujo que publica firestore.rules conserva sus protecciones
     'prueba-sheetjs-0203.js',          // v5.59 — SheetJS 0.20.3 propio: SHA-256, CSP, SW, NaN/Infinity/nulos, fechas CSV, XLS, Existencias, plantillas
 ];
 
