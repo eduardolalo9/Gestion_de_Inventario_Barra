@@ -1,0 +1,138 @@
+name: Publicar reglas de Firestore
+
+# ═══════════════════════════════════════════════════════════════════════════
+#  POR QUÉ (pedido de Eduardo, 4-dic-2026 — infraestructura, no cambia la app)
+#  GitHub Pages publica la app, pero NO firestore.rules: las reglas había que
+#  pegarlas a mano en la consola de Firebase cada vez que cambiaban, y la app
+#  podía quedar publicada con reglas viejas (v5.68: el Subjefe no veía los
+#  conteos hasta que se publicaron a mano). Este flujo las publica solo.
+#
+#  CUÁNDO CORRE
+#    · Automático: al entrar a «produccion» un cambio en firestore.rules.
+#    · A mano (Actions → «Publicar reglas de Firestore» → Run workflow):
+#        modo «verificar» (por defecto) → prueba las reglas y comprueba contra
+#                                          el proyecto real SIN publicar nada
+#                                          (firebase deploy --dry-run);
+#        modo «publicar»                → prueba y publica.
+#    · NUNCA en pull requests: un PR (incluido uno de un fork, el repo es
+#      público) no puede publicar ni ver el secreto.
+#
+#  ORDEN QUE NO SE NEGOCIA: primero las pruebas de reglas contra el emulador
+#  (run-rules-tests.js, ~197 casos). Si una falla, NO se publica.
+#
+#  SECRETO: el mismo FIREBASE_SERVICE_ACCOUNT que ya usa el respaldo semanal
+#  (respaldo.yml). La cuenta necesita el rol «Administrador de reglas de
+#  Firebase» (roles/firebaserules.admin) en Google Cloud → IAM. Si no lo
+#  tiene, el modo «verificar» falla con un error de permisos y no se toca
+#  nada: se agrega el rol y se vuelve a correr.
+#
+#  La llave se escribe en un archivo temporal del runner solo durante el paso
+#  que la usa y se borra al terminar, pase lo que pase. Nunca se imprime.
+# ═══════════════════════════════════════════════════════════════════════════
+
+on:
+  push:
+    branches: [produccion]
+    paths: [firestore.rules]
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: '«verificar» no publica nada; «publicar» publica las reglas de la rama'
+        type: choice
+        options: [verificar, publicar]
+        default: verificar
+
+# Dos publicaciones nunca a la vez, y una en curso no se cancela a medias.
+concurrency:
+  group: reglas-firestore-produccion
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  probar:
+    name: Probar las reglas (emulador)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      # Mismo motivo que en pruebas.yml: firebase-tools 15 exige Java 21.
+      - name: Preparar Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Preparar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Caché del emulador de Firestore
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: emulador-firestore-${{ runner.os }}
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Pruebas de reglas contra el emulador
+        run: npm run test:reglas
+
+  publicar:
+    name: ${{ (github.event_name == 'workflow_dispatch' && inputs.modo == 'verificar') && 'Verificar contra Firebase (sin publicar)' || 'Publicar en Firebase' }}
+    needs: probar
+    # Solo desde la rama que sirve la app. Un «Run workflow» lanzado desde otra
+    # rama no puede publicar sus reglas en producción.
+    if: github.ref == 'refs/heads/produccion'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Preparar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Preparar la cuenta de servicio
+        env:
+          CUENTA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$CUENTA" ]; then
+            echo "::error::Falta el secreto FIREBASE_SERVICE_ACCOUNT (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$CUENTA" > "$RUNNER_TEMP/cuenta.json"
+
+      - name: ${{ (github.event_name == 'workflow_dispatch' && inputs.modo == 'verificar') && 'Comprobar sin publicar (--dry-run)' || 'Publicar firestore.rules' }}
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/cuenta.json
+          SOLO_VERIFICAR: ${{ github.event_name == 'workflow_dispatch' && inputs.modo == 'verificar' }}
+        run: |
+          EXTRA=""
+          if [ "$SOLO_VERIFICAR" = "true" ]; then EXTRA="--dry-run"; fi
+          npx firebase deploy --only firestore:rules --project gestor-de-inventarios-76c19 --non-interactive $EXTRA
+          {
+            echo "### Reglas de Firestore"
+            if [ "$SOLO_VERIFICAR" = "true" ]; then
+              echo "✅ Verificación sin publicar: las reglas compilan y la cuenta tiene permiso. **No se publicó nada.**"
+            else
+              echo "✅ Publicadas en **gestor-de-inventarios-76c19** desde \`${GITHUB_SHA::7}\`."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Borrar la llave del runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/cuenta.json"
