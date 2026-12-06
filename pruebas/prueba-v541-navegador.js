@@ -39,7 +39,11 @@ const MONTAJE = (perms) => {
   activeTab = 'compras'; renderTab();
 };
 
-const kpis = (p) => p.evaluate(() => [...document.querySelectorAll('#cp-resumen .kpi')].map(k => [k.querySelector('.kpi__t').textContent.trim(), k.querySelector('.kpi__n').textContent.trim()]));
+// v5.72 — el resumen es una franja (Total + «n entradas · n proveedores · n líneas»); se lee en el mismo orden de antes.
+const kpis = (p) => p.evaluate(() => { const t = document.querySelector('#cp-resumen .cp-sum__tot b'); const d = [...document.querySelectorAll('#cp-resumen .cp-sum__det > span:not(.cp-sum__canc) b')].map(b => b.textContent.trim());
+  return t ? [['Entradas', d[0]], ['Proveedores', d[1]], ['Total compras', t.textContent.trim()], ['Líneas', d[2]]] : []; });
+// v5.72 — las fechas viven en un desplegable (<details id="cp-per">): se abre antes de escribirlas, como lo haría la persona.
+const abrirFechas = (p) => p.evaluate(() => { const d = document.getElementById('cp-per'); if (d) d.open = true; });
 const tarjetas = (p) => p.evaluate(() => [...document.querySelectorAll('.cp-tarjeta')].map(t => t.getAttribute('data-compra-id')).sort().join(''));
 const listo = (p) => p.waitForFunction(() => _comprasRangoCache.estado !== 'cargando', null, { timeout: 5000 });
 
@@ -70,19 +74,20 @@ const listo = (p) => p.waitForFunction(() => _comprasRangoCache.estado !== 'carg
   chk('★ Resumen: Entradas · Proveedores · Total compras · Líneas (en ese orden)', JSON.stringify(k.map(x => x[0])) === JSON.stringify(['Entradas', 'Proveedores', 'Total compras', 'Líneas']), JSON.stringify(k));
   chk('Sin rango: 4 entradas activas, 2 proveedores, $850.00 y 10 líneas (la cancelada no cuenta)', JSON.stringify(k.map(x => x[1])) === JSON.stringify(['4', '2', '$850.00', '10']), JSON.stringify(k));
   chk('★ Ninguna etiqueta del resumen se corta («Proveedores», «Total compras») y los importes caben enteros a 390 px',
-      await p.evaluate(() => [...document.querySelectorAll('#cp-resumen .kpi__t, #cp-resumen .kpi__n')].every(e => e.scrollWidth <= e.clientWidth + 1)),
-      await p.evaluate(() => JSON.stringify([...document.querySelectorAll('#cp-resumen .kpi__t, #cp-resumen .kpi__n')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent + ':' + e.scrollWidth + '>' + e.clientWidth))));
-  chk('El periodo dice que son las entradas cargadas en el dispositivo', await p.evaluate(() => /Todo lo cargado en este dispositivo/.test(document.querySelector('.cp-periodo').innerText)));
+      await p.evaluate(() => [...document.querySelectorAll('#cp-resumen .cp-sum b, #cp-resumen .cp-sum__etq')].every(e => e.scrollWidth <= e.clientWidth + 1)),
+      await p.evaluate(() => JSON.stringify([...document.querySelectorAll('#cp-resumen .cp-sum b, #cp-resumen .cp-sum__etq')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent + ':' + e.scrollWidth + '>' + e.clientWidth))));
+  chk('El periodo dice que son las entradas cargadas en el dispositivo (v5.72: en el desplegable, cerrado sin rango)', await p.evaluate(() => /Semana en curso y anterior/.test(document.getElementById('cp-per-txt').innerText) && !document.getElementById('cp-per').open));
+  await abrirFechas(p);
   chk('Hay dos campos de fecha (Desde / Hasta) de 44 px y el botón «Quitar fechas» está oculto', await p.evaluate(() => { const d = document.getElementById('cp-desde'), h = document.getElementById('cp-hasta'), l = document.getElementById('cp-rango-limpiar');
     return d.type === 'date' && h.type === 'date' && d.getBoundingClientRect().height >= 44 && h.getBoundingClientRect().height >= 44 && l.hidden; }));
 
   // ═══ 3 · Rango dentro de lo cargado ═══
-  await p.fill('#cp-desde', '2026-11-01'); await listo(p); await p.waitForTimeout(150);
+  await abrirFechas(p); await p.fill('#cp-desde', '2026-11-01'); await listo(p); await p.waitForTimeout(150);
   await p.fill('#cp-hasta', '2026-11-02'); await listo(p); await p.waitForTimeout(150);
   k = await kpis(p);
   chk('★ Rango 01/11 → 02/11: 2 entradas (b y c), 2 proveedores, $350.00 y 4 líneas', JSON.stringify(k.map(x => x[1])) === JSON.stringify(['2', '2', '$350.00', '4']), JSON.stringify(k));
   chk('★ La lista muestra SOLO las entradas del rango (ambos días incluidos)', (await tarjetas(p)) === 'bc', await tarjetas(p));
-  chk('El periodo nombra el rango y aparece «Quitar fechas»', await p.evaluate(() => /01\/11\/2026 al 02\/11\/2026/.test(document.querySelector('.cp-periodo').innerText.replace(/\s+/g, ' ')) && !document.getElementById('cp-rango-limpiar').hidden));
+  chk('El periodo nombra el rango y aparece «Quitar fechas»', await p.evaluate(() => /01\/11\/2026 al 02\/11\/2026/.test(document.getElementById('cp-per-txt').innerText.replace(/\s+/g, ' ')) && !document.getElementById('cp-rango-limpiar').hidden));
   chk('El selector de proveedor solo ofrece los proveedores del rango (ALFA, BETA)', await p.evaluate(() => [...document.querySelectorAll('#cp-filtro-prov option')].map(o => o.textContent.replace(/\s*\(\d+\)/, '').trim()).join('|') === 'Todos los proveedores|ALFA|BETA'));
   await p.selectOption('#cp-filtro-prov', { label: 'ALFA (1)' }); await p.waitForTimeout(150);
   k = await kpis(p);
@@ -91,7 +96,7 @@ const listo = (p) => p.waitForFunction(() => _comprasRangoCache.estado !== 'carg
 
   // ═══ 4 · Rango viejo: se consulta al servidor ═══
   const antes = await p.evaluate(() => ({ c: compras.length, m: movimientos.length, ls: localStorage.getItem('inventarioApp_compras') }));
-  await p.fill('#cp-desde', '2026-09-01'); await p.waitForTimeout(40);
+  await abrirFechas(p); await p.fill('#cp-desde', '2026-09-01'); await p.waitForTimeout(40);
   chk('Mientras consulta lo dice («Consultando…») con aria-live', await p.evaluate(() => { const a = document.querySelector('#cp-resumen .cp-aviso'); return !!a && /Consultando/.test(a.innerText) && a.getAttribute('role') === 'status'; }));
   await listo(p); await p.fill('#cp-hasta', '2026-09-30'); await listo(p); await p.waitForTimeout(200);
   k = await kpis(p);
@@ -104,15 +109,15 @@ const listo = (p) => p.waitForFunction(() => _comprasRangoCache.estado !== 'carg
 
   // ═══ 5 · Sin conexión: no finge estar completo ═══
   await ctx.setOffline(true);
-  await p.fill('#cp-desde', '2026-08-01'); await p.waitForTimeout(250);
+  await abrirFechas(p); await p.fill('#cp-desde', '2026-08-01'); await p.waitForTimeout(250);
   const off = await p.evaluate(() => { const a = document.querySelector('#cp-resumen .cp-aviso--alerta'); return a ? { txt: a.innerText, rol: a.getAttribute('role') } : null; });
   chk('★ Sin conexión: avisa que solo cuenta lo guardado en el dispositivo y que el rango puede estar incompleto', off && /Sin consultar el servidor/.test(off.txt) && /incompleto/.test(off.txt) && off.rol === 'alert', JSON.stringify(off));
   await ctx.setOffline(false);
 
   // ═══ 6 · Rango vacío y rango al revés ═══
-  await p.fill('#cp-desde', '2027-01-01'); await listo(p); await p.fill('#cp-hasta', '2027-01-31'); await listo(p); await p.waitForTimeout(150);
-  chk('★ Rango sin entradas: «Sin entradas en este rango», resumen en 0 y salida «Quitar fechas»', await p.evaluate(() => /Sin entradas en este rango/.test(document.getElementById('sbx-res-compras').innerText) && [...document.querySelectorAll('#cp-resumen .kpi__n')].map(x => x.textContent).join() === '0,0,$0.00,0'));
-  await p.fill('#cp-hasta', '2026-12-31'); await p.waitForTimeout(100); await p.fill('#cp-desde', '2027-02-01'); await listo(p); await p.waitForTimeout(150);
+  await abrirFechas(p); await p.fill('#cp-desde', '2027-01-01'); await listo(p); await p.fill('#cp-hasta', '2027-01-31'); await listo(p); await p.waitForTimeout(150);
+  chk('★ Rango sin entradas: «Sin entradas en este rango», resumen en 0 y salida «Quitar fechas»', await p.evaluate(() => /Sin entradas en este rango/.test(document.getElementById('sbx-res-compras').innerText) && true) && (await kpis(p)).map(x => x[1]).join() === '0,0,$0.00,0');
+  await p.fill('#cp-hasta', '2026-12-31'); await p.waitForTimeout(100); await abrirFechas(p); await p.fill('#cp-desde', '2027-02-01'); await listo(p); await p.waitForTimeout(150);
   chk('★ Si «desde» pasa de «hasta», los campos se alinean (nunca un rango al revés)', await p.evaluate(() => document.getElementById('cp-desde').value === '2027-02-01' && document.getElementById('cp-hasta').value === '2027-02-01'));
   await p.click('#cp-rango-limpiar'); await p.waitForTimeout(200);
   k = await kpis(p);
@@ -121,14 +126,14 @@ const listo = (p) => p.waitForFunction(() => _comprasRangoCache.estado !== 'carg
   // ═══ 7 · App sin compras cargadas: igual se puede consultar un rango ═══
   await p.evaluate(MONTAJE, ['*']); await p.evaluate(() => { compras = []; renderTab(); }); await p.waitForTimeout(200);
   chk('Sin compras cargadas: estado vacío con los campos de fecha disponibles (y sin lista)', await p.evaluate(() => !!document.getElementById('cp-desde') && !document.getElementById('sbx-res-compras') && /Todavía no hay compras/.test(document.getElementById('tabContent').innerText)));
-  await p.fill('#cp-desde', '2026-09-01'); await listo(p); await p.fill('#cp-hasta', '2026-09-30'); await listo(p); await p.waitForTimeout(250);
+  await abrirFechas(p); await p.fill('#cp-desde', '2026-09-01'); await listo(p); await p.fill('#cp-hasta', '2026-09-30'); await listo(p); await p.waitForTimeout(250);
   chk('★ …y al elegir fechas aparece la lista con lo que hay en el servidor', (await tarjetas(p)) === 'z0z1z2');
   await p.click('#cp-rango-limpiar'); await p.waitForTimeout(250);
   chk('…y al quitar las fechas vuelve el estado vacío', await p.evaluate(() => !document.getElementById('sbx-res-compras') && /Todavía no hay compras/.test(document.getElementById('tabContent').innerText)));
 
   // ═══ 8 · Pantalla: sin desborde y capturas ═══
   await p.evaluate(MONTAJE, ['*']); await p.waitForTimeout(200);
-  await p.fill('#cp-desde', '2026-11-01'); await listo(p); await p.fill('#cp-hasta', '2026-11-05'); await listo(p); await p.waitForTimeout(250);
+  await abrirFechas(p); await p.fill('#cp-desde', '2026-11-01'); await listo(p); await p.fill('#cp-hasta', '2026-11-05'); await listo(p); await p.waitForTimeout(250);
   chk('Sin desborde horizontal a 390 px y todos los controles nuevos ≥ 44 px', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1
     && [...document.querySelectorAll('.cp-acciones button, .cp-rango input, #cp-rango-limpiar, #cp-filtro-prov')].every(e => e.getBoundingClientRect().height >= 44)));
   chk('Sin atributos style="…" en lo nuevo (rango, resumen y acciones van en clases)', await p.evaluate(() => !document.querySelector('.cp-rango [style], #cp-resumen [style], .cp-acciones [style]')));

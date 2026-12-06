@@ -238,7 +238,7 @@
 
         function _comprasPeriodoTexto() {
             var d = _comprasFiltroDesde, h = _comprasFiltroHasta;
-            if (!d && !h) return 'Todo lo cargado en este dispositivo (semana en curso y anterior)';
+            if (!d && !h) return 'Semana en curso y anterior <small>· elegir fechas</small>';   // v5.72: va en el desplegable
             if (d && h && d === h) return 'Ingresos del <b>' + _comprasFechaCorta(d) + '</b>';
             if (d && h) return 'Ingresos del <b>' + _comprasFechaCorta(d) + '</b> al <b>' + _comprasFechaCorta(h) + '</b>';
             return d ? 'Ingresos desde el <b>' + _comprasFechaCorta(d) + '</b>' : 'Ingresos hasta el <b>' + _comprasFechaCorta(h) + '</b>';
@@ -247,17 +247,16 @@
         /** KPIs + periodo + avisos de integridad. Se repinta solo al cambiar el rango o el proveedor. */
         function _comprasResumenHtml() {
             var r = _resumenCompras(_comprasAlcance());
-            var h = '<div class="kpi-fila kpi-fila--4 kpi-fila--compras">';
-            [['Entradas', r.documentos],
-             ['Proveedores', r.proveedores],
-             ['Total compras', _dineroMX(r.importe)],
-             ['Líneas', r.lineas]
-            ].forEach(function(par) {
-                h += '<div class="kpi"><div class="kpi__n">' + escapeHtml(String(par[1])) + '</div>'
-                   + '<div class="kpi__t">' + escapeHtml(par[0]) + '</div></div>';
-            });
-            h += '</div>';
-            h += '<div class="cp-periodo"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i> <span>' + _comprasPeriodoTexto() + '</span></div>';
+            // v5.72 — rediseño Compras (opción A): una franja en lugar de 4 recuadros. El Total manda; las demás
+            // cifras van en una línea. Mismos datos (_resumenCompras) y mismo alcance (rango y proveedor).
+            var h = '<div class="cp-sum" role="group" aria-label="Resumen de compras">'
+                  + '<div class="cp-sum__tot"><span class="cp-sum__etq">Total compras</span><b class="num">' + escapeHtml(_dineroMX(r.importe)) + '</b></div>'
+                  + '<div class="cp-sum__det"><span><b class="num">' + r.documentos + '</b> entrada' + (r.documentos === 1 ? '' : 's') + '</span>'
+                  + '<span><b class="num">' + r.proveedores + '</b> proveedor' + (r.proveedores === 1 ? '' : 'es') + '</span>'
+                  + '<span><b class="num">' + r.lineas + '</b> línea' + (r.lineas === 1 ? '' : 's') + '</span>'
+                  + (r.canceladas ? '<span class="cp-sum__canc"><i class="fa-solid fa-ban" aria-hidden="true"></i> '
+                      + r.canceladas + ' cancelada' + (r.canceladas === 1 ? '' : 's') + ', no suma' + (r.canceladas === 1 ? '' : 'n') + '</span>' : '')
+                  + '</div></div>';
             if (comprasRangoActivo() && _comprasRangoCache.clave === _comprasClaveRango()) {
                 var c = _comprasRangoCache;
                 if (c.estado === 'cargando') {
@@ -270,11 +269,6 @@
                        + ' entradas en este rango: se cuentan las más recientes. Acota las fechas para ver el resto.</div>';
                 }
             }
-            if (r.canceladas) {
-                h += '<div class="cp-nota-canceladas"><i class="fa-solid fa-ban" aria-hidden="true"></i> '
-                   + r.canceladas + ' entrada' + (r.canceladas === 1 ? ' cancelada' : 's canceladas')
-                   + ' (no cuentan en el resumen ni en el Total)</div>';
-            }
             return h;
         }
 
@@ -284,12 +278,18 @@
                      + '<input type="date" id="' + id + '" class="cp-rango__fecha" value="' + escapeHtml(valor) + '"' + extra
                      + ' onchange="comprasCambiarRango(\'' + jsArg(campoNom) + '\', this.value)"></label>';
             };
-            return '<div class="cp-rango" role="group" aria-label="Rango de fechas de ingreso">'
+            // v5.72 — el periodo y las fechas en UNA línea desplegable (<details> nativo, sin JS propio).
+            // Abierta si hay rango; los campos #cp-desde/#cp-hasta y sus eventos son los de siempre.
+            return '<details class="cp-per" id="cp-per"' + (comprasRangoActivo() ? ' open' : '') + '>'
+                 + '<summary class="cp-per__sum"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i>'
+                 + '<span id="cp-per-txt" class="cp-per__txt">' + _comprasPeriodoTexto() + '</span>'
+                 + '<i class="fa-solid fa-chevron-down cp-per__flecha" aria-hidden="true"></i></summary>'
+                 + '<div class="cp-rango" role="group" aria-label="Rango de fechas de ingreso">'
                  + campo('cp-desde', 'Desde', _comprasFiltroDesde, _comprasFiltroHasta ? ' max="' + escapeHtml(_comprasFiltroHasta) + '"' : '', 'desde')
                  + campo('cp-hasta', 'Hasta', _comprasFiltroHasta, _comprasFiltroDesde ? ' min="' + escapeHtml(_comprasFiltroDesde) + '"' : '', 'hasta')
                  + '<button type="button" id="cp-rango-limpiar" class="bt bt--secundario bt--auto cp-rango__limpiar"'
                  + (comprasRangoActivo() ? '' : ' hidden') + ' onclick="comprasLimpiarRango()">'
-                 + '<i class="fa-solid fa-xmark" aria-hidden="true"></i> Quitar fechas</button></div>';
+                 + '<i class="fa-solid fa-xmark" aria-hidden="true"></i> Quitar fechas</button></div></details>';
         }
 
         function _comprasMostrandoLista() { return compras.length > 0 || comprasRangoActivo(); }
@@ -303,6 +303,8 @@
                 return;
             }
             res.innerHTML = _comprasResumenHtml();
+            var per = document.getElementById('cp-per-txt');   // v5.72 — el periodo vive en el desplegable de fechas
+            if (per) per.innerHTML = _comprasPeriodoTexto();
             if (typeof comprasMenuSincronizar === 'function') comprasMenuSincronizar();   // v5.65 — ⋮ solo con rango de fechas
             var pv = document.getElementById('cp-prov-wrap');
             if (pv) pv.innerHTML = _comprasSelectorProveedor();
@@ -2326,7 +2328,7 @@
 
             var html = '<div style="padding:4px 0 8px">';
             // v5.64 — menú ⋮ en el encabezado con «Exportar a Excel» (js/97-exportar-compras.js).
-            var _cab = UI.cabecera('Compras', 'Entradas de mercancía del bar: captura una a mano o importa el archivo de SAP.');
+            var _cab = UI.cabecera('Compras', 'Entradas de mercancía del bar.');
             // v5.65 — solo con un rango de fechas elegido (pedido de Eduardo): sin fechas no hay menú de exportar.
             if (comprasRangoActivo() && typeof comprasMenuHtml === 'function') _cab = _cab.replace(/<\/header>$/, comprasMenuHtml() + '</header>');
             html += _cab;
@@ -2424,7 +2426,8 @@
                 _comprasFiltroProveedor = '';
             }
             var h = '<div class="cp-filtro">'
-                  + '<label class="cp-filtro__etq" for="cp-filtro-prov"><i class="fa-solid fa-truck" aria-hidden="true"></i> Proveedor</label>'
+                  + '<label class="sbx-sr" for="cp-filtro-prov">Proveedor</label>'   // v5.72: etiqueta accesible, sin fila propia
+                  + '<i class="fa-solid fa-truck cp-filtro__ico" aria-hidden="true"></i>'
                   + '<select id="cp-filtro-prov" class="cp-filtro__sel" onchange="comprasFiltrarProveedor(this.value)">'
                   + '<option value="">Todos los proveedores (' + base.length + ')</option>';
             provs.forEach(function(p) {
@@ -2475,25 +2478,27 @@
             // v5.18 — la tarjeta abre el detalle (js/89). El id va en
             // data-compra-id: un apóstrofo en el folio no rompe el onclick.
             var _idC = escapeHtml(String(c.compraId || ''));
+            // v5.72 — tarjeta compacta: la flecha › va junto al proveedor (toda la tarjeta abre el detalle) y los
+            // estilos en línea pasan a clases (.cp-tarjeta__cab / __meta / __cifras).
             var h = '<div class="cp-tarjeta' + (cancel ? ' cp-tarjeta--cancelada' : '') + '" role="button" tabindex="0" data-sbx-item data-compra-id="' + _idC + '"'
                   + ' aria-label="Ver los productos de esta entrada de ' + escapeHtml(c.proveedorNombre || 'Sin proveedor') + (cancel ? ' (cancelada)' : '') + '"'
                   + ' onclick="comprasVerDetalle(this.getAttribute(\'data-compra-id\'))"'
                   + ' data-activar-teclado>'
-                  + '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline">'
+                  + '<div class="cp-tarjeta__cab">'
                   + '<span class="cp-tarjeta__prov">' + (consulta && typeof resaltarBusqueda === 'function'
                         ? resaltarBusqueda(c.proveedorNombre || 'Sin proveedor', consulta) : escapeHtml(c.proveedorNombre || 'Sin proveedor'))
-                  + (c.proveedorCodigo
-                      ? ' <span style="color:var(--txt-secondary);font-weight:400;font-size:.82rem">(' + escapeHtml(c.proveedorCodigo) + ')</span>' : '')
+                  + (c.proveedorCodigo ? ' <span class="cp-tarjeta__cod">(' + escapeHtml(c.proveedorCodigo) + ')</span>' : '')
                   + '</span>'
                   + (cancel ? '<span class="cp-badge-cancelada">Cancelada</span>' : '')
+                  + '<i class="fa-solid fa-chevron-right cp-tarjeta__ir" aria-hidden="true"></i>'
                   + '</div>'
-                  + '<div style="color:var(--txt-secondary);font-size:.82rem;margin-top:5px">'
+                  + '<div class="cp-tarjeta__meta">'
                   + 'Folio ' + escapeHtml(String(c.folio || '—'))
                   + (c.docSap ? ' · Doc SAP ' + escapeHtml(String(c.docSap)) : '')
                   + ' · ' + (c.origen === 'manual' ? 'capturada a mano' : 'importada de Excel')
                   + (c.fecha && c.fecha !== _fechaIngresoDe(c) ? ' · documento SAP del ' + escapeHtml(_fechaLarga(c.fecha)) : '')
                   + '</div>'
-                  + '<div style="margin-top:7px;font-size:.9rem">'
+                  + '<div class="cp-tarjeta__cifras">'
                   + '<b>' + totalLineas + '</b> línea' + (totalLineas === 1 ? '' : 's')
                   + ' · ' + _unidadesCompra(c) + ' unidades'
                   + ' · <b>' + _dineroMX(c.importe) + '</b></div>';
@@ -2512,8 +2517,7 @@
                 if (coinc.length > 3) h += '<div class="cp-coinc__mas">y ' + (coinc.length - 3) + ' más</div>';
                 h += '</div>';
             }
-            h += '<div class="cp-tarjeta__ver">Ver productos <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></div>'
-               + '</div>';
+            h += '</div>';
             return h;
         }
 
@@ -2535,6 +2539,9 @@
             var lim = BusquedaUI.limite('compras');
             var visibles = r.items.slice(0, lim);
             var html = BusquedaUI.resumen('compras', r.items.length, r.total, 'entrada', 'entradas');
+            // v5.72 — el contador dice cuántas de ellas están canceladas: así cuadra con el resumen (que no las cuenta).
+            var nCanc = r.items.filter(compraCancelada).length;
+            if (nCanc) html = html.replace('<span class="sbx-resumen__kbd">', '<span class="cp-res-canc"> · ' + nCanc + ' cancelada' + (nCanc === 1 ? '' : 's') + '</span><span class="sbx-resumen__kbd">');
             var fechaActual = null;
             visibles.forEach(function(c) {
                 var f = _fechaIngresoDe(c);
