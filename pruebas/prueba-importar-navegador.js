@@ -245,9 +245,9 @@ const PUERTO = process.env.PUERTO || '8080';
   const tj = await p.evaluate(() => {
     const t = [...document.querySelectorAll('.cp-tarjeta')];
     return { n: t.length, roles: t.every(x => x.getAttribute('role') === 'button' && x.tabIndex === 0), altos: t.map(x => __m.alto(x)),
-             ver: t.every(x => /Ver productos/.test(x.innerText)) };
+             ver: t.every(x => /^Ver los productos/.test(x.getAttribute('aria-label')) && !!x.querySelector('.cp-tarjeta__ir')) };   // v5.72: flecha › en lugar de la fila «Ver productos»
   });
-  chk('★ Cada tarjeta de compra es un botón (role, tabindex) con "Ver productos"', tj.n === 3 && tj.roles && tj.ver && tj.altos.every(a => a >= 44), JSON.stringify(tj));
+  chk('★ Cada tarjeta de compra es un botón (role, tabindex) que dice «Ver los productos…» y lleva la flecha ›', tj.n === 3 && tj.roles && tj.ver && tj.altos.every(a => a >= 44), JSON.stringify(tj));
   await p.click('.cp-tarjeta[data-compra-id="C1"]'); await p.waitForTimeout(250);
   const md = await p.evaluate(() => {
     const w = document.getElementById('cd-wrap'); if (!w) return null;

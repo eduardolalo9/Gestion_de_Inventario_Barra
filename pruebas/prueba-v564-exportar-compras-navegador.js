@@ -53,6 +53,7 @@ async function preparar(nav, vista) {
   // v5.65 — el ⋮ solo existe con rango de fechas: sin fechas no hay menú.
   const sinRango = await p.evaluate(() => !document.getElementById('cpMenuBtn') && !document.getElementById('cpExportarBtn'));
   // Se elige el rango con los campos reales; la consulta al servidor (sin Firebase aquí) se simula como completa.
+  await p.evaluate(() => { const d = document.getElementById('cp-per'); if (d) d.open = true; });   // v5.72: las fechas viven en un desplegable
   await p.fill('#cp-desde', '2026-11-01'); await p.fill('#cp-hasta', '2026-11-30');
   await p.evaluate(() => { _comprasRangoCache = { clave: _comprasClaveRango(), items: [], estado: 'ok', truncado: false, motivo: '' }; _comprasRefrescarPanel(); });
   await p.waitForTimeout(200);

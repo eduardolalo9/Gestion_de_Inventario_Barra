@@ -536,15 +536,17 @@ th.ped-tabla__n, th.ped-tabla__c { color: var(--txt-muted); }
 .cn-pantalla { padding-bottom: 4px; }
 
 /* ── v5.41 · Compras: Importar Excel, rango de fechas de ingreso y resumen ── */
-.cp-rango { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; }
+/* v5.72 Compras (va aquí: estilos.css carga después de utilidades) */
+.cp-acciones { margin-bottom: 8px; }
+.cp-acciones .bt { min-height: 44px; }
+.cp-tarjeta { padding: 10px 12px; margin-bottom: 8px; }
+.cp-rango { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; }
 .cp-rango__campo { display: flex; flex-direction: column; gap: 2px; flex: 1 1 140px; min-width: 130px; }
 .cp-rango__etq { font-size: var(--d-fs-sm); font-weight: 700; color: var(--txt-secondary); text-transform: uppercase; letter-spacing: .04em; }
 .cp-rango__fecha { min-height: 44px; padding: 0 10px; border-radius: var(--d-radio); border: 1px solid var(--border-mid); background: var(--card); color: var(--txt-primary); font-family: var(--f-mono); font-size: var(--d-fs); color-scheme: dark; }
 html[data-theme="light"] .cp-rango__fecha { color-scheme: light; }
 .cp-rango__fecha:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .cp-rango__limpiar[hidden] { display: none; }
-.cp-periodo { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-size: var(--d-fs-sm); color: var(--txt-secondary); }
-.cp-periodo b { color: var(--txt-primary); font-family: var(--f-mono); font-weight: 600; }
 /* v5.64 — menú ⋮ del encabezado de Compras («Exportar a Excel»); mismo componente rec-menu */
 .pg-cab > .cp-menu, .pg-cab > .pa-menu, .pg-cab > .rch-menu, .pg-cab > .ps-menu { margin: -6px -8px 0 0; align-self: flex-start; }
 .pg-cab > .cp-menu .rec-menu__lista, .pg-cab > .rch-menu .rec-menu__lista, .pg-cab > .ps-menu .rec-menu__lista { right: 0; top: 44px; min-width: 200px; }
@@ -553,8 +555,6 @@ html[data-theme="light"] .cp-rango__fecha { color-scheme: light; }
 .cp-aviso { margin: 0 0 8px; padding: 8px 10px; border-radius: var(--d-radio); border: 1px solid var(--border-mid); background: var(--card); font-size: var(--d-fs-sm); color: var(--txt-secondary); }
 .cp-aviso--alerta { border-color: var(--warn); color: var(--txt-primary); }
 /* Compras: «Proveedores» y «Total compras» no caben en 4 columnas a 390 px con el relleno normal; el texto pasa a 2 líneas en vez de cortarse. */
-.kpi-fila--compras .kpi { padding: 6px 5px; }
-.kpi-fila--compras .kpi__t { letter-spacing: 0; white-space: normal; line-height: 1.15; overflow: visible; text-overflow: clip; }
 
 /* ═══════════════════════════════════════════════════════════════════════════
    v5.58 — EMPRESARIAL: GRAFITO, AZUL MARINO, ESMERALDA Y BRONCE
@@ -633,7 +633,6 @@ html body .sbx-resumen__kbd { font-size: var(--d-fs-badge); } /* ayuda de teclad
    Vive aquí y no en tema-minimal.css porque esa hoja no usa ids de la app. */
 html[data-theme="light"] #toast > div { color: var(--card); }
 /* Compras (v5.41) — con etiquetas de 12 px, el resumen va en 2 × 2 en el teléfono (diseño aprobado en la Fase 4) */
-@media (max-width: 480px) { .kpi-fila--4.kpi-fila--compras { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* Pedidos — cabeceras de 12 px con menos espaciado para no restarle ancho al nombre (.ped-c: Historia → Pedidos, v5.47) */
 :is(.ped-card, .ped-c) .ped-tabla th { letter-spacing: .02em; }
 /* Pedidos — Unidad y Cant. se ciñen a su contenido (!important solo porque la regla de relleno de .ped-card lo tiene) */

@@ -469,16 +469,35 @@ table { border-collapse: collapse; }
 .cp-dup__opcion input { width: 20px; height: 20px; accent-color: var(--accent); }
 
 /* — Compras: lista por fecha de ingreso, filtro y tarjeta cancelada — */
-.cp-nota-canceladas { margin: 0 0 12px; font-size: .8rem; color: var(--txt-secondary); }
-.cp-filtro { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 12px; }
-.cp-filtro__etq { display: flex; align-items: center; gap: 6px; font-size: .82rem; font-weight: 700; color: var(--txt-secondary); }
-.cp-filtro__sel { flex: 1; min-width: 200px; min-height: 44px; padding: 0 10px; border-radius: var(--r-md); border: 1px solid var(--border-mid); background: var(--surface); color: var(--txt-primary); font: inherit; }
+/* v5.72 Compras */
+.cp-per, .cp-sum { margin: 0 0 8px; border: 1px solid var(--border-mid); border-radius: var(--d-radio); background: var(--card); }
+.cp-per__sum { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; list-style: none; cursor: pointer; }
+.cp-per__sum::-webkit-details-marker { display: none; }
+.cp-per__sum > i:first-child { color: var(--accent); }
+.cp-per__txt { flex: 1; }
+.cp-per__txt small, .cp-per__flecha, .cp-tarjeta__ir, .cp-filtro__ico { font-size: .75rem; color: var(--txt-muted); }
+.cp-per[open] .cp-per__flecha { transform: rotate(180deg); }
+.cp-per .cp-rango { padding: 0 10px; }
+.cp-sum { display: flex; flex-direction: column; gap: 2px; padding: 6px 12px; }
+.cp-sum__tot { display: flex; align-items: baseline; gap: 8px; }
+.cp-sum__tot b { font-family: var(--f-num); font-size: 1.15rem; }
+.cp-sum__etq, .cp-sum__det { font-size: var(--d-fs-sm); color: var(--txt-secondary); }
+.cp-sum__det { display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.cp-sum b { color: var(--txt-primary); }
+.cp-sum__canc, .cp-res-canc { color: var(--danger); }
+.cp-filtro { position: relative; display: flex; align-items: center; margin: 0 0 8px; }
+.cp-filtro__ico { position: absolute; left: 12px; pointer-events: none; }
+.cp-filtro__sel { flex: 1; min-width: 0; max-width: 480px; min-height: 44px; padding: 0 10px 0 34px; border-radius: var(--r-md); border: 1px solid var(--border-mid); background: var(--surface); color: var(--txt-primary); font: inherit; }
 .cp-filtro__sel:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .cp-dia { margin-bottom: 16px; }
 .cp-dia__cab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; padding: 6px 2px 8px; border-bottom: 1px solid var(--border-mid); margin-bottom: 10px; }
 .cp-dia__fecha { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: .9rem; color: var(--txt-primary); }
 .cp-dia__tot { font-size: .78rem; color: var(--txt-secondary); font-variant-numeric: tabular-nums; }
-.cp-tarjeta__prov { font-weight: 700; }
+.cp-tarjeta__cab { display: flex; align-items: baseline; gap: 8px; }
+.cp-tarjeta__prov { flex: 1; font-weight: 700; }
+.cp-tarjeta__cod, .cp-tarjeta__meta { font-weight: 400; font-size: .8rem; color: var(--txt-secondary); }
+.cp-tarjeta__meta { margin-top: 3px; }
+.cp-tarjeta__cifras { margin-top: 4px; font-size: .88rem; }
 .cp-tarjeta.cp-tarjeta--cancelada { opacity: .72; border-style: dashed; }
 .cp-tarjeta--cancelada .cp-tarjeta__prov { text-decoration: line-through; }
 .cp-badge-cancelada { font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; padding: 2px 8px; border-radius: 999px; background: var(--danger-dim); color: var(--danger); }
