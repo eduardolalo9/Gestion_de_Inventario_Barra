@@ -184,7 +184,7 @@
         function _psOrdenarHtml() {
             var v = _psOrdenValor();
             return '<label class="mc-pill mc-pill--select ps-ordenar">'
-                 + '<i class="fa-solid fa-sort ps-ordenar__ico" aria-hidden="true"></i><span class="ps-ordenar__etq" aria-hidden="true">Ordenar por</span>'
+                 + '<i class="fa-solid fa-sort ps-ordenar__ico" aria-hidden="true"></i>'
                  + '<select id="psOrdenSel" onchange="pedidoSugeridoOrden(this.value)" aria-label="Ordenar por">'
                  + PS_ORDENES.map(function(o) {
                        var val = o[0] + ':' + o[1];
@@ -368,7 +368,11 @@
             grupos.sort(function(a, b) { return a.localeCompare(b, 'es'); });
             var h = '<div class="ps-pantalla">';
             // v5.47 — esta ES la pestaña Pedidos: encabezado común sin Volver y acceso al historial de lo generado.
-            h += UI.cabecera('Pedidos', 'Lo que hay que pedir: productos bajo su mínimo y cuánto reponer.');
+            // v5.71 — rediseño Pedidos (opción A): cabecera con ⋮ (Pedidos generados · Exportar Excel), acceso
+            // compacto al historial, base de la existencia como selector de dos mitades y UNA franja de filtros.
+            // Mismas funciones, mismos ids y mismos data-ps-accion que antes; solo cambia el acomodo.
+            h += UI.cabecera('Pedidos', 'Productos bajo su mínimo y cuánto reponer.')
+                   .replace(/<\/header>$/, pedidosMenuHtml() + '</header>');
             h += '<button type="button" class="ps-acceso" id="psHistorialBtn" onclick="abrirHistorialPedidos()">'
                + '<i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span>Pedidos generados</span>'
                + '<b class="num">' + (typeof orders !== 'undefined' ? orders.length : 0) + '</b><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>';
@@ -377,11 +381,11 @@
             var _psConteo = _ps.fuente === 'conteo';
             var _psSinConteo = _psConteo ? pedidoSugeridoFilas(typeof products !== 'undefined' ? products : [], { soloBajo: false, fuente: 'conteo' })
                                            .filter(function(f) { return f.sinConteo; }).length : 0;
-            if (_psPuedeConteo()) h += '<div class="ps-filtros ps-fuente" role="group" aria-label="Base de la existencia">'
-               + '<button type="button" class="mc-pill' + (!_psConteo ? ' mc-pill--on' : '') + '" aria-pressed="' + !_psConteo + '" data-ps-accion="fuente" data-ps-fuente="sistema">'
-               + '<i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i> Existencia del sistema</button>'
-               + '<button type="button" class="mc-pill' + (_psConteo ? ' mc-pill--on' : '') + '" aria-pressed="' + _psConteo + '" data-ps-accion="fuente" data-ps-fuente="conteo">'
-               + '<i class="fa-solid fa-list-check" aria-hidden="true"></i> Conteo de todas las áreas</button>'
+            if (_psPuedeConteo()) h += '<div class="fvs-tabs ps-fuente" role="group" aria-label="Base de la existencia">'
+               + '<button type="button" class="fvs-tab' + (!_psConteo ? ' fvs-tab--on' : '') + '" aria-pressed="' + !_psConteo + '" data-ps-accion="fuente" data-ps-fuente="sistema"'
+               + ' aria-label="Existencia del sistema"><i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i><span>Sistema</span></button>'
+               + '<button type="button" class="fvs-tab' + (_psConteo ? ' fvs-tab--on' : '') + '" aria-pressed="' + _psConteo + '" data-ps-accion="fuente" data-ps-fuente="conteo"'
+               + ' aria-label="Conteo de todas las áreas"><i class="fa-solid fa-list-check" aria-hidden="true"></i><span>Conteo</span></button>'
                + '</div>';
             if (_psPuedeConteo()) h += '<p class="ps-fuente__nota" id="psFuenteNota">' + (_psConteo
                  ? 'Usando el conteo físico del inventario en curso (todas las áreas). ' + (_psSinConteo ? _psSinConteo + ' producto' + (_psSinConteo === 1 ? '' : 's') + ' con mínimo sin conteo: no se sugieren.' : 'Todos los productos con mínimo tienen conteo.')
@@ -394,15 +398,84 @@
                + grupos.map(function(g) { return '<option value="' + escapeHtml(g) + '"' + (g === _ps.grupo ? ' selected' : '') + '>' + escapeHtml(g) + '</option>'; }).join('')
                + '</select><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></label>'
                + _psOrdenarHtml()
-               + (_psPuedeExportar() ? '<button type="button" class="mc-pill" id="psExportBtn" onclick="exportarPedidoSugeridoExcel()"'
-                    + ' title="Descargar en Excel todos los productos con pedido sugerido">'
-                    + '<i class="fa-solid fa-file-excel" aria-hidden="true"></i> Exportar Excel</button>' : '')
                + '</div>';
             h += BusquedaUI.barra('pedsug', { placeholder: 'Buscar por nombre, código o proveedor', etiqueta: 'Buscar en el pedido sugerido' });
             h += BusquedaUI.region('pedsug', _renderPedidoSugeridoResultados().html);
             h += _psBarraInferior();
             h += '</div>';
             return h;
+        }
+
+        // ── v5.71 — ⋮ de Pedidos y del historial de pedidos ───────────────────
+        // Mismo componente que Productos/Recetario (.rec-menu). Un solo controlador para los dos menús
+        // (nunca están a la vez en pantalla). Llama a las MISMAS funciones de antes: abrirHistorialPedidos,
+        // exportarPedidoSugeridoExcel (conserva el id #psExportBtn) y deleteAllOrders (solo administrador,
+        // con su confirmación). Sin manejadores en línea: delegación por data-psm-*.
+        var _psmAbierto = false;
+        function _psmHtml(id, etiqueta, items) {
+            _psmAbierto = false;   // cada pintado arranca con el menú cerrado
+            return '<div class="rec-menu ps-menu" data-psm-wrap>'
+                 + '<button type="button" class="rec-menu__btn" id="' + id + 'Btn" data-psm-btn aria-haspopup="menu" aria-controls="' + id + 'Lista"'
+                 + ' aria-expanded="false" aria-label="' + etiqueta + '" title="' + etiqueta + '"><i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i></button>'
+                 + '<div class="rec-menu__lista" id="' + id + 'Lista" role="menu" aria-label="' + etiqueta + '" hidden>' + items + '</div></div>';
+        }
+        /** ⋮ de la pantalla Pedidos: Pedidos generados (n) · Exportar Excel (si tiene permiso). */
+        function pedidosMenuHtml() {
+            var n = (typeof orders !== 'undefined' ? orders.length : 0);
+            var items = '<button type="button" role="menuitem" class="rec-menu__item" data-psm-accion="historial">'
+                      + '<i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span>Pedidos generados (' + n + ')</span></button>';
+            if (_psPuedeExportar()) items += '<button type="button" role="menuitem" class="rec-menu__item" id="psExportBtn" data-psm-accion="exportar"'
+                      + ' aria-label="Exportar pedido sugerido a Excel" title="Descargar en Excel todos los productos con pedido sugerido">'
+                      + '<i class="fa-solid fa-file-excel" aria-hidden="true"></i><span>Exportar Excel</span></button>';
+            return _psmHtml('psMenu', 'Acciones de pedidos', items);
+        }
+        /** ⋮ de Historial → Pedidos: solo administrador (Eliminar todos los pedidos). */
+        function historialPedidosMenuHtml() {
+            if (typeof isAdmin !== 'function' || !isAdmin()) return '';
+            var n = (typeof orders !== 'undefined' ? orders.length : 0);
+            return _psmHtml('hpMenu', 'Acciones del historial de pedidos',
+                '<button type="button" role="menuitem" class="rec-menu__item rec-menu__item--peligro" data-psm-accion="eliminar-todos"'
+                + ' aria-label="Eliminar todos los pedidos"' + (n ? '' : ' disabled') + '>'
+                + '<i class="fa-solid fa-trash" aria-hidden="true"></i><span>Eliminar todos los pedidos</span></button>');
+        }
+        function _psmPintar(enfocar) {
+            var w = document.querySelector('[data-psm-wrap]');
+            if (!w) return;
+            var l = w.querySelector('.rec-menu__lista'), b = w.querySelector('[data-psm-btn]');
+            if (l) l.hidden = !_psmAbierto;
+            if (b) b.setAttribute('aria-expanded', _psmAbierto ? 'true' : 'false');
+            if (_psmAbierto && l) { var it = l.querySelector('[role="menuitem"]:not([disabled])'); if (it && it.focus) it.focus(); }
+            else if (enfocar && b && b.focus) b.focus();
+        }
+        if (typeof document !== 'undefined' && document.addEventListener) {
+            document.addEventListener('click', function(e) {
+                var t = e.target && e.target.closest ? e.target : null;
+                if (!t) return;
+                if (t.closest('[data-psm-btn]')) { _psmAbierto = !_psmAbierto; _psmPintar(false); return; }
+                var item = t.closest('[data-psm-accion]');
+                if (item) {
+                    _psmAbierto = false; _psmPintar(false);
+                    if (item.disabled) return;
+                    var acc = item.getAttribute('data-psm-accion');
+                    if (acc === 'historial') abrirHistorialPedidos();
+                    else if (acc === 'exportar') exportarPedidoSugeridoExcel();
+                    else if (acc === 'eliminar-todos') deleteAllOrders();
+                    return;
+                }
+                if (_psmAbierto && !t.closest('[data-psm-wrap]')) { _psmAbierto = false; _psmPintar(false); }
+            });
+            document.addEventListener('keydown', function(e) {
+                if (!_psmAbierto) return;
+                if (e.key === 'Escape') { _psmAbierto = false; _psmPintar(true); return; }
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    var items = Array.prototype.slice.call(document.querySelectorAll('[data-psm-wrap] [role="menuitem"]:not([disabled])'));
+                    if (!items.length) return;
+                    e.preventDefault();
+                    var k = items.indexOf(document.activeElement);
+                    k = e.key === 'ArrowDown' ? (k + 1) % items.length : (k - 1 + items.length) % items.length;
+                    items[k].focus();
+                }
+            });
         }
 
         function _psRepintar() {
@@ -658,4 +731,6 @@
         window.pedidoSugeridoOrden = pedidoSugeridoOrden;
         window.moduloCabecera = moduloCabecera;
         window.exportarPedidoSugeridoExcel = exportarPedidoSugeridoExcel;
+        window.pedidosMenuHtml = pedidosMenuHtml;
+        window.historialPedidosMenuHtml = historialPedidosMenuHtml;
         window.pedidoSugeridoConteoTotal = pedidoSugeridoConteoTotal;

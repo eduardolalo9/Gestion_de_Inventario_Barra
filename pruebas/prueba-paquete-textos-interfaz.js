@@ -91,8 +91,11 @@ chk('★ renderHistorialPedidos() sin clases Tailwind fijas de color',
     !TAILWIND_FIJO.test(sinComentarios(fnPedidosTab)));
 chk('★ _renderPedidosResultados() (tarjetas de pedido) sin clases Tailwind fijas de color',
     !TAILWIND_FIJO.test(sinComentarios(fnPedidosResultados)));
-chk('El botón "Eliminar todos los pedidos" usa .bt--peligro (theme-aware), no color:#fff a mano',
-    /class="bt bt--peligro"/.test(fnPedidosTab) && !/color:#fff/.test(fnPedidosTab));
+// v5.71 — «Eliminar todos los pedidos» pasó al ⋮ del encabezado de Historial (opción de peligro, solo admin).
+chk('"Eliminar todos los pedidos" ya no es botón suelto: opción de peligro del ⋮ (historialPedidosMenuHtml, solo admin)',
+    !/deleteAllOrders/.test(fnPedidosTab) && !/color:#fff/.test(fnPedidosTab)
+    && /rec-menu__item rec-menu__item--peligro" data-psm-accion="eliminar-todos"/.test(fs.readFileSync(path.join(__dirname, '..', 'js/73-pedido-sugerido.js'), 'utf8'))
+    && /isAdmin\(\)\) return ''/.test(fs.readFileSync(path.join(__dirname, '..', 'js/73-pedido-sugerido.js'), 'utf8')));
 chk('Los botones de la tarjeta de pedido llevan aria-label (compartir y eliminar)',
     /aria-label="Compartir pedido/.test(fnPedidosResultados) && /aria-label="Eliminar pedido/.test(fnPedidosResultados));
 

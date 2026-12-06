@@ -1234,13 +1234,15 @@
                 etiqueta: 'Buscar pedidos',
                 sticky: true
             });
-            if (isAdmin()) {
-                // v5.26 — .bt--peligro es theme-aware (blanco en claro, rojo oscuro legible en oscuro).
-                html += '<div class="mb-6"><button onclick="deleteAllOrders()" class="bt bt--peligro" style="width:auto;padding:0 24px;min-height:48px;" title="Eliminar todos los pedidos">'
-                      + '<i class="fa-solid fa-trash" aria-hidden="true"></i><span>Eliminar todos los pedidos</span></button></div>';
-            }
+            // v5.71 — «Eliminar todos los pedidos» se movió al ⋮ del encabezado de Historial (historialPedidosMenuHtml, js/73).
             html += BusquedaUI.region('pedidos', _renderPedidosResultados().html);
             return html;
+        }
+
+        // v5.71 — cantidad sin ceros de relleno: 5 → «5», 2.5 → «2.5», 1234 → «1,234».
+        function _pedFmtCant(n) {
+            var v = Number(n); if (!isFinite(v)) v = 0;
+            return v.toLocaleString('en-US', { maximumFractionDigits: 3 });
         }
 
         // FASE 6 — región de resultados de Pedidos.
@@ -1261,18 +1263,22 @@
                 const abierto = _pedidoAbiertoId === idTxt;
                 const prods = order.products || [];
                 const detId = 'ped-det-' + idTxt.replace(/[^A-Za-z0-9_-]/g, '-');
-                const fechaCorta = String(order.date || '').split(',')[0];
+                // v5.71 — una sola fecha (con hora) en la tarjeta; el detalle ya no la repite.
+                const fechaCorta = String(order.date || '').replace(/,\s*/, ' ').replace(/(\d{1,2}:\d{2}):\d{2}/, '$1');
+                // order.total es la SUMA DE CANTIDADES del pedido (js/85, confirmOrder), no un importe: se
+                // muestra como cantidad, sin signo de pesos.
+                const cantTotal = _pedFmtCant(order.total);
                 html += '<article class="ped-c' + (abierto ? ' ped-c--abierto' : '') + '" data-sbx-item>'
                       + '<button type="button" class="ped-c__cab" data-sbx-principal data-ped-accion="abrir" data-ped-id="' + escapeHtml(idTxt) + '"'
                       + ' aria-expanded="' + (abierto ? 'true' : 'false') + '" aria-controls="' + detId + '">'
                       + '<span class="ped-c__txt"><span class="ped-c__id num">' + resaltarBusqueda(idTxt, _pedidosSearchTerm) + '</span>'
                       + '<span class="ped-c__prov">' + resaltarBusqueda(order.supplier, _pedidosSearchTerm) + '</span>'
                       + '<span class="ped-c__meta">' + escapeHtml(fechaCorta) + ' · ' + prods.length + ' producto' + (prods.length === 1 ? '' : 's') + '</span></span>'
-                      + '<span class="ped-c__tot"><b class="num">' + (order.total || 0).toFixed(2) + '</b><small>total</small></span>'
+                      + '<span class="ped-c__tot"><b class="num">' + cantTotal + '</b><small>cant. total</small></span>'
                       + '<i class="fa-solid fa-chevron-down ped-c__flecha" aria-hidden="true"></i></button>';
                 if (abierto) {
                     html += '<div class="ped-c__det" id="' + detId + '">'
-                          + '<p class="ped-c__fecha">' + escapeHtml(order.date || '') + (order.deliveryDate ? ' · Entrega: ' + escapeHtml(order.deliveryDate) : '') + '</p>'
+                          + (order.deliveryDate ? '<p class="ped-c__fecha">Entrega: ' + escapeHtml(order.deliveryDate) + '</p>' : '')
                           + '<table class="ped-tabla"><thead><tr>'
                           + '<th>Producto</th><th class="ped-tabla__c">Unidad</th><th class="ped-tabla__n">Cant.</th></tr></thead><tbody>';
                     prods.forEach(p => {
@@ -1281,7 +1287,7 @@
                               + '<td class="ped-tabla__n num">' + p.quantity + '</td></tr>';
                     });
                     html += '</tbody></table>'
-                          + '<div class="ped-card__pie">Total Productos: <b class="num">' + (order.total || 0).toFixed(2) + '</b></div>';
+                          + '<div class="ped-card__pie">Cantidad total: <b class="num">' + cantTotal + '</b></div>';
                     if (order.note) html += '<div class="ped-card__nota"><b>Nota:</b> ' + escapeHtml(order.note) + '</div>';
                     html += '<div class="ped-c__acc">'
                           + '<button type="button" class="bt bt--primario" onclick="shareOrderWhatsApp(\'' + jsArg(idTxt) + '\')" aria-label="Compartir pedido ' + escapeHtml(idTxt) + ' por WhatsApp">'

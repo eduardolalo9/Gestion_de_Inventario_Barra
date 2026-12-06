@@ -109,6 +109,7 @@ const PRUEBAS = [
     'prueba-sheetjs-0203-navegador.js', // v5.59 — SheetJS 0.20.3 del propio origen: sin CDN, CSP estricta, Excel sin red (Service Worker)
     'prueba-v570-productos-menu-navegador.js', // v5.70 — Productos: todas las acciones en el ⋮ del encabezado
     'prueba-v570-recetario-excel-navegador.js', // v5.70 — Recetario: ⋮ Exportar → ⋮ Importar el mismo archivo, sin incidencias; publicar tras importar
+    'prueba-v571-pedidos-menu-navegador.js', // v5.71 — Pedidos: ⋮ en el encabezado, filtros en una franja; Historial: «Eliminar todos» en el ⋮
 ];
 
 function esperarServidor(intentos) {

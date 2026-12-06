@@ -546,8 +546,8 @@ html[data-theme="light"] .cp-rango__fecha { color-scheme: light; }
 .cp-periodo { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-size: var(--d-fs-sm); color: var(--txt-secondary); }
 .cp-periodo b { color: var(--txt-primary); font-family: var(--f-mono); font-weight: 600; }
 /* v5.64 — menú ⋮ del encabezado de Compras («Exportar a Excel»); mismo componente rec-menu */
-.pg-cab > .cp-menu, .pg-cab > .pa-menu, .pg-cab > .rch-menu { margin: -6px -8px 0 0; align-self: flex-start; }
-.pg-cab > .cp-menu .rec-menu__lista, .pg-cab > .rch-menu .rec-menu__lista { right: 0; top: 44px; min-width: 200px; }
+.pg-cab > .cp-menu, .pg-cab > .pa-menu, .pg-cab > .rch-menu, .pg-cab > .ps-menu { margin: -6px -8px 0 0; align-self: flex-start; }
+.pg-cab > .cp-menu .rec-menu__lista, .pg-cab > .rch-menu .rec-menu__lista, .pg-cab > .ps-menu .rec-menu__lista { right: 0; top: 44px; min-width: 200px; }
 /* v5.70 — mismo ⋮ en Productos (.pa-menu, 5 opciones) y Recetario (.rch-menu) */
 .pg-cab > .pa-menu .rec-menu__lista { right: 0; top: 44px; min-width: 248px; }
 .cp-aviso { margin: 0 0 8px; padding: 8px 10px; border-radius: var(--d-radio); border: 1px solid var(--border-mid); background: var(--card); font-size: var(--d-fs-sm); color: var(--txt-secondary); }
@@ -837,9 +837,9 @@ html[data-theme] :is(.sbx-vacio__texto, .vt-vacio__txt, .vs-vacio__s, .inicio-va
 /* Pedido sugerido · «Ordenar por ▾» (un solo control en lugar de 4 chips) */
 .ps-ordenar { gap: 6px; padding-left: 12px; }
 .ps-ordenar .ps-ordenar__ico { position: static; font-size: var(--d-fs-sm); }
-.ps-ordenar__etq { font-size: var(--d-fs-sm); font-weight: 600; color: var(--txt-secondary); white-space: nowrap; }
 .ps-ordenar select { max-width: none; }
-@media (max-width: 559px) { .ps-filtros .ps-ordenar { flex: 1 1 100%; justify-content: flex-start; } .ps-ordenar select { flex: 1 1 auto; min-width: 0; } }
+/* v5.71 — una sola franja: Ordenar ocupa lo que dejan Bajo stock y Grupos */
+@media (max-width: 559px) { .ps-filtros { flex-wrap: nowrap; } .ps-filtros .ps-ordenar { flex: 1 1 0; min-width: 0; justify-content: flex-start; } .ps-ordenar select { flex: 1 1 auto; min-width: 0; text-overflow: ellipsis; } }
 /* Pedido sugerido · tarjeta del teléfono en tres líneas; el proveedor tiene su propia línea (H12) */
 .ps-card > .ps-check { grid-area: chk; align-self: center; }
 .ps-card > .ps-card__info { grid-area: info; padding-top: 2px; }

@@ -618,7 +618,9 @@ table { border-collapse: collapse; }
 .ps-pie__btn { flex-shrink: 0; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px; border-radius: 999px; border: 0; background: var(--accent); color: var(--accent-on); font-family: var(--f-head); font-weight: 800; font-size: .875rem; cursor: pointer; box-shadow: 0 2px 8px var(--accent-dim); }
 .ps-pie__btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
 .ps-pie__btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.ps-acceso { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin-bottom: 14px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--accent); background: var(--accent-dim); color: var(--accent); font-weight: 700; cursor: pointer; }
+/* v5.71 — acceso compacto (fila de 44 px, neutra; el icono lleva el acento) */
+.ps-acceso { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 420px; min-height: 44px; margin-bottom: 8px; padding: 0 12px; border-radius: var(--d-radio); border: 1px solid var(--border-mid); background: var(--card); color: var(--txt-primary); font-size: var(--d-fs); font-weight: 600; cursor: pointer; }
+.ps-acceso > i:first-child { color: var(--accent); }
 .ps-acceso span { flex: 1; text-align: left; }
 
 /* — Inventario compacto (v5.28, 16-oct-2026) — Eduardo pidió conservar el
@@ -1006,7 +1008,7 @@ button.fvs-t__celda:hover, button.fvs-t__celda:focus-visible { border-color: var
 .ped-c__det { padding: 4px 8px 10px; }
 
 /* v5.50 — Pedidos: base de la existencia (sistema | conteo de todas las áreas) */
-.ps-fuente { margin-bottom: 2px; }
+.ps-fuente { margin-bottom: 2px; max-width: 420px; }
 .ps-fuente__nota { margin: 2px 4px 8px; font-size: .78rem; line-height: 1.35; color: var(--txt-secondary); }
 
 /* v5.52 — Muestreo: filtros (desviación, grupo, revisados) y resumen */
