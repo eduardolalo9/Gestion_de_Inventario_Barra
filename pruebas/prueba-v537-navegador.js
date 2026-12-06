@@ -164,8 +164,10 @@ const leerStore = (p) => p.evaluate(() => JSON.parse(JSON.stringify(window.__sto
   await p.waitForTimeout(300);
   const filasPs = await p.evaluate(() => pedidoSugeridoFilas(products, { soloBajo: true }).map(f => f.id + ':' + f.sugerido));
   chk('Escenario: A y B tienen pedido sugerido; MEZCAL (sobre su mínimo) no', filasPs.length === 2 && filasPs.every(x => !/0012/.test(x)), filasPs.join(','));
+  await p.click('#psMenuBtn'); await p.waitForTimeout(80);   // v5.71: «Exportar Excel» es opción del ⋮ de Pedidos
   const btn = await p.evaluate(() => { const b = document.getElementById('psExportBtn'); const r = b && b.getBoundingClientRect(); return b ? { h: r.height, dentro: r.right <= innerWidth + 1 } : null; });
   chk('Botón «Exportar Excel» visible, ≥ 44 px y dentro de la pantalla', btn && btn.h >= 44 && btn.dentro, JSON.stringify(btn));
+  await p.keyboard.press('Escape');
   // Filtro de grupo y cantidad editada: el archivo debe traer TODOS, con la cantidad escrita.
   await p.evaluate(() => { pedidoSugeridoGrupo('RON'); });
   await p.waitForTimeout(200);
@@ -174,7 +176,7 @@ const leerStore = (p) => p.evaluate(() => JSON.parse(JSON.stringify(window.__sto
   if (!hayXlsx || !X) {
     NOVERIF.push('Descarga del .xlsx del pedido sugerido (SheetJS no disponible)');
   } else {
-    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }), p.click('#psExportBtn')]);
+    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }), p.click('#psMenuBtn').then(() => p.click('#psExportBtn'))]);   // v5.71: opción del ⋮ de Pedidos
     const dir = path.join(os.tmpdir(), 'bi-v537'); fs.mkdirSync(dir, { recursive: true });
     const ruta = path.join(dir, dl.suggestedFilename()); await dl.saveAs(ruta);
     const buf = fs.readFileSync(ruta);

@@ -169,7 +169,7 @@ async function descargar(p, accion) {
   await p.evaluate(() => { activeTab = 'pedido_sugerido'; renderTab(); }); await p.waitForTimeout(250);
   const s0 = await p.evaluate(() => ({
     chips: document.querySelectorAll('.ps-orden, .ps-orden__btn').length, tabla: !!document.querySelector('.ps-tabla'),
-    opciones: [...document.querySelectorAll('#psOrdenSel option')].map(o => o.value), etq: (document.querySelector('.ps-ordenar__etq') || {}).textContent,
+    opciones: [...document.querySelectorAll('#psOrdenSel option')].map(o => o.value), etq: (document.getElementById('psOrdenSel') || { getAttribute() {} }).getAttribute('aria-label'),   /* v5.71: el texto visible se quitó; queda el nombre accesible */
     selH: Math.round(document.querySelector('.ps-ordenar').getBoundingClientRect().height),
     ids: [...document.querySelectorAll('.ps-card .ps-card__cod')].map(e => e.textContent)
   }));
@@ -203,7 +203,7 @@ async function descargar(p, accion) {
   chk('★ «Generar pedido» pasa al carrito lo marcado con su cantidad (A 8, B 4, C 6) y abre la ventana del pedido', gen.cart === 'A:8,B:4,C:6' && gen.modal, JSON.stringify(gen));
   await p.evaluate(() => { closeOrderModal(); cart = []; });
   // Excel real desde el botón (con la cantidad escrita)
-  const exP = await descargar(p, () => p.click('#psExportBtn'));
+  const exP = await descargar(p, () => p.click('#psMenuBtn').then(() => p.click('#psExportBtn')));   // v5.71: opción del ⋮ de Pedidos
   if (!exP) NOVERIF.push('Excel de Pedido sugerido (SheetJS no disponible)');
   else {
     const aoa = X.utils.sheet_to_json(exP.wb.Sheets['Pedido sugerido'], { header: 1, defval: null });

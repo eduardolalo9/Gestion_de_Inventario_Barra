@@ -97,15 +97,16 @@ async function abrir(nav, rol, ancho) {
 
   // ═══ 3 · Tarjeta compacta → pedido completo ═════════════════════════════
   const c1 = await p.evaluate(() => Array.from(document.querySelectorAll('.ped-c')).map(c => { const q = c.getBoundingClientRect(); return { alto: Math.round(q.height), texto: c.innerText.replace(/\s+/g, ' ').trim(), tabla: !!c.querySelector('.ped-tabla'), exp: c.querySelector('.ped-c__cab').getAttribute('aria-expanded') }; }));
-  chk('★ Tarjeta COMPACTA: cada pedido cabe en ≤ 72 px y muestra folio, proveedor, fecha, nº de productos y total', c1.every(c => c.alto <= 72) && /PED-002-cd34/.test(c1[0].texto) && /LICORES DEL NORTE/.test(c1[0].texto) && /10\/11\/2026/.test(c1[0].texto) && /1 producto/.test(c1[0].texto) && /12\.00/.test(c1[0].texto) && !/Entrega/.test(c1[1].texto), JSON.stringify(c1));
+  chk('★ Tarjeta COMPACTA: cada pedido cabe en ≤ 72 px y muestra folio, proveedor, fecha, nº de productos y total', c1.every(c => c.alto <= 72) && /PED-002-cd34/.test(c1[0].texto) && /LICORES DEL NORTE/.test(c1[0].texto) && /10\/11\/2026/.test(c1[0].texto) && /1 producto/.test(c1[0].texto) && /12 cant\. total/i.test(c1[0].texto) && !/\$/.test(c1[0].texto) /* v5.71: order.total es suma de cantidades, no dinero */
+      && /13\/11\/2026 10:42/.test(c1[1].texto) && !/10:42:11/.test(c1[1].texto) /* v5.71: una sola fecha con hora, sin segundos */ && !/Entrega/.test(c1[1].texto), JSON.stringify(c1));
   chk('Compacta = sin el detalle (sin tabla de productos) y cerrada (aria-expanded=false)', c1.every(c => !c.tabla && c.exp === 'false'));
   await p.click('[data-ped-id="PED-003-ab12"]'); await p.waitForTimeout(200);
   const c2 = await p.evaluate(() => { const c = document.querySelector('.ped-c--abierto'); const q = c.querySelector('.ped-c__cab');
     return { id: c.querySelector('.ped-c__id').textContent, exp: q.getAttribute('aria-expanded'), ctrl: !!document.getElementById(q.getAttribute('aria-controls')),
       filas: Array.from(c.querySelectorAll('.ped-tabla tbody tr')).map(tr => tr.innerText.replace(/\s+/g, ' ').trim()), pie: (c.querySelector('.ped-card__pie') || {}).innerText, nota: (c.querySelector('.ped-card__nota') || {}).innerText,
       fecha: (c.querySelector('.ped-c__fecha') || {}).innerText, botones: Array.from(c.querySelectorAll('.ped-c__acc button')).map(b => b.getAttribute('aria-label')), abiertas: document.querySelectorAll('.ped-c--abierto').length }; });
-  chk('★ Al seleccionar la tarjeta se muestra el PEDIDO COMPLETO: los 3 productos con unidad y cantidad, total, nota y fecha completa',
-      c2.exp === 'true' && c2.ctrl && c2.filas.length === 3 && /DON JULIO 70 PZA 3/.test(c2.filas[0]) && /ACEITUNA SIN HUESO KGS 2\.5/.test(c2.filas[1]) && /Total Productos: 7\.50/.test(c2.pie) && /puerta trasera/.test(c2.nota) && /10:42:11/.test(c2.fecha) && /Entrega: 2026-11-15/.test(c2.fecha), JSON.stringify(c2));
+  chk('★ Al seleccionar la tarjeta se muestra el PEDIDO COMPLETO: los 3 productos con unidad y cantidad, cantidad total, nota y entrega',
+      c2.exp === 'true' && c2.ctrl && c2.filas.length === 3 && /DON JULIO 70 PZA 3/.test(c2.filas[0]) && /ACEITUNA SIN HUESO KGS 2\.5/.test(c2.filas[1]) && /Cantidad total: 7\.5$/.test(c2.pie) && /puerta trasera/.test(c2.nota) && c2.fecha === 'Entrega: 2026-11-15' /* v5.71: la fecha ya está en la cabecera */, JSON.stringify(c2));
   chk('El pedido abierto ofrece Compartir por WhatsApp y Eliminar con nombre accesible', c2.botones.length === 2 && /Compartir pedido PED-003-ab12 por WhatsApp/.test(c2.botones[0]) && /Eliminar pedido PED-003-ab12/.test(c2.botones[1]), JSON.stringify(c2.botones));
   await p.click('[data-ped-id="PED-002-cd34"]'); await p.waitForTimeout(200);
   chk('Solo un pedido abierto a la vez (abrir otro cierra el anterior)', await p.evaluate(() => document.querySelectorAll('.ped-c--abierto').length === 1 && document.querySelector('.ped-c--abierto .ped-c__id').textContent === 'PED-002-cd34'));

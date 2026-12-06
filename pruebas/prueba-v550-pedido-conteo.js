@@ -90,7 +90,7 @@ chk('La exportación a Excel usa la misma base que la pantalla y la anota en la 
 chk('Los dos botones de base son píldoras accesibles (aria-pressed) con data-ps-fuente',
     (s73.match(/data-ps-accion="fuente" data-ps-fuente="(sistema|conteo)"/g) || []).length === 2 && /aria-pressed="' \+ !_psConteo/.test(s73));
 chk('★ La opción de conteo solo se ofrece a quien tiene «Ver todos los conteos» (inventory.viewAll): el resto cuenta a ciegas',
-    /hasPermission\('inventory\.viewAll'\)/.test(extraer(s73, '_psPuedeConteo')) && /if \(_psPuedeConteo\(\)\) h \+= '<div class="ps-filtros ps-fuente"/.test(s73) && /nueva === 'conteo' && !_psPuedeConteo\(\)\) return/.test(s73));
+    /hasPermission\('inventory\.viewAll'\)/.test(extraer(s73, '_psPuedeConteo')) && /if \(_psPuedeConteo\(\)\) h \+= '<div class="fvs-tabs ps-fuente"/.test(s73) /* v5.71: selector de dos mitades */ && /nueva === 'conteo' && !_psPuedeConteo\(\)\) return/.test(s73));
 chk('★ La pantalla ya no lee stockByArea ni getTotalStock para la base de conteo', !/stockByArea|getTotalStock\(/.test(extraer(s73, 'pedidoSugeridoConteoTotal').replace(/\/\*\*[\s\S]*?\*\//g, '')));
 chk('El pedido se sigue generando con el carrito de siempre (addToCart) — sin escrituras nuevas', /addToCart\(f\.id, _psCantidad\(f\)\)/.test(s73) && !/\.set\(|\.update\(|batch/.test(extraer(s73, 'pedidoSugeridoGenerar')));
 

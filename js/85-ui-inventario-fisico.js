@@ -2475,6 +2475,10 @@
 
         function renderHistoriaTab() {
             let html = UI.cabecera('Historial', 'Inventarios y pedidos generados.');
+            // v5.71 — en la vista Pedidos, «Eliminar todos los pedidos» (solo admin) vive en el ⋮ del encabezado.
+            if (_historiaVista === 'pedidos' && typeof historialPedidosMenuHtml === 'function') {
+                html = html.replace(/<\/header>$/, historialPedidosMenuHtml() + '</header>');
+            }
             html += _historiaSegmentadoHtml();
             if (_historiaVista === 'pedidos') return html + renderHistorialPedidos();
             // B14 (rediseño 2026-11) — dentro de Inventario, filtro por tipo: Todo | Reportes | Conteos (solo vista).
@@ -3330,6 +3334,24 @@
             });
         }
 
+        /**
+         * v5.71 — importe estimado de un pedido: Σ cantidad × precio vigente (precioProducto, el mismo del
+         * «Total est.» de Pedidos). Pura: no escribe nada. Productos sin precio (o ya no en el catálogo) se
+         * cuentan aparte y no suman. → { importe, conPrecio, sinPrecio }
+         */
+        function pedidoImporteEstimado(order) {
+            const r = { importe: 0, conPrecio: 0, sinPrecio: 0 };
+            ((order && order.products) || []).forEach(it => {
+                const prod = (typeof products !== 'undefined' ? products : []).find(p => p.id === it.id);
+                const precio = prod && typeof precioProducto === 'function' ? precioProducto(prod) : null;
+                const q = Number(it.quantity);
+                if (typeof precio === 'number' && isFinite(precio) && precio >= 0 && isFinite(q)) { r.importe += q * precio; r.conPrecio++; }
+                else r.sinPrecio++;
+            });
+            r.importe = Math.round(r.importe * 100) / 100;
+            return r;
+        }
+
         function shareOrderWhatsApp(orderId) {
             const order = orders.find(o => o.id === orderId);
             if (!order) return;
@@ -3345,7 +3367,15 @@
                 message += '   • Cantidad: ' + p.quantity + ' ' + p.unit + '\n';
             });
             message += '━━━━━━━━━━━━━━━━━━━━━━━━━━\n';
-            message += '📦 *Total Productos:* ' + (order.total || 0).toFixed(2) + '\n';
+            // v5.71 — opción (b) de Eduardo: en lugar de «Total Productos» (suma de cantidades de unidades
+            // distintas, sin sentido al mezclar PZA y KGS) va el IMPORTE ESTIMADO con el precio vigente del
+            // catálogo, el mismo del «Total est.» de Pedidos. Solo cambia el texto del mensaje; el pedido guardado
+            // (order.total y su estructura) no se toca.
+            const est = pedidoImporteEstimado(order);
+            if (est.conPrecio > 0) {
+                message += '💰 *Importe estimado:* ' + (typeof biDinero === 'function' ? biDinero(est.importe) : '$' + est.importe.toFixed(2)) + '\n';
+                if (est.sinPrecio > 0) message += '   (' + est.sinPrecio + ' producto' + (est.sinPrecio === 1 ? '' : 's') + ' sin precio, no incluido' + (est.sinPrecio === 1 ? '' : 's') + ')\n';
+            }
             if (order.note) message += '\n💬 *Nota:*\n' + order.note + '\n';
             const url = 'https://wa.me/?text=' + encodeURIComponent(message);
             window.open(url, '_blank');
