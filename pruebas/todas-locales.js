@@ -135,6 +135,7 @@ const PRUEBAS = [
     'prueba-v568-ventas-mes.js',          // v5.68 — Ventas «Mes» en la semana del cambio de mes/año, con reloj fijo
     'prueba-v569-bartender-correccion.js', // v5.69 — el bartender ve la corrección de administración (solo lista de muestreo)
     'prueba-v570-recetario-excel.js',     // v5.70 — Recetario: exportar a Excel y volver a importar sin errores (ida y vuelta)
+    'prueba-v575-busqueda.js',            // v5.75 — Búsqueda: ✕ de un toque y barra fija del Conteo (guarda estática)
     'prueba-flujo-reglas.js',              // CI — el flujo que publica firestore.rules conserva sus protecciones
     'prueba-sheetjs-0203.js',          // v5.59 — SheetJS 0.20.3 propio: SHA-256, CSP, SW, NaN/Infinity/nulos, fechas CSV, XLS, Existencias, plantillas
 ];

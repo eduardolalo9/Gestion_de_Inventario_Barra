@@ -2326,11 +2326,12 @@
             html += '</div></div>';
 
             // ── Buscador (FASE 6: barra unificada) ───────────────────────────────
-            // Sin `sticky`: el encabezado del área ya es pegajoso y dos barras
-            // pegajosas apiladas se tapan entre sí.
+            // v5.75 — la barra queda fija al deslizar la lista (pedido de Eduardo, 7-dic-2026). Antes iba sin `sticky`
+            // porque se suponía el encabezado del área pegajoso; hoy es estático (position: static), así que no se apilan.
             html += BusquedaUI.barra('conteo', {
                 placeholder: 'Buscar por nombre, código o grupo…',
-                etiqueta: 'Buscar producto en el conteo'
+                etiqueta: 'Buscar producto en el conteo',
+                sticky: true
             });
             html += BusquedaUI.chips('conteo', _chipsConteo(area, conteoRef));
 
