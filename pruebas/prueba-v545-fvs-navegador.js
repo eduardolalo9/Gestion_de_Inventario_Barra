@@ -73,14 +73,15 @@ const datosApp = (p) => p.evaluate(() => JSON.stringify({ products, auditoriaCon
       badges: Array.from(document.querySelectorAll('.fvs-badges summary')).map(s => s.innerText.trim()) };
   });
   chk('★ Datos del resumen: 5 de 6 contados, 1 sin contar, neto = faltante + sobrante', k.d.contados === 5 && k.d.total === 6 && k.d.pend === 1 && Math.abs(k.d.nf + k.d.ns - k.d.neto) < 0.01 && k.d.nf < 0 && k.d.ns > 0, JSON.stringify(k.d));
-  chk('★ 4 tarjetas KPI: Contados X / total, Sin contar, Neto con cuántos difieren, Variaciones faltante · sobrante',
-      k.kp.length === 4 && /contados 5 \/ 6/i.test(k.kp[0]) && /sin contar 1 cuentan como 0/i.test(k.kp[1]) && /neto/i.test(k.kp[2]) && new RegExp(k.d.cd + ' con diferencia').test(k.kp[2]) && /variaciones/i.test(k.kp[3]) && /faltante · sobrante/.test(k.kp[3]), JSON.stringify(k.kp));
+  // v5.73 — los 4 recuadros pasaron a UNA franja con los mismos datos (Neto · faltante/sobrante · avance).
+  chk('★ Resumen en franja: Neto, faltante · sobrante, 5 / 6 contados, 1 sin contar (cuentan como 0), N con diferencia',
+      k.kp.length === 1 && /neto/i.test(k.kp[0]) && /faltante · sobrante/.test(k.kp[0]) && /5 \/ 6 contados/i.test(k.kp[0]) && /1 sin contar \(cuentan como 0\)/i.test(k.kp[0]) && new RegExp(k.d.cd + ' con diferencia').test(k.kp[0]), JSON.stringify(k.kp));
   chk('★ Sin párrafos largos: la ayuda y el aviso de stock operativo son insignias', k.parrafos === 0 && k.badges.some(b => /Editable/.test(b)) && k.badges.some(b => /sin inicial/.test(b)), JSON.stringify(k));
   await p.click('.fvs-badges details:nth-of-type(1) summary'); await p.waitForTimeout(100);
   chk('Tocar la insignia muestra su explicación (y «Sistema» no se edita)', await p.evaluate(() => { const t = document.querySelector('.fvs-badges details[open] .fvs-tip'); return !!t && t.offsetHeight > 0 && /no se edita/.test(t.textContent); }));
   await p.click('.fvs-badges details:nth-of-type(1) summary');
   const tabs = await p.evaluate(() => Array.from(document.querySelectorAll('.fvs-tab')).map(b => ({ t: b.innerText.replace(/\s+/g, ' ').trim(), sel: b.getAttribute('aria-selected'), h: Math.round(b.getBoundingClientRect().height) })));
-  chk('Pestañas Comparativo / Muestreo (0), ≥ 44 px, Comparativo activa', tabs.length === 2 && tabs[0].sel === 'true' && /Muestreo 0/.test(tabs[1].t) && tabs.every(t => t.h >= 44), JSON.stringify(tabs));
+  chk('Pestañas Comparativo / Reconteo (0), ≥ 44 px, Comparativo activa', tabs.length === 2 && tabs[0].sel === 'true' && /Reconteo 0/.test(tabs[1].t) && tabs.every(t => t.h >= 44), JSON.stringify(tabs));
 
   // ═══ 2 · Selección múltiple y barra flotante ════════════════════════════
   const antes = await datosApp(p);
@@ -126,7 +127,7 @@ const datosApp = (p) => p.evaluate(() => JSON.stringify({ products, auditoriaCon
   await p.click('[data-fvs-accion="sel-muestreo"]'); await p.waitForTimeout(250);
   const m1 = await p.evaluate(() => ({ tab: _fvsVista.tab, sel: document.getElementById('fvsTab-muestreo').getAttribute('aria-selected'), items: Array.from(document.querySelectorAll('.fvs-mu__item .fvs-mu__nom')).map(x => x.textContent),
     ls: JSON.parse(localStorage.getItem('inventarioApp_fvsMuestreo') || 'null'), n: document.querySelector('.fvs-tab__n').textContent, barra: !document.getElementById('fvsSelBarra') }));
-  chk('★ «Agregar a muestreo» abre la pestaña Muestreo con los 2 productos', m1.tab === 'muestreo' && m1.sel === 'true' && m1.items.join('|') === 'TEQUILA FALTANTE|VODKA SIN CONTAR' && m1.n === '2', JSON.stringify(m1));
+  chk('★ «Agregar a reconteo» abre la pestaña Reconteo con los 2 productos', m1.tab === 'muestreo' && m1.sel === 'true' && m1.items.join('|') === 'TEQUILA FALTANTE|VODKA SIN CONTAR' && m1.n === '2', JSON.stringify(m1));
   chk('La lista se guarda en este dispositivo, ligada al inventario (no en Firebase)', m1.ls && m1.ls.inventoryId === 'INV1001' && m1.ls.ids.join() === 'A,C', JSON.stringify(m1.ls));
   chk('Cada producto del muestreo muestra sus 3 áreas editables, físico, sistema y neto', await p.evaluate(() => { const it = document.querySelector('.fvs-mu__item'); return it.querySelectorAll('button[data-fvs-accion="editar"]').length === 3 && /Físico 6\.00 · Sistema 10\.00/.test(it.innerText.replace(/\s+/g, ' ')); }));
   await p.click('.fvs-mu__item:first-of-type button[data-fvs-accion="editar"][data-fvs-area="barra2"]'); await p.waitForTimeout(150);
@@ -160,7 +161,7 @@ const datosApp = (p) => p.evaluate(() => JSON.stringify({ products, auditoriaCon
       const w = document.querySelector('.fvs-t-wrap'), kp = Array.from(document.querySelectorAll('.fvs-kpi')).map(x => Math.round(x.getBoundingClientRect().top));
       const neg = document.querySelector('.fvs-kpi__f');
       return { cabe: w.scrollWidth <= w.clientWidth + 1, unaFila: new Set(kp).size === 1, color: getComputedStyle(neg).color, fondo: getComputedStyle(document.querySelector('.fvs-kpi')).backgroundColor }; }, tema);
-    chk(`[PC ${tema}] KPIs en una fila, tabla completa sin desplazamiento, faltante en color y tarjetas con fondo`, d.cabe && d.unaFila && /rgb/.test(d.color) && d.fondo !== 'rgba(0, 0, 0, 0)', JSON.stringify(d));
+    chk(`[PC ${tema}] Resumen en una franja, tabla completa sin desplazamiento, faltante en color y franja con fondo`, d.cabe && d.unaFila && /rgb/.test(d.color) && d.fondo !== 'rgba(0, 0, 0, 0)', JSON.stringify(d));
     chk(`[PC ${tema}] Sin errores de JavaScript`, errs.length === 0, errs.join(' | '));
     await ctx.close();
   }

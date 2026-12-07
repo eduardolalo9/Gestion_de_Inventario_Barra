@@ -722,6 +722,11 @@
                + '<span class="fvs-t__protxt"><span class="fvs-t__nom">' + resaltarBusqueda(f.nombre, _fvsSearchTerm) + '</span>'
                + '<span class="fvs-t__sub">' + escapeHtml(String(f.id)) + (f.unidad ? ' · ' + escapeHtml(f.unidad) : '')
                + (conGrupo ? ' · ' + escapeHtml(f.grupo || 'General') : '') + '</span></span></span></th>';
+            // v5.73 — Dif. y Neto van junto al producto: en el teléfono se leen sin deslizar la tabla.
+            h += '<td class="fvs-t__dif fvs-t__dif--' + tono + '"><span class="fvs-t__difval num">'
+               + (pendiente ? '—' : (f.diferencia > 0 ? '+' : '') + _fvsNum(f.diferencia)) + '</span>'
+               + '<span class="fvs-t__etq">' + etiqueta + '</span></td>';
+            h += '<td class="fvs-t__n fvs-t__neto fvs-t__dif--' + tono + ' num">' + (pendiente ? '—' : _fvsMoneda(f.neto)) + '</td>';
             areasL.forEach(function(area) {
                 var reg = f.areas ? f.areas[area] : null;
                 var cuerpo = '<span class="fvs-t__val num">' + (reg ? _fvsFmtCant(p, reg.total) : '—') + '</span>'
@@ -737,21 +742,17 @@
             });
             h += '<td class="fvs-t__n num">' + (pendiente ? '—' : _fvsNum(f.fisico)) + '</td>';
             h += '<td class="fvs-t__n num">' + _fvsNum(f.sistema) + '</td>';
-            h += '<td class="fvs-t__dif fvs-t__dif--' + tono + '"><span class="fvs-t__difval num">'
-               + (pendiente ? '—' : (f.diferencia > 0 ? '+' : '') + _fvsNum(f.diferencia)) + '</span>'
-               + '<span class="fvs-t__etq">' + etiqueta + '</span></td>';
-            h += '<td class="fvs-t__n fvs-t__neto fvs-t__dif--' + tono + ' num">' + (pendiente ? '—' : _fvsMoneda(f.neto)) + '</td>';
             return h + '</tr>';
         }
 
         function _fvsCabeceraTabla(areasL) {
             var h = '<thead><tr><th scope="col" class="fvs-t__prod"><span class="fvs-t__prodin">'
                   + '<label class="fvs-t__selw"><input type="checkbox" class="fvs-t__chk" id="fvsSelTodos" data-fvs-sel-todos aria-label="Seleccionar todos los visibles"></label>'
-                  + '<span class="fvs-t__protxt">Producto</span></span></th>';
+                  + '<span class="fvs-t__protxt">Producto</span></span></th>'
+                  + '<th scope="col" class="fvs-t__dif"><abbr title="Diferencia = físico − sistema">Dif.</abbr></th>'
+                  + '<th scope="col" class="fvs-t__n">Neto</th>';   // v5.73 — junto al producto
             areasL.forEach(function(a) { h += '<th scope="col" class="fvs-t__area">' + escapeHtml(_fvsEtiquetaArea(a)) + '</th>'; });
-            return h + '<th scope="col" class="fvs-t__n">Físico</th><th scope="col" class="fvs-t__n">Sistema</th>'
-                     + '<th scope="col" class="fvs-t__dif"><abbr title="Diferencia = físico − sistema">Dif.</abbr></th>'
-                     + '<th scope="col" class="fvs-t__n">Neto</th></tr></thead>';
+            return h + '<th scope="col" class="fvs-t__n">Físico</th><th scope="col" class="fvs-t__n">Sistema</th></tr></thead>';
         }
 
         function _renderFvsResultados() {
@@ -782,10 +783,7 @@
             }
 
             html += BusquedaUI.resumen('fvs', coinc, total, 'producto', 'productos');
-            html += '<div class="fvs-orden"><i class="fa-solid fa-sort" aria-hidden="true"></i> ' + (_fvsVista.grupo ? 'Grupo ' + escapeHtml(_fvsVista.grupo) + ' · ' : '')
-                 + (vista.modo === 'plano'
-                    ? (_fvsVista.difDesc && !_fvsVista.difAsc ? 'Diferencias de mayor a menor (sin agrupar)' : 'Diferencias de menor a mayor (sin agrupar)')
-                    : 'Por grupo · ' + (orden === 'mayor_menor' ? 'mayor → menor' : 'menor → mayor')) + '</div>';
+            // v5.73 — sin la leyenda del orden: «Ordenar ▾» ya lo dice.
 
             var areasL = _fvsAreasLista();
             var pintadas = 0;
@@ -861,8 +859,7 @@
                 h += '<option value="' + o.v + '"' + (o.v === ord ? ' selected' : '') + '>' + escapeHtml(o.t) + '</option>';
             });
             h += '</select></label>';
-            if (typeof fvsExportBotonHtml === 'function') h += fvsExportBotonHtml(datos, _fvsOpcionesVista());
-            return h + '</div>';
+            return h + '</div>';   // v5.73 — Exportar pasó al ⋮ del encabezado
         }
 
         // ══════════════════════════════════════════════════════════════════
@@ -887,21 +884,17 @@
         function _fvsKpisHtml(datos) {
             var pct = datos.totalProductos ? Math.round(datos.contados / datos.totalProductos * 100) : 0;
             var tonoNeto = datos.totalNeto < 0 ? 'faltante' : (datos.totalNeto > 0 ? 'sobrante' : 'coincide');
-            var h = '<div class="fvs-kpis" role="list" aria-label="Resumen">';
-            h += '<div class="fvs-kpi" role="listitem"><span class="fvs-kpi__etq">Contados</span>'
-               + '<b class="fvs-kpi__val num">' + datos.contados + '<small> / ' + datos.totalProductos + '</small></b>'
-               + '<span class="fvs-kpi__barra" role="progressbar" aria-label="Avance del conteo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '">'
-               + '<span style="width:' + pct + '%"></span></span></div>';
-            h += '<div class="fvs-kpi" role="listitem"><span class="fvs-kpi__etq">Sin contar</span>'
-               + '<b class="fvs-kpi__val num">' + datos.pendientes + '</b><span class="fvs-kpi__sub">cuentan como 0</span></div>';
-            h += '<div class="fvs-kpi fvs-kpi--' + tonoNeto + '" role="listitem"><span class="fvs-kpi__etq">Neto</span>'
-               + '<b class="fvs-kpi__val num">' + _fvsMoneda(datos.totalNeto) + '</b>'
-               + '<span class="fvs-kpi__sub">' + datos.conDiferencia + ' con diferencia</span></div>';
-            h += '<div class="fvs-kpi" role="listitem"><span class="fvs-kpi__etq">Variaciones</span>'
+            // v5.73 — una franja en lugar de 4 recuadros: el Neto manda; faltante · sobrante a su lado; el avance
+            // (contados, sin contar = 0, con diferencia) en una línea con su barra. Mismos datos.
+            var h = '<div class="fvs-kpi fvs-res fvs-kpi--' + tonoNeto + '" role="group" aria-label="Resumen">'
+               + '<div class="fvs-res__l1"><span class="fvs-kpi__etq">Neto</span><b class="fvs-kpi__val num">' + _fvsMoneda(datos.totalNeto) + '</b>'
                + '<span class="fvs-kpi__var"><b class="num fvs-kpi__f">' + _fvsMoneda(datos.netoFaltante) + '</b>'
                + '<b class="num fvs-kpi__s">+' + _fvsMoneda(datos.netoSobrante).replace(/^-/, '') + '</b></span>'
-               + '<span class="fvs-kpi__sub">faltante · sobrante</span></div>';
-            h += '</div>';
+               + '<span class="fvs-kpi__sub">faltante · sobrante</span></div>'
+               + '<span class="fvs-kpi__sub fvs-res__av"><b class="num">' + datos.contados + ' / ' + datos.totalProductos + '</b> contados · '
+               + '<b class="num">' + datos.pendientes + '</b> sin contar (cuentan como 0) · <b class="num">' + datos.conDiferencia + '</b> con diferencia</span>'
+               + '<span class="fvs-kpi__barra" role="progressbar" aria-label="Avance del conteo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '">'
+               + '<span style="width:' + pct + '%"></span></span>';
             var b = '';
             b += _fvsPuedeCorregir()
                 ? _fvsInsignia('ok', 'fa-pen', 'Editable', 'Toca un área para corregir lo contado. Se guarda al instante como conteo del administrador (requiere conexión). «Sistema» no se edita: es inicial + compras − consumo teórico.')
@@ -911,7 +904,7 @@
                      datos.sinInicial + ' producto(s) comparan contra el stock operativo: no hay inicial contabilizado para ellos esta semana. '
                      + 'Al cerrar y contabilizar este inventario, «Sistema» pasa a ser inicial + compras − consumo teórico.');
             }
-            return h + '<div class="fvs-badges">' + b + '</div>';
+            return h + '<div class="fvs-badges">' + b + '</div></div>';   // v5.73 — las insignias dentro de la franja
         }
 
         function _fvsTabsHtml(nMuestreo) {
@@ -924,7 +917,7 @@
             };
             return '<div class="fvs-tabs" role="tablist" aria-label="Vistas de Físico vs Sistema">'
                  + tab('comparativo', 'fa-list-check', 'Comparativo')
-                 + tab('muestreo', 'fa-clipboard-list', 'Muestreo', '<span class="fvs-tab__n num">' + nMuestreo + '</span>')
+                 + tab('muestreo', 'fa-clipboard-list', 'Reconteo', '<span class="fvs-tab__n num">' + nMuestreo + '</span>')
                  + '</div>';
         }
 
@@ -1024,7 +1017,7 @@
                 var ref = _fvsMuestreoRef();
                 ref.update.apply(ref, args).catch(function(e) {
                     console.warn('[Muestreo] No se pudo guardar la lista:', e);
-                    showNotification('⚠️ La lista de muestreo no se pudo guardar en la nube (' + ((e && e.code) || 'error') + ')');
+                    showNotification('⚠️ La lista de reconteo no se pudo guardar en la nube (' + ((e && e.code) || 'error') + ')');
                 });
                 return true;
             }
@@ -1069,7 +1062,7 @@
                     function() { return ['muestreo.ids', [], 'muestreo.revisados', {}, 'muestreo.corregidos', {}]; });
                 renderTab();
             };
-            if (typeof showConfirm === 'function') showConfirm('¿Vaciar la lista de muestreo?\n\nSolo se quita la lista; los conteos no cambian.', vaciar);
+            if (typeof showConfirm === 'function') showConfirm('¿Vaciar la lista de reconteo?\n\nSolo se quita la lista; los conteos no cambian.', vaciar);
             else vaciar();
         }
         function fvsMuestreoAleatoria(n) {
@@ -1250,7 +1243,7 @@
         function _fvsBarraSelHtml() {
             return '<div id="fvsSelBarra" class="fvs-selbar" role="region" aria-label="Acciones de la selección"' + (_fvsSeleccionados().length ? '' : ' hidden') + '>'
                  + '<span class="fvs-selbar__n"><b class="num" id="fvsSelN">' + _fvsSeleccionados().length + '</b> seleccionados</span>'
-                 + '<button type="button" class="fvs-selbar__btn fvs-selbar__btn--prim" data-fvs-accion="sel-muestreo"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Agregar a muestreo</button>'
+                 + '<button type="button" class="fvs-selbar__btn fvs-selbar__btn--prim" data-fvs-accion="sel-muestreo"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Agregar a reconteo</button>'
                  + '<button type="button" class="fvs-selbar__btn" data-fvs-accion="sel-limpiar" aria-label="Quitar la selección"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>'
                  + '</div>';
         }
@@ -1276,7 +1269,7 @@
             if (!ids.length) return;
             var k = fvsMuestreoAgregar(ids);
             _fvsVista.sel = {};
-            showNotification(k ? k + ' producto' + (k === 1 ? '' : 's') + ' en la lista de muestreo' : 'Ya estaban en la lista de muestreo');
+            showNotification(k ? k + ' producto' + (k === 1 ? '' : 's') + ' en la lista de reconteo' : 'Ya estaban en la lista de reconteo');
             _fvsVista.tab = 'muestreo';
             renderTab();
         }
@@ -1392,11 +1385,11 @@
             var items = _fvsMuTerm ? _motorFvsMu.buscar(filtradas, _fvsMuTerm).items : filtradas;
             var h = '';
             if (_fvsMuHayFiltros()) {
-                h += '<div class="fvs-mu__res" role="status"><span><b class="num">' + items.length + '</b> de <b class="num">' + base.length + '</b> en el muestreo</span>'
+                h += '<div class="fvs-mu__res" role="status"><span><b class="num">' + items.length + '</b> de <b class="num">' + base.length + '</b> en el reconteo</span>'
                    + '<button type="button" class="fvs-mu__limpiar" data-fvs-accion="mu-limpiar">Quitar filtros</button></div>';
             }
             if (!items.length) {
-                return { html: h + '<p class="fvs-mu__vacio">Ningún producto del muestreo coincide con los filtros.</p>', coincidencias: 0, total: base.length };
+                return { html: h + '<p class="fvs-mu__vacio">Ningún producto del reconteo coincide con los filtros.</p>', coincidencias: 0, total: base.length };
             }
             var c = { m: m, tol: tol, editable: _fvsPuedeCorregir(), areasL: _fvsAreasLista(), gestiona: !m.nube || _fvsMuestreoPuedeEditar() };
             items.forEach(function(f) { h += _fvsMuTarjetaHtml(f, c); });
@@ -1411,7 +1404,7 @@
             var dsel = _fvsVista.muDesv, gsel = _fvsVista.muGrupo, rsel = _fvsVista.muRev;
             var DESV = [['todas', 'Todas las desviaciones'], ['con', 'Con diferencia'], ['faltante', 'Faltante'], ['sobrante', 'Sobrante'], ['coincide', 'Coincide']];
             var dtxt = DESV.filter(function(d) { return d[0] === dsel; })[0][1];
-            var h = '<div class="fvs-ctl fvs-mu__filtros" role="group" aria-label="Filtrar el muestreo">';
+            var h = '<div class="fvs-ctl fvs-mu__filtros" role="group" aria-label="Filtrar el reconteo">';
             h += '<label class="fvs-ctl__btn fvs-ctl__grupo' + (dsel !== 'todas' ? ' fvs-ctl__btn--on' : '') + '">'
                + '<i class="fa-solid fa-scale-unbalanced" aria-hidden="true"></i>'
                + '<span class="fvs-ctl__txt">Desviación<span class="fvs-ctl__val">' + escapeHtml(dsel === 'todas' ? 'Todas' : dtxt) + '</span></span>'
@@ -1461,9 +1454,9 @@
                + (gestiona && ids.length ? '<button type="button" class="fvs-ctl__btn fvs-ctl__btn--ghost" onclick="fvsMuestreoVaciar()"><i class="fa-solid fa-trash" aria-hidden="true"></i><span>Vaciar</span></button>' : '')
                + '</div>';
             if (!ids.length) {
-                return h + '<p class="fvs-mu__vacio">Lista vacía. En <b>Comparativo</b> marca productos y toca «Agregar a muestreo», o pide una muestra aleatoria.</p></div>';
+                return h + '<p class="fvs-mu__vacio">Lista vacía. En <b>Comparativo</b> marca productos y toca «Agregar a reconteo», o pide una muestra aleatoria.</p></div>';
             }
-            h += BusquedaUI.barra('fvsmu', { placeholder: 'Buscar en el muestreo…', etiqueta: 'Buscar en el muestreo', sticky: true });
+            h += BusquedaUI.barra('fvsmu', { placeholder: 'Buscar en el reconteo…', etiqueta: 'Buscar en el reconteo', sticky: true });
             h += _fvsMuFiltrosHtml(base, m);
             h += BusquedaUI.region('fvsmu', _renderFvsMuResultados().html);
             return h + '</div>';
@@ -1596,12 +1589,15 @@
             }
             // v5.43 — encabezado común (UI.cabecera) con Volver a la izquierda, fuera de la tarjeta.
             var html = '<div class="audit-screen">'
-                     + UI.cabecera('Físico vs Sistema', 'Lo contado contra la existencia del sistema, producto por producto.',
+                     + UI.cabecera('Físico vs Sistema', 'Lo contado contra la existencia del sistema.',
                                    { volver: 'fvsVolverAConteo()', volverEtiqueta: 'Volver a Conteo' })
                      + '<div class="if-card">';
             // v5.45 — resumen ejecutivo (KPIs + insignias) y pestañas arriba.
             _fvsInl = null;
             var datosFvs = fisicoVsSistemaCalcular();
+            // v5.73 — «Exportar diferencias a Excel» vive en el ⋮ del encabezado (mismo id #fvsExportBtn).
+            var _fvsExp = (datosFvs && typeof fvsExportBotonHtml === 'function' && typeof menuCabeceraHtml === 'function') ? fvsExportBotonHtml(datosFvs, _fvsOpcionesVista()) : '';
+            if (_fvsExp) html = html.replace(/<\/header>/, menuCabeceraHtml('fvsMenu', 'Acciones de Físico vs Sistema', _fvsExp) + '</header>');
             if (datosFvs) {
                 html += _fvsTabsHtml(_fvsMuestreo().ids.filter(function(id) { return datosFvs.filas.some(function(f) { return f.id === id; }); }).length);
                 html += _fvsKpisHtml(datosFvs);
@@ -1617,8 +1613,9 @@
             });
             // D7 — el orden lo decide SIEMPRE «Ordenar ▾»: el chip de invertir el orden
             // por grupo ya no se muestra (sigue en _chipsFvs por compatibilidad).
-            html += BusquedaUI.chips('fvs', _chipsFvs().filter(function(c) { return c.id !== 'orden_desc'; }));
-            html += _fvsControlesHtml(datosFvs);
+            // v5.73 — «Solo con diferencias», Grupo y Ordenar en UNA franja.
+            html += '<div class="fvs-fila">' + BusquedaUI.chips('fvs', _chipsFvs().filter(function(c) { return c.id !== 'orden_desc'; }))
+                  + _fvsControlesHtml(datosFvs) + '</div>';
             html += BusquedaUI.region('fvs', _renderFvsResultados().html);
             if (datosFvs) html += '</div>';
             html += '</div>' + (datosFvs ? _fvsBarraSelHtml() : '') + '</div>';

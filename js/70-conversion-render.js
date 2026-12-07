@@ -574,7 +574,10 @@
                 headerActions.innerHTML = '';
             } else if (activeTab === 'inventario') {
                 // Conteo — botón Excel para exportar
-                headerActions.innerHTML = _hdBtn('exportarAuditoriaExcel()', 'fa-download', 'Excel', '', 'ok');
+                // v5.73 — en Físico vs Sistema no: ahí se exporta desde su ⋮ (las diferencias), y dos «Excel»
+                // distintos en la misma pantalla confundían (autorizado por Eduardo).
+                headerActions.innerHTML = (typeof auditoriaView !== 'undefined' && auditoriaView === 'fisico_vs_sistema')
+                    ? '' : _hdBtn('exportarAuditoriaExcel()', 'fa-download', 'Excel', '', 'ok');
             } else if (activeTab === 'productos') {
                 // v5.70 — las acciones del catálogo (Agregar, Importar, Publicar,
                 // Exportar, Eliminar) viven en el ⋮ del encabezado de la pantalla

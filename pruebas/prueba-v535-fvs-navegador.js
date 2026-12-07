@@ -88,11 +88,11 @@ const num = (t) => { const m = /^([+-]?)([\d,]+\.\d+)/.exec(t.replace(/\s/g, '')
   chk('★ La tabla muestra los 6 productos (ninguno se pierde)', f.length === 6, f.map(x => x.nombre).join(' | '));
   const fA = f.find(x => x.nombre === 'TEQUILA FALTANTE');
   chk('★ Conserva toda la información de la tarjeta: ID · unidad, cada área, físico, sistema, diferencia con etiqueta y neto',
-      fA && fA.sub === 'A · Botellas' && fA.celdas.length === 3 + 4 && /^6 Botellas/.test(fA.celdas[0]) && /— sin contar/.test(fA.celdas[1])
-      && fA.celdas[3] === '6.00' && fA.celdas[4] === '10.00' && fA.celdas[5] === '-4.00 Faltante' && fA.celdas[6] === '-$400.00', JSON.stringify(fA));
+      fA && fA.sub === 'A · Botellas' && fA.celdas.length === 3 + 4 && /^6 Botellas/.test(fA.celdas[2]) && /— sin contar/.test(fA.celdas[3])
+      && fA.celdas[5] === '6.00' && fA.celdas[6] === '10.00' && fA.celdas[0] === '-4.00 Faltante' && fA.celdas[1] === '-$400.00', JSON.stringify(fA));
   const fC = f.find(x => x.nombre === 'VODKA SIN CONTAR');
   // v5.40 — regla de ceros: lo no contado cuenta 0 → físico 0.00, faltante −5 y su neto (marcado «sin contar»).
-  chk('★ v5.40 · Sin contar: físico 0, diferencia −5 «Faltante · sin contar» y neto −$100 (nunca vacío)', fC && fC.celdas[3] === '0.00' && /^-5\.00 Faltante · sin contar$/.test(fC.celdas[5]) && fC.celdas[6] === '-$100.00', JSON.stringify(fC));
+  chk('★ v5.40 · Sin contar: físico 0, diferencia −5 «Faltante · sin contar» y neto −$100 (nunca vacío)', fC && fC.celdas[5] === '0.00' && /^-5\.00 Faltante · sin contar$/.test(fC.celdas[0]) && fC.celdas[1] === '-$100.00', JSON.stringify(fC));
   const t1 = await p.evaluate(() => document.getElementById('tabContent').innerText);
   const cabG = await p.evaluate(() => Array.from(document.querySelectorAll('tr.fvs-t__grupo')).map(r => r.querySelector('.fvs-grupo__nom').textContent + ' | ' + r.querySelector('.fvs-grupo__dat').textContent));
   chk('Encabezados de grupo con contados, sin contar y neto (como antes)', JSON.stringify(cabG) === JSON.stringify(
@@ -113,21 +113,24 @@ const num = (t) => { const m = /^([+-]?)([\d,]+\.\d+)/.exec(t.replace(/\s/g, '')
              paginaAncho: document.scrollingElement.scrollWidth, vista: innerWidth, tablaDesplaza: w.scrollWidth > w.clientWidth, w: w.scrollLeft,
              fijo: Math.abs(antesL - despuesL) < 1, largoCompleto: largo && largo.scrollWidth <= largo.clientWidth + 1 && /PARA PROBAR QUE NO SE CORTA$/.test(largo.innerText.replace(/\s+/g, ' ')) };
   });
-  chk('★ Compacta en Android: cada fila ≤ 80 px (las tarjetas de v5.34 medían más del doble; ver informe)', med.max <= 80, JSON.stringify(med));
+  // v5.73 — el producto se estrechó en el teléfono para que Dif. y Neto se lean sin deslizar: un nombre largo
+  // ocupa una línea más (fila máx. ~87 px). Tope 90 px y promedio ≤ 80 px.
+  chk('★ Compacta en Android: cada fila ≤ 90 px y en promedio ≤ 80 px (las tarjetas de v5.34 medían más del doble; ver informe)', med.max <= 90 && med.prom <= 80, JSON.stringify(med));
   chk('★ La PÁGINA no se desplaza a lo ancho; solo la tabla, de forma controlada', med.paginaAncho <= med.vista && med.tablaDesplaza && med.w > 0, JSON.stringify(med));
   chk('★ La columna del producto queda fija al desplazar la tabla', med.fijo, JSON.stringify(med));
   chk('Una descripción larga se lee completa (envuelve, no se corta)', med.largoCompleto, JSON.stringify(med));
   await p.evaluate(() => { document.querySelector('.fvs-t-wrap').scrollLeft = 0; });
 
-  const ctl = await p.evaluate(() => ['.fvs-ctl__grupo', '.fvs-ctl__orden', '#fvsExportBtn'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return { s, w: r.width, h: r.height, dentro: r.right <= innerWidth + 1 }; }));
-  chk('Controles Grupo / Ordenar / Exportar visibles, ≥ 44 px y dentro de la pantalla', ctl.every(c => c.h >= 44 && c.w >= 44 && c.dentro), JSON.stringify(ctl));
+  const ctl = await p.evaluate(() => ['.fvs-ctl__grupo', '.fvs-ctl__orden', '#fvsMenuBtn'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return { s, w: r.width, h: r.height, dentro: r.right <= innerWidth + 1 }; }));
+  chk('Controles Grupo / Ordenar y el ⋮ (Exportar) visibles, ≥ 44 px y dentro de la pantalla', ctl.every(c => c.h >= 44 && c.w >= 44 && c.dentro), JSON.stringify(ctl));
 
   // ── «Grupo» ──
   await p.selectOption('#fvsGrupoSel', 'RON'); await p.waitForTimeout(250);
   f = await filasTabla(p);
   const tG = await p.evaluate(() => document.getElementById('tabContent').innerText);
   chk('★ «Grupo» = RON deja solo los 2 productos de RON', f.length === 2 && f.every(x => /^RON /.test(x.nombre)), f.map(x => x.nombre).join(','));
-  chk('El botón dice el grupo elegido y el alcance del Excel lo aclara', /Grupo\s*RON/.test(tG) && /Excel: 2 productos · Grupo «RON»/.test(tG), tG.slice(0, 600));
+  const alc = await p.evaluate(() => (document.getElementById('fvsExportAlcance') || {}).textContent || '');   // v5.73 — vive en el ⋮
+  chk('El botón dice el grupo elegido y el alcance del Excel (en el ⋮) lo aclara', /Grupo\s*RON/.test(tG) && /2 productos · Grupo «RON»/.test(alc), alc + ' | ' + tG.slice(0, 300));
   await p.selectOption('#fvsGrupoSel', ''); await p.waitForTimeout(250);
   chk('★ «Todos los grupos» regresa los 6', (await filasTabla(p)).length === 6);
 
@@ -138,7 +141,7 @@ const num = (t) => { const m = /^([+-]?)([\d,]+\.\d+)/.exec(t.replace(/\s/g, '')
       && s.value === 'grupo_asc' && !l.classList.contains('fvs-ctl__btn--on') && s.getAttribute('aria-label') === 'Ordenar'; }));
   await p.selectOption('#fvsOrdenSel', 'plano_asc'); await p.waitForTimeout(250);
   f = await filasTabla(p);
-  const difs = f.map(x => num(x.celdas[5]));
+  const difs = f.map(x => num(x.celdas[0]));   // v5.73 — Dif. va junto al producto
   const contadas = difs.filter(d => d !== null);
   // v5.40 — el sin contar ya tiene diferencia (−5): ordena como cualquier otra.
   chk('★ «Sin agrupar · menor → mayor»: −5 (sin contar), −4, −2, 0, +2, +3 (orden numérico)', JSON.stringify(difs) === JSON.stringify([-5, -4, -2, 0, 2, 3]), JSON.stringify(difs));
@@ -195,7 +198,7 @@ const num = (t) => { const m = /^([+-]?)([\d,]+\.\d+)/.exec(t.replace(/\s/g, '')
   } else {
     await p.selectOption('#fvsGrupoSel', ''); await p.selectOption('#fvsOrdenSel', 'plano_asc'); await p.waitForTimeout(250);
     const visibles = (await filasTabla(p)).map(x => x.sub.split(' · ')[0]);
-    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }), p.click('#fvsExportBtn')]);
+    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }), p.click('#fvsMenuBtn').then(() => p.click('#fvsExportBtn'))]);
     const dir = path.join(os.tmpdir(), 'bi-v535'); fs.mkdirSync(dir, { recursive: true });
     const ruta = path.join(dir, dl.suggestedFilename()); await dl.saveAs(ruta);
     const buf = fs.readFileSync(ruta);
@@ -222,7 +225,7 @@ const num = (t) => { const m = /^([+-]?)([\d,]+\.\d+)/.exec(t.replace(/\s/g, '')
     chk('Encabezado congelado y filtros de Excel', /state="frozen"/.test(xml) && /<autoFilter ref="A1:I7"/.test(xml));
     // Con un grupo elegido, el archivo es ese grupo
     await p.selectOption('#fvsOrdenSel', 'grupo_asc'); await p.selectOption('#fvsGrupoSel', 'RON'); await p.waitForTimeout(250);
-    const [dl2] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }), p.click('#fvsExportBtn')]);
+    const [dl2] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }), p.click('#fvsMenuBtn').then(() => p.click('#fvsExportBtn'))]);
     const ruta2 = path.join(dir, 'grupo-' + dl2.suggestedFilename()); await dl2.saveAs(ruta2);
     const aoa2 = X.utils.sheet_to_json(X.read(fs.readFileSync(ruta2), { type: 'buffer' }).Sheets['Diferencias'], { header: 1, defval: null });
     chk('★ Con «Grupo» = RON el Excel trae solo RON, en el orden por grupo de la tabla', JSON.stringify(aoa2.slice(1).map(x => x[1])) === JSON.stringify(['D', 'B']), JSON.stringify(aoa2.slice(1).map(x => x[1])));
@@ -254,7 +257,7 @@ const num = (t) => { const m = /^([+-]?)([\d,]+\.\d+)/.exec(t.replace(/\s/g, '')
 
   // ═══ 3 · Permisos ════════════════════════════════════════════════════════
   ({ ctx, p, errs } = await abrir(nav, { width: 390, height: 844 }, 'ver'));
-  const sinExp = await p.evaluate(() => ({ exp: !!document.getElementById('fvsExportBtn'), grupo: !!document.getElementById('fvsGrupoSel'), dif: !!document.getElementById('fvsOrdenSel'),
+  const sinExp = await p.evaluate(() => ({ exp: !!document.getElementById('fvsExportBtn') || !!document.getElementById('fvsMenuBtn'), grupo: !!document.getElementById('fvsGrupoSel'), dif: !!document.getElementById('fvsOrdenSel'),
     editar: document.querySelectorAll('button[data-fvs-accion="editar"]').length, r: exportarDiferenciasExcel().motivo }));
   chk('★ Sin permiso de exportar: no hay botón y la función se niega (Grupo y orden sí están)', !sinExp.exp && sinExp.grupo && sinExp.dif && sinExp.r === 'sin_permiso', JSON.stringify(sinExp));
   chk('Sin ser administración no hay botones de corrección (solo lectura, como antes)', sinExp.editar === 0);

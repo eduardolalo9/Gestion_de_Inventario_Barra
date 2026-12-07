@@ -64,7 +64,7 @@ async function abrir(nav, rol, antesDeMontar) {
   await p.click('input[data-fvs-sel="A"]'); await p.click('input[data-fvs-sel="X.1"]');
   await p.click('[data-fvs-accion="sel-muestreo"]'); await p.waitForTimeout(250);
   let u = await ultimo(p);
-  chk('★ «Agregar a muestreo» escribe en el documento del inventario abierto (inventories/INV1001)', u && /inventories\/INV1001$/.test(u.ruta), JSON.stringify(u && u.ruta));
+  chk('★ «Agregar a reconteo» escribe en el documento del inventario abierto (inventories/INV1001)', u && /inventories\/INV1001$/.test(u.ruta), JSON.stringify(u && u.ruta));
   chk('★ Con arrayUnion (dos administradores no se pisan) y quién/cuándo', u && u.a[0] === 'muestreo.ids' && u.a[1].op === 'union' && JSON.stringify(u.a[1].v) === '["A","X.1"]'
       && u.a.includes('muestreo.actualizadoEn') && u.a.includes('muestreo.actualizadoPor') && u.a[u.a.indexOf('muestreo.actualizadoPor') + 1] === 'adm', JSON.stringify(u && u.a));
   chk('Nada se guarda en el almacenamiento del aparato (la lista vive en la nube)', await p.evaluate(() => localStorage.getItem('inventarioApp_fvsMuestreo') === null));

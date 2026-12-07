@@ -57,7 +57,7 @@ const nUpd = (p) => p.evaluate(() => window.__upd.length);
   // ═══ 2 · Desviación ═══
   await p.selectOption('#fvsMuDesvSel', 'faltante'); await p.waitForTimeout(250);
   chk('★ Desviación «Faltante» → A y D', await vis(p) === 'A,D', await vis(p));
-  chk('El resumen dice «2 de 5 en el muestreo» y ofrece quitar los filtros', /2 de 5 en el muestreo/.test(await res(p)) && /Quitar filtros/.test(await res(p)), await res(p));
+  chk('El resumen dice «2 de 5 en el reconteo» y ofrece quitar los filtros', /2 de 5 en el reconteo/.test(await res(p)) && /Quitar filtros/.test(await res(p)), await res(p));
   await p.selectOption('#fvsMuDesvSel', 'sobrante'); await p.waitForTimeout(250);
   chk('★ «Sobrante» → B y E', await vis(p) === 'B,E', await vis(p));
   await p.selectOption('#fvsMuDesvSel', 'coincide'); await p.waitForTimeout(250);
@@ -73,7 +73,7 @@ const nUpd = (p) => p.evaluate(() => window.__upd.length);
 
   // ═══ 4 · Revisados ═══
   await p.click('[data-fvs-rev="revisados"]'); await p.waitForTimeout(250);
-  chk('★ Faltante + TEQUILA + Revisados → ninguno, con mensaje y botón para quitar filtros', await vis(p) === '' && /Ningún producto del muestreo coincide/.test(await p.evaluate(() => document.querySelector('.fvs-mu').innerText)) && await p.locator('[data-fvs-accion="mu-limpiar"]').count() === 1);
+  chk('★ Faltante + TEQUILA + Revisados → ninguno, con mensaje y botón para quitar filtros', await vis(p) === '' && /Ningún producto del reconteo coincide/.test(await p.evaluate(() => document.querySelector('.fvs-mu').innerText)) && await p.locator('[data-fvs-accion="mu-limpiar"]').count() === 1);
   chk('El botón de Revisados queda marcado (aria-pressed)', await p.getAttribute('[data-fvs-rev="revisados"]', 'aria-pressed') === 'true' && await p.getAttribute('[data-fvs-rev="todos"]', 'aria-pressed') === 'false');
   await p.click('[data-fvs-accion="mu-limpiar"]'); await p.waitForTimeout(250);
   chk('★ «Quitar filtros» devuelve los 5 productos y reinicia los tres controles', await vis(p) === 'A,B,C,D,E' && await p.evaluate(() => document.getElementById('fvsMuDesvSel').value === 'todas' && document.getElementById('fvsMuGrupoSel').value === ''));

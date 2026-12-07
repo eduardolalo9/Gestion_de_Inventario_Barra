@@ -310,7 +310,6 @@ input:not([type="checkbox"]):not([type="radio"]):not(.sbx__input):not(.ps-input)
 
 /* ═══ FÍSICO VS SISTEMA ═════════════════════════════════════════════════════ */
 .fvs-ctl { gap: 2px 4px !important; }
-.fvs-ctl__alcance { font-size: var(--d-fs-etq) !important; line-height: 1.35; margin: 0 !important; color: var(--txt-muted); }
 .fvs-t th { font-size: var(--d-fs-etq); padding: 4px 6px; }
 .fvs-t td { padding: 4px 6px; font-size: var(--d-fs-sm); }
 .fvs-t__nom { font-size: var(--d-fs-sm); font-weight: 700; }
@@ -618,7 +617,7 @@ html[data-theme="light"] .bt--secundario { border-width: 1px; border-color: var(
 /* H3 (D4) — con un modal abierto el aviso sube al borde superior y no tapa el pie del modal */
 body.modal-open #toast { top: calc(env(safe-area-inset-top, 0px) + 8px); bottom: auto !important; }
 /* D3-A (2.ª pasada) — textos operativos que venían de reglas en rem de estilos.css / utilidades.css */
-html body :is(.pm-tile__sub, .prd-card__pedido-txt, .prd-card__pedido-btn, .prd-area-chip__label, .sync-status-sub, .sync-pause-btn, .sync-card h3, .if-dato dt, .if-seccion, .audit-area-status, .inv-card__total-u, .inv-total__etq, .inv-total__u, .fvs-orden, .fvs-t th, .fvs-t abbr, .fvs-grupo__dat, .fvs-t__sub, .fvs-t__det, .fvs-t__etq) { font-size: var(--d-fs-badge); }
+html body :is(.pm-tile__sub, .prd-card__pedido-txt, .prd-card__pedido-btn, .prd-area-chip__label, .sync-status-sub, .sync-pause-btn, .sync-card h3, .if-dato dt, .if-seccion, .audit-area-status, .inv-card__total-u, .inv-total__etq, .inv-total__u, .fvs-t th, .fvs-t abbr, .fvs-grupo__dat, .fvs-t__sub, .fvs-t__det, .fvs-t__etq) { font-size: var(--d-fs-badge); }
 html body #productModal :is(.text-xs, p) { font-size: var(--d-fs-badge); }
 html body :is(.prd-card__top, .inv-card__header, .inv-modal__mono) .bi-mono { font-size: 11px; } /* monograma decorativo: excepción de 11 px */
 /* D3-A (3.ª pasada) — mismos selectores que fijaban < 12 px en utilidades.css; ganan por orden de carga */
