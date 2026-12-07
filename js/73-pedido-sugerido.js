@@ -460,6 +460,7 @@
                     if (acc === 'historial') abrirHistorialPedidos();
                     else if (acc === 'exportar') exportarPedidoSugeridoExcel();
                     else if (acc === 'eliminar-todos') deleteAllOrders();
+                    else if (acc === 'fvs-exportar') exportarDiferenciasExcel();   // v5.73 — ⋮ de Físico vs Sistema
                     return;
                 }
                 if (_psmAbierto && !t.closest('[data-psm-wrap]')) { _psmAbierto = false; _psmPintar(false); }
@@ -732,5 +733,6 @@
         window.moduloCabecera = moduloCabecera;
         window.exportarPedidoSugeridoExcel = exportarPedidoSugeridoExcel;
         window.pedidosMenuHtml = pedidosMenuHtml;
+        window.menuCabeceraHtml = _psmHtml;   // v5.73 — mismo ⋮ (y mismo controlador) para Físico vs Sistema
         window.historialPedidosMenuHtml = historialPedidosMenuHtml;
         window.pedidoSugeridoConteoTotal = pedidoSugeridoConteoTotal;

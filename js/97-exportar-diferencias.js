@@ -157,15 +157,16 @@
             if (!_fvsPuedeExportar() || !datos) return '';
             var n = fisicoVsSistemaFiltrarGrupo(datos.filas, op && op.grupo).length;
             var oc = _fvsExport.enCurso;
-            return '<button type="button" id="fvsExportBtn" class="fvs-ctl__btn fvs-ctl__btn--excel" onclick="exportarDiferenciasExcel()"'
+            // v5.73 — opción del ⋮ del encabezado (rediseño opción A). Mismo id, misma función (vía data-psm-accion,
+            // js/73) y mismo permiso; el alcance va debajo, en letra chica.
+            return '<button type="button" role="menuitem" id="fvsExportBtn" class="rec-menu__item fvs-exp" data-psm-accion="fvs-exportar"'
                  + (oc ? ' disabled aria-busy="true"' : ' aria-busy="false"')
                  + ' title="Descargar Grupo, ID, Descripción, Unidad, Cantidad en sistema, Cantidad contada, Diferencia, Precio y Precio total de diferencia">'
                  + '<i class="fa-solid ' + (oc ? 'fa-arrows-rotate fa-spin' : 'fa-file-excel') + '" aria-hidden="true"></i>'
-                 + '<span>' + (oc ? 'Generando Excel…' : 'Exportar diferencias a Excel') + '</span></button>'
-                 // v5.45 — el alcance en una insignia corta; el detalle, en su título.
-                 + '<span class="fvs-ctl__alcance" id="fvsExportAlcance" title="En el orden de la tabla. Incluye los que coinciden y los sin contar; '
-                 + 'no lo recortan la búsqueda ni «Solo con diferencias».">Excel: ' + n + ' producto' + (n === 1 ? '' : 's') + ' · '
-                 + escapeHtml(_fvsTextoAlcance(op)) + '</span>';
+                 + '<span>' + (oc ? 'Generando Excel…' : 'Exportar diferencias a Excel') + '</span>'
+                 + '<small id="fvsExportAlcance" title="En el orden de la tabla. Incluye los que coinciden y los sin contar; '
+                 + 'no lo recortan la búsqueda ni «Solo con diferencias».">' + n + ' producto' + (n === 1 ? '' : 's') + ' · '
+                 + escapeHtml(_fvsTextoAlcance(op)) + '</small></button>';
         }
 
         function _fvsPintarBoton(ocupado) {

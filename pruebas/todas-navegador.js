@@ -111,6 +111,7 @@ const PRUEBAS = [
     'prueba-v570-recetario-excel-navegador.js', // v5.70 — Recetario: ⋮ Exportar → ⋮ Importar el mismo archivo, sin incidencias; publicar tras importar
     'prueba-v571-pedidos-menu-navegador.js', // v5.71 — Pedidos: ⋮ en el encabezado, filtros en una franja; Historial: «Eliminar todos» en el ⋮
     'prueba-v572-compras-navegador.js', // v5.72 — Compras: periodo desplegable, resumen en franja, tarjeta compacta
+    'prueba-v573-fvs-navegador.js',     // v5.73 — Físico vs Sistema: Dif./Neto junto al producto, franja, ⋮ Exportar, sin Excel de barra
 ];
 
 function esperarServidor(intentos) {

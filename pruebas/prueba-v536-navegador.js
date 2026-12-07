@@ -90,19 +90,19 @@ const num = (t) => { const m = /^([+-]?)([\d,]+\.\d+)/.exec(t.replace(/\s/g, '')
     const v = s ? Array.from(s.options).map(o => o.value) : []; return !!s && r.height >= 44 && r.right <= innerWidth + 1 && v.includes('plano_desc') && v.includes('plano_asc'); }));
   await p.selectOption('#fvsOrdenSel', 'plano_desc'); await p.waitForTimeout(250);
   let f = await filasTabla(p);
-  let difs = f.map(x => num(x.celdas[5]));
+  let difs = f.map(x => num(x.celdas[0]));
   // v5.40 — regla de ceros: el sin contar cuenta 0 → diferencia −5, ordena como las demás.
   chk('★ «Sin agrupar · mayor → menor»: +3, +2, 0, −2, −4, −5 (sin contar = 0)', JSON.stringify(difs) === JSON.stringify([3, 2, 0, -2, -4, -5]), JSON.stringify(difs));
   chk('Los 6 productos siguen ahí y el selector queda marcado con ese orden', f.length === 6 && await p.evaluate(() => document.getElementById('fvsOrdenSel').value === 'plano_desc' && document.querySelector('.fvs-ctl__orden').classList.contains('fvs-ctl__btn--on')
       && /Sin agrupar ↓/.test(document.querySelector('.fvs-ctl__orden .fvs-ctl__val').textContent)));
   await p.selectOption('#fvsOrdenSel', 'plano_asc'); await p.waitForTimeout(250);
-  difs = (await filasTabla(p)).map(x => num(x.celdas[5]));
+  difs = (await filasTabla(p)).map(x => num(x.celdas[0]));
   chk('★ Elegir «menor → mayor» sustituye a «mayor → menor» (excluyentes) y ordena de menor a mayor', JSON.stringify(difs) === JSON.stringify([-5, -4, -2, 0, 2, 3]) && await p.evaluate(() => document.getElementById('fvsOrdenSel').value === 'plano_asc' && _fvsVista.difAsc === true && _fvsVista.difDesc === false), JSON.stringify(difs));
   await p.selectOption('#fvsOrdenSel', 'plano_desc'); await p.waitForTimeout(250);
   chk('★ Elegir «mayor → menor» apaga «menor → mayor»', await p.evaluate(() => document.getElementById('fvsOrdenSel').value === 'plano_desc' && _fvsVista.difAsc === false && _fvsVista.difDesc === true));
   await p.selectOption('#fvsGrupoSel', 'TEQUILA'); await p.waitForTimeout(250);
   f = await filasTabla(p);
-  chk('★ ↓ respeta el grupo (TEQUILA: +2 y luego −4)', JSON.stringify(f.map(x => num(x.celdas[5]))) === JSON.stringify([2, -4]), JSON.stringify(f.map(x => x.nombre)));
+  chk('★ ↓ respeta el grupo (TEQUILA: +2 y luego −4)', JSON.stringify(f.map(x => num(x.celdas[0]))) === JSON.stringify([2, -4]), JSON.stringify(f.map(x => x.nombre)));
   await p.selectOption('#fvsGrupoSel', ''); await p.waitForTimeout(150);
   await p.selectOption('#fvsOrdenSel', 'grupo_asc'); await p.waitForTimeout(250);
   chk('«Por grupo · menor → mayor» vuelve al orden por grupo', await p.evaluate(() => document.querySelectorAll('tr.fvs-t__grupo').length === 4 && _fvsVista.difDesc === false));
