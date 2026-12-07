@@ -406,7 +406,6 @@
             }
             if (_recetaEditIngredientes.length === 0) _recetaEditIngredientes.push(_recetaLineaVacia());
 
-            _recetaRenderDatalist();
             _recetaRenderIngredientesLista();
             modal.classList.remove('hidden');
         }
@@ -427,33 +426,193 @@
         // sandbox vm sin DOM (solo para probar consumoTeorico()/conversión),
         // y antes de este listener el archivo nunca tocaba `document` en
         // tiempo de carga — mismo patrón que js/06-busqueda-ui.js.
+        // v5.76: con la lista de sugerencias abierta (_recetaSug.idx !== -1), Esc cierra solo la lista.
         if (typeof document !== 'undefined' && document.addEventListener) {
             document.addEventListener('keydown', function(e) {
                 var modal = document.getElementById('recetaModal');
-                if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
+                if (e.key === 'Escape' && modal && !modal.classList.contains('hidden') && _recetaSug.idx === -1) {
                     e.stopPropagation();
                     closeRecetaModal();
                 }
             }, true);
         }
 
-        // El picker de insumo es un <input list> nativo contra un <datalist> con
-        // TODOS los productos del catálogo — no existe un componente de
-        // autocompletado propio que reutilizar (a diferencia de lo que asumía
-        // el diseño original: Compras resuelve el insumo por código del Excel
-        // importado, no por un picker manual). Un datalist nativo es simple y
-        // no añade una dependencia nueva para ~424 productos.
-        function _recetaRenderDatalist() {
-            var dl = document.getElementById('recetaInsumosDatalist');
-            if (!dl) return;
-            var ordenados = products.slice().sort(function(a, b) {
-                return (a.name || '').localeCompare(b.name || '');
-            });
+        // ══════════════════════════════════════════════════════════════════════
+        //  v5.76 — INSUMO POR NOMBRE, CON SUGERENCIAS SOLO DEL CATÁLOGO
+        //  ────────────────────────────────────────────────────────────────────
+        //  Antes: un <input list> nativo con «ID — Nombre» de TODO el catálogo, que
+        //  obligaba a teclear/pegar el código. Ahora la línea de insumo tiene dos
+        //  campos: «Nombre del insumo» (al escribir sugiere SOLO productos del
+        //  catálogo, sin tildes y por palabras) e «ID de insumo» (se llena solo al
+        //  elegir el nombre y se puede corregir a mano). El dato guardado no cambia:
+        //  { productoId, cantidad, uom }. Sin elegir un insumo del catálogo, la
+        //  línea no se guarda (saveRecetaModal ya exige productoId).
+        // ══════════════════════════════════════════════════════════════════════
+        var _recetaSug = { idx: -1, ids: [], pos: 0 };
+
+        function _recetaNorm(t) { return (typeof normalizarBusqueda === 'function') ? normalizarBusqueda(t) : String(t == null ? '' : t).toLowerCase(); }
+
+        /** Hasta 8 productos del catálogo que contienen todas las palabras escritas (nombre, ID o grupo). */
+        function _recetaBuscarInsumos(texto) {
+            var palabras = _recetaNorm(texto).split(' ').filter(Boolean);
+            if (!palabras.length) return [];
+            var q = palabras.join(' ');
+            var hit = [];
+            for (var i = 0; i < products.length; i++) {
+                var p = products[i];
+                var nombre = _recetaNorm(p.name);
+                var texto2 = nombre + ' ' + _recetaNorm(p.id) + ' ' + _recetaNorm(p.group);
+                if (palabras.every(function(w) { return texto2.indexOf(w) !== -1; })) hit.push({ p: p, ini: nombre.indexOf(q) === 0 ? 0 : 1, nom: nombre });
+            }
+            hit.sort(function(a, b) { return a.ini - b.ini || a.nom.localeCompare(b.nom); });
+            return hit.slice(0, 8).map(function(h) { return h.p; });
+        }
+        window._recetaBuscarInsumos = _recetaBuscarInsumos;
+
+        function _recetaFila(idx) {
+            var cont = document.getElementById('recetaIngredientesLista');
+            return cont ? cont.querySelector('[data-rin-fila="' + idx + '"]') : null;
+        }
+
+        function _recetaAvisoInsumoHtml(ing, producto) {
+            if (ing.productoId && !producto) {
+                return '<p class="text-xs mt-1" style="color:var(--danger)"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> No existe en el catálogo' +
+                       (ing.descripcionExcel ? ' — el Excel lo traía como "' + escapeHtml(ing.descripcionExcel) + '"' : '') + '</p>';
+            }
+            return '';
+        }
+
+        function _recetaSugCerrar() {
+            var cont = document.getElementById('recetaIngredientesLista');
+            if (cont) {
+                Array.prototype.forEach.call(cont.querySelectorAll('[data-rin-lista]'), function(l) { l.hidden = true; l.innerHTML = ''; });
+                Array.prototype.forEach.call(cont.querySelectorAll('[data-rin-nombre]'), function(i) { i.setAttribute('aria-expanded', 'false'); i.removeAttribute('aria-activedescendant'); });
+            }
+            _recetaSug = { idx: -1, ids: [], pos: 0 };
+        }
+
+        function _recetaSugPintar(inp) {
+            var idx = parseInt(inp.getAttribute('data-rin-nombre'), 10);
+            var fila = _recetaFila(idx);
+            var lista = fila ? fila.querySelector('[data-rin-lista]') : null;
+            if (!lista) return;
+            var texto = String(inp.value || '').trim();
+            if (!texto) { _recetaSugCerrar(); return; }
+            var res = _recetaBuscarInsumos(texto);
+            _recetaSug = { idx: idx, ids: res.map(function(p) { return p.id; }), pos: 0 };
             var html = '';
-            ordenados.forEach(function(p) {
-                html += '<option value="' + escapeHtml(p.id) + ' — ' + escapeHtml(p.name || '') + '"></option>';
+            if (!res.length) {
+                html = '<div style="padding:12px 10px;font-size:.82rem;color:var(--txt-secondary);">Sin coincidencias en el catálogo</div>';
+            } else {
+                res.forEach(function(p, k) {
+                    html += '<div role="option" id="rin-op-' + idx + '-' + k + '" data-rin-op="' + escapeHtml(p.id) + '" aria-selected="' + (k === 0) + '" ' +
+                            'style="display:flex;flex-direction:column;justify-content:center;min-height:44px;padding:6px 10px;cursor:pointer;' + (k === 0 ? 'background:var(--accent-dim);' : '') + '">' +
+                            '<span style="font-size:.88rem;font-weight:600;color:var(--txt-primary);overflow-wrap:anywhere;">' + escapeHtml(p.name || p.id) + '</span>' +
+                            '<span style="font-size:.72rem;color:var(--txt-secondary);">' + escapeHtml(p.id) + (p.group ? ' · ' + escapeHtml(p.group) : '') + (p.unit ? ' · ' + escapeHtml(p.unit) : '') + '</span></div>';
+                });
+            }
+            lista.innerHTML = html;
+            lista.hidden = false;
+            inp.setAttribute('aria-expanded', 'true');
+            if (res.length) inp.setAttribute('aria-activedescendant', 'rin-op-' + idx + '-0');
+            if (lista.scrollIntoView) lista.scrollIntoView({ block: 'nearest' });
+        }
+
+        function _recetaSugMover(inp, delta) {
+            if (!_recetaSug.ids.length) return;
+            _recetaSug.pos = (_recetaSug.pos + delta + _recetaSug.ids.length) % _recetaSug.ids.length;
+            var fila = _recetaFila(_recetaSug.idx);
+            if (!fila) return;
+            Array.prototype.forEach.call(fila.querySelectorAll('[data-rin-op]'), function(o, k) {
+                var on = k === _recetaSug.pos;
+                o.setAttribute('aria-selected', on ? 'true' : 'false');
+                o.style.background = on ? 'var(--accent-dim)' : '';
+                if (on) { inp.setAttribute('aria-activedescendant', o.id); if (o.scrollIntoView) o.scrollIntoView({ block: 'nearest' }); }
             });
-            dl.innerHTML = html;
+        }
+
+        /** Actualiza SOLO la fila (sin repintar la lista, para no perder el foco): nombre, ID, unidad y aviso. */
+        function _recetaSincronizarFila(idx) {
+            var ing = _recetaEditIngredientes[idx];
+            var fila = _recetaFila(idx);
+            if (!ing || !fila) return;
+            var producto = ing.productoId ? products.find(function(p) { return p.id === ing.productoId; }) : null;
+            var nom = fila.querySelector('[data-rin-nombre]'), idi = fila.querySelector('[data-rin-id]'), uom = fila.querySelector('[data-rin-uom]'), av = fila.querySelector('[data-rin-aviso]');
+            if (nom && producto) nom.value = producto.name || '';
+            if (idi) idi.value = ing.productoId || '';
+            if (uom) uom.value = ing.uom || '';
+            if (av) av.innerHTML = _recetaAvisoInsumoHtml(ing, producto);
+        }
+
+        function _recetaSugElegir(idx, productoId) {
+            if (!_recetaEditIngredientes[idx]) return;
+            _recetaOnCambioIngrediente(idx, 'insumo', productoId);   // fija el ID y prellena la unidad si estaba vacía
+            _recetaSugCerrar();
+            _recetaSincronizarFila(idx);
+            var fila = _recetaFila(idx), cant = fila ? fila.querySelector('input[type=number]') : null;
+            if (cant) cant.focus();
+        }
+        window._recetaSugElegir = _recetaSugElegir;
+
+        // Delegado en document. Con la lista abierta, Esc la cierra a ella sola (el Escape del modal lo respeta: _recetaSug.idx).
+        if (typeof document !== 'undefined' && document.addEventListener) {
+            document.addEventListener('input', function(e) {
+                var t = e.target;
+                if (!t || !t.closest) return;
+                var nom = t.closest('[data-rin-nombre]');
+                if (!nom) return;
+                var idx = parseInt(nom.getAttribute('data-rin-nombre'), 10), ing = _recetaEditIngredientes[idx];
+                if (ing && ing.productoId) {
+                    var prod = products.find(function(p) { return p.id === ing.productoId; });
+                    if (!prod || _recetaNorm(prod.name) !== _recetaNorm(nom.value)) {   // cambió el texto: se busca otro insumo
+                        ing.productoId = '';
+                        var idi = _recetaFila(idx) && _recetaFila(idx).querySelector('[data-rin-id]');
+                        if (idi) idi.value = '';
+                        var av = _recetaFila(idx) && _recetaFila(idx).querySelector('[data-rin-aviso]');
+                        if (av) av.innerHTML = '';
+                    }
+                }
+                _recetaSugPintar(nom);
+            }, true);
+            document.addEventListener('keydown', function(e) {
+                var t = e.target;
+                if (!t || !t.closest) return;
+                var nom = t.closest('[data-rin-nombre]');
+                if (!nom) return;
+                var abierta = _recetaSug.idx === parseInt(nom.getAttribute('data-rin-nombre'), 10) && _recetaSug.ids.length > 0;
+                if (e.key === 'ArrowDown') { e.preventDefault(); if (abierta) _recetaSugMover(nom, 1); else _recetaSugPintar(nom); }
+                else if (e.key === 'ArrowUp' && abierta) { e.preventDefault(); _recetaSugMover(nom, -1); }
+                else if (e.key === 'Enter' && abierta) { e.preventDefault(); _recetaSugElegir(_recetaSug.idx, _recetaSug.ids[_recetaSug.pos]); }
+                else if (e.key === 'Escape' && _recetaSug.idx !== -1) { e.preventDefault(); e.stopPropagation(); _recetaSugCerrar(); }
+            }, true);
+            // mousedown no quita el foco al campo (así la lista no se cierra antes del clic/toque); el clic elige.
+            document.addEventListener('mousedown', function(e) {
+                if (e.target && e.target.closest && e.target.closest('[data-rin-op]')) e.preventDefault();
+            }, true);
+            document.addEventListener('click', function(e) {
+                var op = e.target && e.target.closest ? e.target.closest('[data-rin-op]') : null;
+                if (!op) return;
+                e.preventDefault();
+                var fila = op.closest('[data-rin-fila]');
+                if (fila) _recetaSugElegir(parseInt(fila.getAttribute('data-rin-fila'), 10), op.getAttribute('data-rin-op'));
+            }, true);
+            document.addEventListener('focusout', function(e) {
+                var nom = e.target && e.target.closest ? e.target.closest('[data-rin-nombre]') : null;
+                if (nom && _recetaSug.idx !== -1) _recetaSugCerrar();
+            }, true);
+            // El ID se puede corregir a mano: al terminar de editarlo se busca en el catálogo y se rellena el nombre.
+            document.addEventListener('change', function(e) {
+                var idi = e.target && e.target.closest ? e.target.closest('[data-rin-id]') : null;
+                if (!idi) return;
+                var idx = parseInt(idi.getAttribute('data-rin-id'), 10);
+                if (!_recetaEditIngredientes[idx]) return;
+                var ing = _recetaEditIngredientes[idx];
+                _recetaOnCambioIngrediente(idx, 'insumo', idi.value);
+                var fila = _recetaFila(idx), nom = fila && fila.querySelector('[data-rin-nombre]');
+                if (nom && !ing.productoId) nom.value = '';   // ID vacío: se limpia también el nombre
+                if (nom && ing.productoId && !products.some(function(p) { return p.id === ing.productoId; })) nom.value = '';   // ID que no está en el catálogo
+                _recetaSincronizarFila(idx);
+            }, true);
         }
 
         function _recetaAgregarIngrediente() {
@@ -500,17 +659,18 @@
             var html = '';
             _recetaEditIngredientes.forEach(function(ing, idx) {
                 var producto = ing.productoId ? products.find(function(p) { return p.id === ing.productoId; }) : null;
-                var valorInsumo = ing.productoId ? (ing.productoId + (producto ? ' — ' + producto.name : '')) : '';
-                html += '<div style="display:flex;gap:8px;align-items:flex-start;margin-bottom:10px;flex-wrap:wrap;">';
-                html += '<div style="flex:2;min-width:160px;">';
-                html += '<label class="block text-xs font-medium text-gray-500 mb-1">Insumo</label>';
-                html += '<input type="text" list="recetaInsumosDatalist" value="' + escapeHtml(valorInsumo) + '" ' +
-                        'onchange="_recetaOnCambioIngrediente(' + idx + ',\'insumo\',this.value)" ' +
-                        'class="w-full px-2 py-2 bg-white text-gray-900 border border-gray-200 rounded text-sm" placeholder="Código o nombre del insumo">';
-                if (ing.productoId && !producto) {
-                    html += '<p class="text-xs mt-1" style="color:var(--danger)"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> No existe en el catálogo' +
-                            (ing.descripcionExcel ? ' — el Excel lo traía como "' + escapeHtml(ing.descripcionExcel) + '"' : '') + '</p>';
-                }
+                var clsIn = 'w-full px-2 py-2 bg-white text-gray-900 border border-gray-200 rounded text-sm';
+                html += '<div data-rin-fila="' + idx + '" style="display:flex;gap:8px;align-items:flex-start;margin-bottom:10px;flex-wrap:wrap;">';
+                html += '<div style="flex:2;min-width:170px;position:relative;">';
+                html += '<label class="block text-xs font-medium text-gray-500 mb-1">Nombre del insumo</label>';
+                html += '<input type="text" data-rin-nombre="' + idx + '" role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" ' +
+                        'value="' + escapeHtml(producto ? (producto.name || '') : '') + '" class="' + clsIn + '" placeholder="Escribe para buscar en el catálogo">';
+                html += '<div data-rin-lista role="listbox" hidden style="position:absolute;left:0;right:0;top:100%;margin-top:2px;z-index:5;background:var(--card-high);border:1px solid var(--border-mid);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.35);overflow:hidden;"></div>';
+                html += '<div data-rin-aviso>' + _recetaAvisoInsumoHtml(ing, producto) + '</div>';
+                html += '</div>';
+                html += '<div style="width:112px;">';
+                html += '<label class="block text-xs font-medium text-gray-500 mb-1">ID de insumo</label>';
+                html += '<input type="text" data-rin-id="' + idx + '" autocomplete="off" value="' + escapeHtml(ing.productoId || '') + '" class="' + clsIn + '" placeholder="ID">';
                 html += '</div>';
                 html += '<div style="width:92px;">';
                 html += '<label class="block text-xs font-medium text-gray-500 mb-1">Cantidad</label>';
@@ -520,7 +680,7 @@
                 html += '</div>';
                 html += '<div style="width:92px;">';
                 html += '<label class="block text-xs font-medium text-gray-500 mb-1">UoM</label>';
-                html += '<input type="text" value="' + escapeHtml(ing.uom || '') + '" ' +
+                html += '<input type="text" data-rin-uom value="' + escapeHtml(ing.uom || '') + '" ' +
                         'onchange="_recetaOnCambioIngrediente(' + idx + ',\'uom\',this.value)" ' +
                         'class="w-full px-2 py-2 bg-white text-gray-900 border border-gray-200 rounded text-sm" placeholder="ml, oz…">';
                 html += '</div>';

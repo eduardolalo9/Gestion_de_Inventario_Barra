@@ -114,6 +114,7 @@ const PRUEBAS = [
     'prueba-v573-fvs-navegador.js',     // v5.73 — Físico vs Sistema: Dif./Neto junto al producto, franja, ⋮ Exportar, sin Excel de barra
     'prueba-v574-compras-clasificacion-navegador.js', // v5.74 — Compras: clasificación Total · Inventario · Gasto · Otros (se elige en el paso 2)
     'prueba-v575-busqueda-navegador.js',  // v5.75 — Búsqueda: barra fija del Conteo y ✕ borra con UN toque en todos los cuadros
+    'prueba-v576-receta-insumo-navegador.js', // v5.76 — Recetario: insumo por nombre (sugerencias solo del catálogo) + ID automático y editable
 ];
 
 function esperarServidor(intentos) {

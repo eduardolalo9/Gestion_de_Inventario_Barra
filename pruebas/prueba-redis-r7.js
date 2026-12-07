@@ -148,9 +148,11 @@ chk('El aviso de fecha sigue deshabilitando el botón cuando la fecha no sirve (
 // ═══ 5 · RECETAMODAL — EL FORMULARIO DINÁMICO DE INGREDIENTES ═════════════
 const fIngList = funcion(recJs, '_recetaRenderIngredientesLista');
 chk('★ _recetaRenderIngredientesLista() ya no escribe #dc2626 a mano', !/#dc2626/.test(fIngList));
+// v5.76 — el aviso se arma en _recetaAvisoInsumoHtml (lo usan el pintado de la lista y la sincronización de la fila).
+const fAvisoIns = funcion(recJs, '_recetaAvisoInsumoHtml');
 chk('★ El aviso "No existe en el catálogo" usa el icono fa-triangle-exclamation, no el emoji ⚠️',
-    /fa-solid fa-triangle-exclamation" aria-hidden="true"><\/i> No existe en el catálogo/.test(fIngList) &&
-    !EMOJI_UI.test(fIngList));
+    /fa-solid fa-triangle-exclamation" aria-hidden="true"><\/i> No existe en el catálogo/.test(fAvisoIns) &&
+    /_recetaAvisoInsumoHtml\(ing, producto\)/.test(fIngList) && !EMOJI_UI.test(fIngList) && !EMOJI_UI.test(fAvisoIns));
 chk('★ El botón de quitar insumo usa fa-xmark, no el glifo "✕"',
     /fa-solid fa-xmark" aria-hidden="true"><\/i><\/button>/.test(fIngList) && !/>✕</.test(fIngList));
 chk('fa-triangle-exclamation y fa-xmark están definidos en utilidades.css',
