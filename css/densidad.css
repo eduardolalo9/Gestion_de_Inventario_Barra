@@ -923,3 +923,5 @@ html[data-theme="light"] #inventarioModal .inv-pie { background: var(--bg); }
 
 /* v5.63 — Almacenamiento: estado normal sin el borde de advertencia de .pf-aviso */
 .pf-aviso--ok { border-color: var(--border-mid); }
+/* v5.75 — la barra de búsqueda del conteo por almacén también queda fija en PC (en el teléfono ya lo hace .sbx--sticky) */
+@media (min-width: 768px) { .sbx--sticky[data-sbx="conteo"] { position: sticky; top: var(--sbx-top, 0px); padding: 6px 0; margin: -6px 0 4px; background: var(--bg); } }

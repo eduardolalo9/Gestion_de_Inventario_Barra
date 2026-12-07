@@ -677,7 +677,38 @@
                 _guardarHistorial(key);
             }
 
+            // ── v5.75 — la ✕ borra con UN toque ──────────────────────────────
+            // En el teléfono, tocar un botón mientras el teclado está abierto le quita el foco al campo: el teclado se
+            // cierra y la pantalla se acomoda ANTES de que llegue el «click», así que el primer toque se perdía y había
+            // que tocar dos veces. Ahora el toque sobre la ✕ no le quita el foco al campo (preventDefault al empezar el
+            // toque / al presionar el ratón) y se ejecuta al soltar el dedo, sea cual sea el acomodo de la pantalla; si el
+            // dedo se desliza (era un scroll) no hace nada. El «click» normal (ratón, teclado) sigue funcionando igual.
+            var _toqueLimpiar = null;
+            function _alTocarLimpiar(e) {
+                var b = e.target && e.target.closest ? e.target.closest('.sbx__limpiar') : null;
+                if (!b || !e.changedTouches || !e.changedTouches.length) return;
+                var t = e.changedTouches[0];
+                _toqueLimpiar = { btn: b, x: t.clientX, y: t.clientY };
+                if (e.cancelable) e.preventDefault();
+            }
+            function _alSoltarLimpiar(e) {
+                var s = _toqueLimpiar; _toqueLimpiar = null;
+                if (!s) return;
+                if (e.cancelable) e.preventDefault();               // sin «click» fantasma después
+                var t = e.changedTouches && e.changedTouches[0];
+                if (t && (Math.abs(t.clientX - s.x) > 12 || Math.abs(t.clientY - s.y) > 12)) return;   // era un deslizamiento
+                var key = _keyDe(s.btn);
+                if (key && registros[key]) limpiar(key, true, false);
+            }
+            function _alPresionarLimpiar(e) {
+                if (e.target && e.target.closest && e.target.closest('.sbx__limpiar') && e.cancelable) e.preventDefault();   // ratón: el campo conserva el foco
+            }
+
             if (typeof document !== 'undefined' && document.addEventListener) {
+                document.addEventListener('touchstart',  _alTocarLimpiar,   { capture: true, passive: false });
+                document.addEventListener('touchend',    _alSoltarLimpiar,  { capture: true, passive: false });
+                document.addEventListener('touchcancel', function() { _toqueLimpiar = null; }, true);
+                document.addEventListener('mousedown',   _alPresionarLimpiar, true);
                 document.addEventListener('input',    _alEscribir,    true);
                 document.addEventListener('keydown',  _alTecla,       true);
                 document.addEventListener('click',    _alClick,       false);

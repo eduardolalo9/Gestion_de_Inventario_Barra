@@ -113,6 +113,7 @@ const PRUEBAS = [
     'prueba-v572-compras-navegador.js', // v5.72 — Compras: periodo desplegable, resumen en franja, tarjeta compacta
     'prueba-v573-fvs-navegador.js',     // v5.73 — Físico vs Sistema: Dif./Neto junto al producto, franja, ⋮ Exportar, sin Excel de barra
     'prueba-v574-compras-clasificacion-navegador.js', // v5.74 — Compras: clasificación Total · Inventario · Gasto · Otros (se elige en el paso 2)
+    'prueba-v575-busqueda-navegador.js',  // v5.75 — Búsqueda: barra fija del Conteo y ✕ borra con UN toque en todos los cuadros
 ];
 
 function esperarServidor(intentos) {
