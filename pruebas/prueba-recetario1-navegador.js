@@ -46,9 +46,10 @@ const PUERTO = process.env.PUERTO || '8080';
 
   // Línea 1: tequila, 45 ml
   await p.evaluate(() => {
-    const lineas = document.querySelectorAll('#recetaIngredientesLista input[list]');
-    lineas[0].value = '1180001 — TEQUILA 1800 ANEJO 700 ML';
-    lineas[0].dispatchEvent(new Event('change'));
+    // v5.76 — el insumo se captura por el campo «ID de insumo» (o eligiendo el nombre en las sugerencias del catálogo).
+    const lineas = document.querySelectorAll('#recetaIngredientesLista input[data-rin-id]');
+    lineas[0].value = '1180001';
+    lineas[0].dispatchEvent(new Event('change', { bubbles: true }));
     const cants = document.querySelectorAll('#recetaIngredientesLista input[type=number]');
     cants[0].value = '45'; cants[0].dispatchEvent(new Event('change'));
     // FASE 11A — la unidad es parte de la receta: "45" sin unidad significaría
@@ -59,9 +60,9 @@ const PUERTO = process.env.PUERTO || '8080';
   // Línea 2: agrega una fila y captura jugo de piña, 30 ml
   await p.evaluate(() => _recetaAgregarIngrediente());
   await p.evaluate(() => {
-    const lineas = document.querySelectorAll('#recetaIngredientesLista input[list]');
-    lineas[1].value = '1100017 — JUGO DE PINA 1 LT';
-    lineas[1].dispatchEvent(new Event('change'));
+    const lineas = document.querySelectorAll('#recetaIngredientesLista input[data-rin-id]');
+    lineas[1].value = '1100017';
+    lineas[1].dispatchEvent(new Event('change', { bubbles: true }));
     const cants = document.querySelectorAll('#recetaIngredientesLista input[type=number]');
     cants[1].value = '30'; cants[1].dispatchEvent(new Event('change'));
     const uoms = document.querySelectorAll('#recetaIngredientesLista input[placeholder^="ml"]');
