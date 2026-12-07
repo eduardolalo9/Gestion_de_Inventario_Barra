@@ -24,7 +24,7 @@
         //                    código «0012» no puede volverse 12.
         //    Descripción     línea.descripcionSap (lo que dijo SAP); si falta,
         //                    el nombre del catálogo.
-        //    Clasificación   «Inventario» — toda compra de la barra entra al stock.
+        //    Clasificación   v5.74: «Inventario» (producto del catálogo), «Gasto» u «Otros» (fuera del catálogo; se elige al importar).
         //    Excluido        «No» — solo se exportan entradas vigentes.
         //    Almacén         «12» y «BARRA MOCHOMOS MONTERREY»: el único almacén
         //                    de SAP que BarInventory importa (D-2).
@@ -110,7 +110,7 @@
                         proveedor:     String(c.proveedorNombre || 'Sin proveedor'),
                         codigo:        codigo,
                         descripcion:   String(l.descripcionSap || (p && p.name) || codigo),
-                        clasificacion: 'Inventario',
+                        clasificacion: COMPRAS_CLASE_ETQ[compraClaseLinea(l)],   // v5.74 — Inventario · Gasto · Otros (antes fijo «Inventario»)
                         excluido:      'No',
                         almacen:       ALMACEN_BARRA_CODIGO,
                         almacenNombre: COMPRAS_EXPORT_ALMACEN_NOMBRE,
@@ -510,6 +510,7 @@
             }
             if (r.sinFecha) avisos.push(r.sinFecha + ' entrada(s) sin fecha válida: su celda Fecha queda vacía.');
 
+            if (_comprasFiltroClase !== 'total') avisos.push('Solo se incluyen las líneas de «' + COMPRAS_CLASE_ETQ[_comprasFiltroClase] + '» (filtro Clasificación de la pantalla).');
             var prov = '';
             if (_comprasFiltroProveedor) {
                 var pv = comprasProveedores(_comprasListaBase()).find(function(p) { return p.clave === _comprasFiltroProveedor; });

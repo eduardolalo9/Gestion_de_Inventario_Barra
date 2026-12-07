@@ -72,7 +72,8 @@ const PUERTO = process.env.PUERTO || '8080';
       a.kpisViejos === 0 && a.total === '$13,712.00' && /2 entradas/.test(a.det) && /2 proveedores/.test(a.det) && /3 líneas/.test(a.det) && /1 cancelada, no suma/.test(a.det), JSON.stringify([a.total, a.det]));
   chk('★ El contador de la lista dice cuántas están canceladas (3 entradas · 1 cancelada): cuadra con el resumen', /3\s*entradas/.test(a.contador) && /1 cancelada/.test(a.contador), a.contador);
   chk('★ Tarjeta compacta: sin la fila «Ver productos», con flecha › y ≤ 100 px', a.verViejo === 0 && a.flechas === 3 && a.altoTarjeta <= 100, JSON.stringify([a.verViejo, a.flechas, a.altoTarjeta]));
-  chk('★ La lista empieza más arriba (primera entrada antes de 540 px; antes 685 px)', a.primera < 540, a.primera);
+  // v5.74 — la fila de clasificación (Total · Inventario · Gasto · Otros, 48 px) empuja la lista ~56 px: 518 → 574 px.
+  chk('★ La lista sigue más arriba que antes de v5.72 (primera entrada antes de 600 px; entonces 685 px)', a.primera < 600, a.primera);
   chk('Sin estilos en línea en tarjetas, resumen y desplegable', a.estilosEnLinea === 0, a.estilosEnLinea);
   chk('Proveedor: sin fila de etiqueta, con nombre accesible y 44 px', a.provEtq === 'Proveedor' && a.provAlto >= 44, JSON.stringify([a.provEtq, a.provAlto]));
   chk('Sin desborde horizontal a 412 px', !a.desborde);

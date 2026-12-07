@@ -894,6 +894,18 @@ button.fvs-t__celda:hover, button.fvs-t__celda:focus-visible { border-color: var
 .fvs-tab { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 10px; border: 0; border-radius: 9px; background: transparent; color: var(--txt-secondary); font-family: var(--f-head); font-size: .82rem; font-weight: 700; cursor: pointer; }
 .fvs-tab--on { background: var(--card); color: var(--txt-primary); box-shadow: 0 0 0 1px var(--border-mid); }
 .fvs-tab:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.cp-cl { margin: 0 0 8px; }
+.cp-cl .fvs-tab { flex-direction: column; gap: 0; min-height: 48px; padding: 3px 2px; line-height: 1.2; }
+.cp-cl .fvs-tab--on, .cp-nc__seg .fvs-tab--on { background: var(--accent-dim); box-shadow: 0 0 0 1px var(--accent); }
+.cp-cl__v { font-size: .66rem; font-weight: 600; color: var(--txt-muted); white-space: nowrap; }
+.cp-nc { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border); font-size: .8rem; }
+.cp-nc__cab { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; color: var(--txt-secondary); }
+.cp-nc__todas { display: flex; gap: 6px; margin-left: auto; }
+.cp-nc__todas button { min-height: 44px; padding: 0 10px; border: 1px solid var(--border-mid); border-radius: 9px; background: var(--card); color: var(--txt-primary); font: inherit; font-weight: 700; cursor: pointer; }
+.cp-nc__fila { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 0; }
+.cp-nc__txt { min-width: 0; flex: 1; font-weight: 600; color: var(--txt-primary); overflow-wrap: anywhere; }
+.cp-nc__txt small { display: block; font-weight: 400; color: var(--txt-muted); }
+.cp-nc__seg { flex: 0 0 150px; margin: 0; }
 .fvs-tab__n { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--accent-dim); color: var(--txt-primary); font-size: .72rem; }   /* contraste AA en claro */
 
 /* v5.73 — resumen en franja; fila de chips + controles; ⋮ Exportar con su alcance */
