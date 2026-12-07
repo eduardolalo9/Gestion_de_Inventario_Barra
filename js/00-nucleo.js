@@ -189,6 +189,7 @@
         // _claveProveedorCompra en js/88-compras.js).
         let _comprasSearchTerm = '';
         let _comprasFiltroProveedor = '';
+        let _comprasFiltroClase = 'total';   // v5.74 — 'total' | 'inventario' | 'gasto' | 'otros'
         // RECETARIO-1 — bill of materials plano (sin sub-recetas, ver diseño
         // 2026-09-26 y verificación contra Excel 2026-09-27). Mismo patrón que
         // `products`: el admin edita este arreglo localmente y lo PUBLICA a

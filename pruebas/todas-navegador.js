@@ -112,6 +112,7 @@ const PRUEBAS = [
     'prueba-v571-pedidos-menu-navegador.js', // v5.71 — Pedidos: ⋮ en el encabezado, filtros en una franja; Historial: «Eliminar todos» en el ⋮
     'prueba-v572-compras-navegador.js', // v5.72 — Compras: periodo desplegable, resumen en franja, tarjeta compacta
     'prueba-v573-fvs-navegador.js',     // v5.73 — Físico vs Sistema: Dif./Neto junto al producto, franja, ⋮ Exportar, sin Excel de barra
+    'prueba-v574-compras-clasificacion-navegador.js', // v5.74 — Compras: clasificación Total · Inventario · Gasto · Otros (se elige en el paso 2)
 ];
 
 function esperarServidor(intentos) {

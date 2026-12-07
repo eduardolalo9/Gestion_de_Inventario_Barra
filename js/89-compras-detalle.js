@@ -51,7 +51,8 @@
                     unidadInventario: p ? (p.unit || '') : '',
                     costoUnitario: (typeof l.costoUnitario === 'number') ? l.costoUnitario : null,
                     importe: (typeof l.importe === 'number') ? _cdRed(l.importe, 2) : null,
-                    enCatalogo: l.enCatalogo !== false
+                    enCatalogo: l.enCatalogo !== false,
+                    clase: (typeof compraClaseLinea === 'function') ? compraClaseLinea(l) : 'inventario'   // v5.74
                 };
             });
             lineas.sort(function(a, b) { return String(a.nombre).localeCompare(String(b.nombre), 'es'); });
@@ -119,7 +120,9 @@
                   : lista.find(function(x) { return String(x.compraId) === String(compraId); });
             if (!c) { showNotification('⚠️ No se encontró esa compra en este dispositivo'); return; }
             comprasCerrarDetalle();
-            var d = comprasDetalleDatos(c, lista, (typeof products !== 'undefined') ? products : []);
+            // v5.74 — con una clasificación elegida (Inventario / Gasto / Otros) el detalle muestra solo esas líneas.
+            var cVista = (typeof _comprasProyectar === 'function' && typeof _comprasFiltroClase !== 'undefined') ? (_comprasProyectar(c, _comprasFiltroClase) || c) : c;
+            var d = comprasDetalleDatos(cVista, lista, (typeof products !== 'undefined') ? products : []);
 
             var h = '<div class="pm-ficha" role="dialog" aria-modal="true" aria-labelledby="cd-titulo">'
                   + '<div class="pm-ficha__caja">'
@@ -139,7 +142,9 @@
             // ── 1 · Esta entrada ───────────────────────────────────────────
             h += '<div class="pm-ficha__sec">Productos de esta entrada</div>'
                + '<div class="cd-resumen"><span><b class="num">' + d.totalLineas + '</b> producto' + (d.totalLineas === 1 ? '' : 's') + '</span>'
-               + '<span>Importe <b class="num">' + _cdMoneda(d.importeCompra) + '</b></span></div>';
+               + '<span>Importe <b class="num">' + _cdMoneda(d.importeCompra) + '</b></span>'
+               + (cVista !== c && cVista._lineasDe ? '<span class="cd-tag">Solo ' + escapeHtml(COMPRAS_CLASE_ETQ[_comprasFiltroClase]) + ': ' + d.totalLineas + ' de ' + cVista._lineasDe + '</span>' : '')
+               + '</div>';
             if (!d.lineas.length) {
                 h += '<div class="pm-card__sub">Esta compra no tiene líneas.</div>';
             } else {
@@ -147,7 +152,7 @@
                 d.lineas.forEach(function(l) {
                     h += '<li class="cd-item">'
                        + '<div class="cd-item__nom">' + escapeHtml(l.nombre)
-                       + (l.enCatalogo ? '' : ' <span class="cd-tag cd-tag--warn">no está en el catálogo</span>')
+                       + (l.enCatalogo ? '' : ' <span class="cd-tag cd-tag--warn">no está en el catálogo · ' + (l.clase === 'gasto' ? 'Gasto' : 'Otros') + '</span>')
                        + '<div class="cd-item__meta">' + escapeHtml(l.productoId)
                        + (l.descripcionSap && l.descripcionSap !== l.nombre ? ' · ' + escapeHtml(l.descripcionSap) : '') + '</div></div>'
                        + '<div class="cd-item__cifras">'

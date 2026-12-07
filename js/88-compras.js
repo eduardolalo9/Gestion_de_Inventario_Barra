@@ -100,6 +100,102 @@
             return c.lineas.reduce(function(a, l) { return a + (l.cantidadInventario || 0); }, 0);
         }
 
+        // ══════════════════════════════════════════════════════════════════════
+        //  v5.74 — CLASIFICACIÓN DE LAS LÍNEAS: Inventario · Gasto · Otros
+        //  (pedido de Eduardo, 7-dic-2026; opción B: se clasifica en el paso 2 de importar)
+        //  ────────────────────────────────────────────────────────────────────
+        //  · Inventario = la línea es un producto del catálogo (enCatalogo ≠ false): es la que mueve existencias.
+        //  · Gasto / Otros = líneas que NO están en el catálogo. La persona elige cuál al importar y queda en
+        //    línea.clasificacion ('gasto' | 'otros'). Una línea fuera del catálogo sin ese dato (las anteriores a
+        //    v5.74) cuenta como «Otros»: nunca desaparece de ninguna suma, y Inventario + Gasto + Otros = Total.
+        //  Solo es una vista sobre datos que ya existían (más ese campo): no toca asientos, costos ni existencias.
+        // ══════════════════════════════════════════════════════════════════════
+        var COMPRAS_CLASES = ['inventario', 'gasto', 'otros'];
+        var COMPRAS_CLASE_ETQ = { total: 'Total', inventario: 'Inventario', gasto: 'Gasto', otros: 'Otros' };
+        var COMPRAS_CLASE_LS = 'inventarioApp_comprasClase';   // memoria por código (solo este dispositivo)
+
+        function compraClaseLinea(l) {
+            if (!l || l.enCatalogo !== false) return 'inventario';
+            return l.clasificacion === 'gasto' ? 'gasto' : 'otros';
+        }
+
+        /** La compra solo con las líneas de una clase (copia; la original no se toca). 'total' la devuelve tal cual. */
+        function _comprasProyectar(c, clase) {
+            if (!clase || clase === 'total' || !c) return c;
+            var todas = Array.isArray(c.lineas) ? c.lineas : [];
+            var ls = todas.filter(function(l) { return compraClaseLinea(l) === clase; });
+            if (!ls.length) return null;
+            var cent = 0;
+            ls.forEach(function(l) { cent += Math.round((Number(l.importe) || 0) * 100); });
+            var o = {};
+            Object.keys(c).forEach(function(k) { o[k] = c[k]; });
+            o.lineas = ls; o.totalLineas = ls.length; o.importe = cent / 100; o._lineasDe = todas.length;
+            return o;
+        }
+
+        function _comprasProyectarLista(lista, clase) {
+            if (!clase || clase === 'total') return lista;
+            return (lista || []).map(function(c) { return _comprasProyectar(c, clase); }).filter(Boolean);
+        }
+
+        /** Importe y líneas por clase de las entradas vigentes (las canceladas no suman). */
+        function comprasTotalesPorClase(lista) {
+            var r = { total: { importe: 0, lineas: 0 }, inventario: { importe: 0, lineas: 0 }, gasto: { importe: 0, lineas: 0 }, otros: { importe: 0, lineas: 0 } };
+            var cent = { total: 0, inventario: 0, gasto: 0, otros: 0 };
+            (lista || []).forEach(function(c) {
+                if (!c || compraCancelada(c)) return;
+                (Array.isArray(c.lineas) ? c.lineas : []).forEach(function(l) {
+                    var k = compraClaseLinea(l), m = Math.round((Number(l && l.importe) || 0) * 100);
+                    cent[k] += m; cent.total += m; r[k].lineas++; r.total.lineas++;
+                });
+            });
+            Object.keys(cent).forEach(function(k) { r[k].importe = cent[k] / 100; });
+            return r;
+        }
+
+        function _comprasMemoriaClase() {
+            try { var m = JSON.parse(localStorage.getItem(COMPRAS_CLASE_LS) || '{}'); return (m && typeof m === 'object') ? m : {}; } catch (_) { return {}; }
+        }
+        function _comprasGuardarMemoriaClase(parsed) {
+            try {
+                var m = _comprasMemoriaClase();
+                (parsed.grupos || []).forEach(function(g) {
+                    (g.lineas || []).forEach(function(l) {
+                        if (l.enCatalogo === false && l.productoId && (l.clasificacion === 'gasto' || l.clasificacion === 'otros')) m[String(l.productoId)] = l.clasificacion;
+                    });
+                });
+                localStorage.setItem(COMPRAS_CLASE_LS, JSON.stringify(m));
+            } catch (_) {}
+        }
+        /** Paso 2: cada línea fuera del catálogo nace con lo que se eligió la última vez para ese código (o «Otros»). */
+        function _comprasClasificacionInicial(parsed) {
+            var mem = _comprasMemoriaClase();
+            (parsed.grupos || []).forEach(function(g) {
+                (g.lineas || []).forEach(function(l) {
+                    if (l.enCatalogo !== false) return;
+                    if (l.clasificacion !== 'gasto' && l.clasificacion !== 'otros') l.clasificacion = (mem[String(l.productoId)] === 'gasto') ? 'gasto' : 'otros';
+                });
+            });
+        }
+        function _comprasLineasFueraCatalogo(g) {
+            return (g.lineas || []).map(function(l, i) { return { l: l, i: i }; }).filter(function(x) { return x.l.enCatalogo === false; });
+        }
+        function comprasClasificarLinea(compraId, idx, clase) {
+            if (!_comprasImportPendiente || (clase !== 'gasto' && clase !== 'otros')) return;
+            var g = _comprasImportPendiente.grupos.find(function(x) { return x.compraId === compraId; });
+            var l = g && g.lineas[idx];
+            if (!l || l.enCatalogo !== false) return;
+            l.clasificacion = clase;
+            renderTab();
+        }
+        function comprasClasificarGrupo(compraId, clase) {
+            if (!_comprasImportPendiente || (clase !== 'gasto' && clase !== 'otros')) return;
+            var g = _comprasImportPendiente.grupos.find(function(x) { return x.compraId === compraId; });
+            if (!g) return;
+            g.lineas.forEach(function(l) { if (l.enCatalogo === false) l.clasificacion = clase; });
+            renderTab();
+        }
+
         // ── Resumen de la cabecera ────────────────────────────────────────────
         function _resumenCompras(lista) {
             // v5.27 — las canceladas no cuentan como documentos ni importe:
@@ -180,12 +276,18 @@
                                   _comprasFiltroDesde, _comprasFiltroHasta);
         }
 
-        /** El alcance del resumen: rango + proveedor elegido (la búsqueda de texto no lo cambia). */
-        function _comprasAlcance() {
+        /** Rango + proveedor, sin filtrar por clase: de aquí salen los importes de los botones de clasificación. */
+        function _comprasAlcanceSinClase() {
             var base = _comprasListaBase();
             if (!_comprasFiltroProveedor) return base;
             return base.filter(function(c) { return _claveProveedorCompra(c) === _comprasFiltroProveedor; });
         }
+
+        /** v5.74 — La lista tal como se ve: el rango con cada entrada reducida a la clase elegida (Total = igual que antes). */
+        function _comprasListaVista() { return _comprasProyectarLista(_comprasListaBase(), _comprasFiltroClase); }
+
+        /** El alcance del resumen: rango + proveedor + clase (la búsqueda de texto no lo cambia). */
+        function _comprasAlcance() { return _comprasProyectarLista(_comprasAlcanceSinClase(), _comprasFiltroClase); }
 
         var _COMPRAS_RANGO_MOTIVOS = {
             sin_permiso:      'tu usuario no puede leer compras',
@@ -250,7 +352,7 @@
             // v5.72 — rediseño Compras (opción A): una franja en lugar de 4 recuadros. El Total manda; las demás
             // cifras van en una línea. Mismos datos (_resumenCompras) y mismo alcance (rango y proveedor).
             var h = '<div class="cp-sum" role="group" aria-label="Resumen de compras">'
-                  + '<div class="cp-sum__tot"><span class="cp-sum__etq">Total compras</span><b class="num">' + escapeHtml(_dineroMX(r.importe)) + '</b></div>'
+                  + '<div class="cp-sum__tot"><span class="cp-sum__etq">Total compras' + (_comprasFiltroClase !== 'total' ? ' · ' + COMPRAS_CLASE_ETQ[_comprasFiltroClase] : '') + '</span><b class="num">' + escapeHtml(_dineroMX(r.importe)) + '</b></div>'
                   + '<div class="cp-sum__det"><span><b class="num">' + r.documentos + '</b> entrada' + (r.documentos === 1 ? '' : 's') + '</span>'
                   + '<span><b class="num">' + r.proveedores + '</b> proveedor' + (r.proveedores === 1 ? '' : 'es') + '</span>'
                   + '<span><b class="num">' + r.lineas + '</b> línea' + (r.lineas === 1 ? '' : 's') + '</span>'
@@ -308,6 +410,8 @@
             if (typeof comprasMenuSincronizar === 'function') comprasMenuSincronizar();   // v5.65 — ⋮ solo con rango de fechas
             var pv = document.getElementById('cp-prov-wrap');
             if (pv) pv.innerHTML = _comprasSelectorProveedor();
+            var cl = document.getElementById('cp-clases');
+            if (cl) cl.innerHTML = _comprasClasesHtml();   // v5.74 — los importes siguen al rango
             var lim = document.getElementById('cp-rango-limpiar');
             if (lim) lim.hidden = !comprasRangoActivo();
             var d = document.getElementById('cp-desde'), h = document.getElementById('cp-hasta');
@@ -1741,6 +1845,24 @@
                     }
                 }
 
+                // v5.74 — líneas fuera del catálogo: se clasifican aquí (Gasto u Otros). No suman al inventario.
+                var fuera = _comprasLineasFueraCatalogo(g);
+                if (fuera.length && !bloq) {
+                    html += '<div class="cp-nc"><div class="cp-nc__cab"><b>' + fuera.length + ' línea' + (fuera.length === 1 ? '' : 's') + ' fuera del catálogo</b>'
+                          + '<span>no suma' + (fuera.length === 1 ? '' : 'n') + ' al inventario · clasifica:</span>'
+                          + '<span class="cp-nc__todas"><button type="button" onclick="comprasClasificarGrupo(\'' + jsArg(g.compraId) + '\',\'gasto\')">Todas Gasto</button>'
+                          + '<button type="button" onclick="comprasClasificarGrupo(\'' + jsArg(g.compraId) + '\',\'otros\')">Todas Otros</button></span></div>';
+                    fuera.forEach(function(x) {
+                        var gas = x.l.clasificacion === 'gasto';
+                        html += '<div class="cp-nc__fila"><span class="cp-nc__txt">' + escapeHtml(x.l.descripcionSap || x.l.productoId || '—')
+                              + '<small>' + escapeHtml(String(x.l.productoId || '')) + ' · ' + escapeHtml(_dineroMX(x.l.importe)) + '</small></span>'
+                              + '<span class="fvs-tabs cp-nc__seg" role="group" aria-label="Clasificación de ' + escapeHtml(x.l.descripcionSap || x.l.productoId || 'la línea') + '">'
+                              + '<button type="button" class="fvs-tab' + (gas ? ' fvs-tab--on' : '') + '" aria-pressed="' + gas + '" onclick="comprasClasificarLinea(\'' + jsArg(g.compraId) + '\',' + x.i + ',\'gasto\')">Gasto</button>'
+                              + '<button type="button" class="fvs-tab' + (gas ? '' : ' fvs-tab--on') + '" aria-pressed="' + !gas + '" onclick="comprasClasificarLinea(\'' + jsArg(g.compraId) + '\',' + x.i + ',\'otros\')">Otros</button></span></div>';
+                    });
+                    html += '</div>';
+                }
+
                 if (g.incidencias.length) {
                     html += '<div style="margin-top:8px;font-size:.8rem;color:var(--warn)">'
                           + '<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> ' + g.incidencias.length + ' incidencia(s) — '
@@ -1881,6 +2003,7 @@
                     // persona la puede cambiar. Antes de dejar confirmar se
                     // verifica qué entradas ya están ingresadas.
                     comprasAplicarFechaDocumento(parsed);
+                    _comprasClasificacionInicial(parsed);   // v5.74 — líneas fuera del catálogo: Gasto u Otros (se elige en el paso 2)
                     parsed.verificando = true;
                     _comprasImportPendiente = parsed;
                     comprasImportView = 'vista_previa';
@@ -1938,6 +2061,7 @@
                     return;
                 }
 
+                _comprasClasificacionInicial(parsed);   // por si alguna línea quedó sin clase (nunca se guarda sin ella)
                 _crearBackupNombrado('pre_importacion_compras_' + Date.now());
                 showNotification('⏳ Guardando ' + importables.length + ' entrada(s)…');
 
@@ -1968,6 +2092,7 @@
                     else resultado.fallidas.push({ compraId: g.compraId, folio: g.folio, motivo: res.motivo || 'error desconocido' });
                 }
 
+                _comprasGuardarMemoriaClase(parsed);   // v5.74 — la próxima vez, ese código nace con la misma clase
                 _comprasImportPendiente = null;
                 _comprasImportResultado = resultado;
                 comprasImportView = 'incidencias';
@@ -2370,6 +2495,7 @@
                 // Eduardo, 12-oct-2026). Misma barra unificada que el resto de
                 // la app (06-busqueda-ui.js); el filtro de proveedor es un
                 // selector porque la lista de proveedores crece sin tope.
+                html += '<div id="cp-clases">' + _comprasClasesHtml() + '</div>';   // v5.74
                 html += BusquedaUI.barra('compras', {
                     placeholder: 'Buscar producto, código o folio…',
                     etiqueta: 'Buscar compras por producto, código o folio',
@@ -2417,6 +2543,28 @@
                 .sort(function(a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
         }
 
+        /** v5.74 — Clasificación: Total · Inventario · Gasto · Otros, cada botón con su importe (rango y proveedor elegidos). */
+        function _comprasClasesHtml() {
+            var t = comprasTotalesPorClase(_comprasAlcanceSinClase());
+            var h = '<div class="fvs-tabs cp-cl" role="group" aria-label="Clasificación de las líneas">';
+            ['total'].concat(COMPRAS_CLASES).forEach(function(k) {
+                var on = k === _comprasFiltroClase;
+                h += '<button type="button" class="fvs-tab' + (on ? ' fvs-tab--on' : '') + '" aria-pressed="' + on + '" data-cp-clase="' + k + '"'
+                   + ' onclick="comprasFiltrarClase(\'' + jsArg(k) + '\')">' + COMPRAS_CLASE_ETQ[k]
+                   + '<span class="cp-cl__v num">' + escapeHtml(_dineroMX(t[k].importe)) + '</span></button>';
+            });
+            return h + '</div>';
+        }
+
+        function comprasFiltrarClase(clase) {
+            _comprasFiltroClase = (clase === 'inventario' || clase === 'gasto' || clase === 'otros') ? clase : 'total';
+            var cl = document.getElementById('cp-clases');
+            if (cl) cl.innerHTML = _comprasClasesHtml();
+            var res = document.getElementById('cp-resumen');
+            if (res) res.innerHTML = _comprasResumenHtml();
+            if (typeof BusquedaUI !== 'undefined') BusquedaUI.refrescar('compras');
+        }
+
         function _comprasSelectorProveedor() {
             // v5.41 — los proveedores son los del rango de fechas activo.
             var base = _comprasListaBase();
@@ -2442,6 +2590,8 @@
             // v5.41 — el resumen sigue al proveedor elegido.
             var res = document.getElementById('cp-resumen');
             if (res) res.innerHTML = _comprasResumenHtml();
+            var cl = document.getElementById('cp-clases');
+            if (cl) cl.innerHTML = _comprasClasesHtml();   // v5.74 — los importes siguen al proveedor
             if (typeof BusquedaUI !== 'undefined') BusquedaUI.refrescar('compras');
         }
 
@@ -2499,7 +2649,7 @@
                   + (c.fecha && c.fecha !== _fechaIngresoDe(c) ? ' · documento SAP del ' + escapeHtml(_fechaLarga(c.fecha)) : '')
                   + '</div>'
                   + '<div class="cp-tarjeta__cifras">'
-                  + '<b>' + totalLineas + '</b> línea' + (totalLineas === 1 ? '' : 's')
+                  + '<b>' + totalLineas + '</b>' + (c._lineasDe && c._lineasDe !== totalLineas ? ' de ' + c._lineasDe : '') + ' línea' + ((c._lineasDe || totalLineas) === 1 ? '' : 's')
                   + ' · ' + _unidadesCompra(c) + ' unidades'
                   + ' · <b>' + _dineroMX(c.importe) + '</b></div>';
             if (cancel) {
@@ -2523,7 +2673,7 @@
 
         function _renderComprasResultados() {
             var consulta = (typeof _comprasSearchTerm !== 'undefined') ? _comprasSearchTerm : '';
-            var r = comprasFiltrar(_comprasListaBase(), consulta, _comprasFiltroProveedor);
+            var r = comprasFiltrar(_comprasListaVista(), consulta, _comprasFiltroProveedor);   // v5.74 — con la clase elegida
             if (!r.items.length) {
                 // v5.41 — un rango sin entradas no es «un filtro de más»: se dice cuál rango y se ofrece quitarlo.
                 if (comprasRangoActivo() && !consulta && !_comprasFiltroProveedor) {

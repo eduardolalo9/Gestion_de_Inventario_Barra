@@ -23,7 +23,7 @@ function nuevoContexto(extra) {
         console, Math, Date, String, Number, Array, Object, isFinite, JSON, RegExp, Promise, TextEncoder, TextDecoder,
         setTimeout, clearTimeout, setInterval, clearInterval,
         XLSX, products: [], compras: [], movimientos: [],
-        _comprasFiltroProveedor: '', _comprasSearchTerm: '',
+        _comprasFiltroProveedor: '', _comprasFiltroClase: 'total', _comprasSearchTerm: '',
         _permisos: { 'purchases.read': true },
         showNotification: (m) => notas.push(String(m)),
         showConfirm: () => {},
