@@ -53,7 +53,7 @@ chk('Ventas: el periodo se anuncia (role="status" aria-live) con su nombre compl
 chk('Ventas: ventasVerVista solo cambia de vista con las funciones de siempre (Mes → ventasVerMes, Semana → ventasVerSemanaActiva)', (() => { const f = extraer(s93, 'ventasVerVista') || ''; return /ventasVerMes\(\)/.test(f) && /ventasVerSemanaActiva\(\)/.test(f) && !/_vs\.(semana|mes) =/.test(f) && /window\.ventasVerVista = ventasVerVista;/.test(s93); })());
 chk('Ventas: se conservan ventasVerSemanaAnterior y ventasVerMes (compatibilidad)', /window\.ventasVerSemanaAnterior = ventasVerSemanaAnterior;/.test(s93) && /window\.ventasVerMes = ventasVerMes;/.test(s93));
 chk('Ventas: un «—» siempre dice por qué', /'el reporte no trae importe'/.test(s93) && /'sin artículos cobrados'/.test(s93));
-chk('Ventas: lugar en el top y parte de la venta, del periodo completo (no de la lista filtrada)', /var totalVenta = ventasResumen\(base\)\.ventaNeta;/.test(s93) && /_vsFila\(l, orden\[l\.sku\] \+ 1, totalVenta\)/.test(s93) && / de la venta<\/span>/.test(s93));
+chk('Ventas: lugar en el top y parte de la venta, del periodo completo (no de la lista filtrada)', /var totalVenta = ventasResumen\(base\)\.ventaNeta;/.test(s93) && /_vsFila\(l, orden\[l\.sku\] \+ 1, totalVenta\)/.test(s93) && /vs-fila__parte[^>]*>' \+ parte \+ '<\/span>/.test(s93));
 chk('Ventas: sigue sin un solo atributo style="…"', !/style\s*=/.test(s93.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')));
 
 // ── Pedido sugerido ──

@@ -193,7 +193,7 @@
         function renderCortesiasVenta(cz, opciones) {
             opciones = opciones || {};
             if (!cz || !cz.hay) return '';
-            var h = '<section class="vt-panel vt-cz" aria-labelledby="vtCzTit">'
+            var h = '<section class="vt-panel vt-cz' + (opciones.claseExtra ? ' ' + opciones.claseExtra : '') + '" aria-labelledby="vtCzTit">'
                   + '<div id="vtCzTit" class="vt-panel__tit">Cortesías y promociones 2x1</div>'
                   + '<div class="vt-ayuda vt-ayuda--chica">Salieron de la barra a $0. <b>Sí descuentan inventario</b> (ya están en el consumo de arriba) '
                   + 'y <b>no se costean contra la venta</b>: el costo es a precio de insumo, para control.</div>'
@@ -407,19 +407,19 @@
                 return;
             }
             var rango = (typeof _ventasTextoRango === 'function') ? _ventasTextoRango(sim.periodo.inicio, sim.periodo.fin) : '';
-            var msg = '🧾 PROCESAR VENTA DEL ' + rango + '\n\n'
+            var msg = 'PROCESAR VENTA DEL ' + rango + '\n\n'
                     + sim.skus + ' SKU · ' + sim.unidades + ' unidades vendidas\n'
                     + sim.totalInsumos + ' insumo(s) se descuentan del Total\n';
             if (sim.totalNoAlcanzan) {
-                msg += '⚠️ ' + sim.totalNoAlcanzan + ' insumo(s) no alcanzan · desviación ' + _vtMoneda(sim.costoDesviacion)
+                msg += 'Atención: ' + sim.totalNoAlcanzan + ' insumo(s) no alcanzan · desviación ' + _vtMoneda(sim.costoDesviacion)
                      + (sim.noAlcanzanSinPrecio ? ' (+' + sim.noAlcanzanSinPrecio + ' sin precio)' : '') + '\n';
             }
             if (sim.cortesias && sim.cortesias.hay) {
-                msg += '🎁 ' + sim.cortesias.cortesias.unidades + ' cortesía(s) y ' + sim.cortesias.promos.unidades + ' copa(s) de regalo 2x1 · '
+                msg += 'Cortesías: ' + sim.cortesias.cortesias.unidades + ' cortesía(s) y ' + sim.cortesias.promos.unidades + ' copa(s) de regalo 2x1 · '
                      + _vtMoneda(sim.cortesias.costoTotal) + ' a precio de insumo (descuentan inventario, no se costean contra la venta)\n';
             }
-            if (sim.efecto === 'anterior_al_corte') msg += 'ℹ️ Son ventas anteriores al último corte: se guardan, pero NO bajan el Total.\n';
-            if (sim.efecto === 'sin_ancla')         msg += 'ℹ️ No hay corte contabilizado: se guardan, pero el Total (respaldo) no baja todavía.\n';
+            if (sim.efecto === 'anterior_al_corte') msg += 'Nota: son ventas anteriores al último corte: se guardan, pero NO bajan el Total.\n';
+            if (sim.efecto === 'sin_ancla')         msg += 'Nota: no hay corte contabilizado: se guardan, pero el Total (respaldo) no baja todavía.\n';
             msg += '\nLas fechas procesadas no se pueden volver a cargar ni deshacer.\n¿Procesar?';
 
             showConfirm(msg, async function() {

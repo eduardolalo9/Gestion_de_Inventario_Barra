@@ -928,3 +928,9 @@ html[data-theme="light"] #inventarioModal .inv-pie { background: var(--bg); }
 /* v5.77 — Recetario en PC: la receta abierta en el panel se distingue en la lista */
 .rec-card--sel { border-color: var(--accent); background: var(--accent-dim); }
 [data-sbx-chips="recetario"] { flex-wrap: wrap; overflow: visible; }   /* v5.77: los 5 filtros bajan de línea, ninguno queda fuera de pantalla */
+.vs-periodos{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.vs-periodos__t{font-size:var(--d-fs-badge);font-weight:600;color:var(--txt-muted)}
+.vs-periodos__chip{padding:3px 10px;border:1px solid var(--border);border-radius:999px;font-size:var(--d-fs-sm);color:var(--txt-secondary);white-space:nowrap}
+.vs-fila__imp{white-space:nowrap}
+.vs-fila__imp .vs-fila__parte{margin-left:6px;padding:1px 6px;border-radius:999px;background:var(--accent-dim);color:var(--accent);font-size:var(--d-fs-badge)}
+.vs-pantalla .vs-acciones>.vs-btn{flex:1 1 0}

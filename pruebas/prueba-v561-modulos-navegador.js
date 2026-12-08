@@ -140,11 +140,11 @@ async function descargar(p, accion) {
   chk('Ventas: tocar el segmento que ya está activo no cambia nada', await p.evaluate(() => _vs.vista === 'semana' && _vsEsActiva()));
   const v3 = await p.evaluate(() => ({
     kpi: [...document.querySelectorAll('.vs-kpi__val')].map(e => e.textContent), esperado: biDinero(7680 + 6000.5 + 1450.25), prom: biDinero(ventasResumen(ventas).precioPromedio),
-    filas: [...document.querySelectorAll('.vs-fila')].map(li => ({ pos: (li.querySelector('.vs-fila__pos') || {}).textContent, imp: li.querySelector('.vs-fila__imp').textContent, parte: (li.querySelector('.vs-fila__parte') || {}).textContent, cant: li.querySelector('.vs-fila__cant').textContent }))
+    filas: [...document.querySelectorAll('.vs-fila')].map(li => ({ pos: (li.querySelector('.vs-fila__pos') || {}).textContent, imp: li.querySelector('.vs-fila__imp').firstChild.textContent.trim(), parte: (li.querySelector('.vs-fila__parte') || {}).textContent, cant: li.querySelector('.vs-fila__cant').textContent }))
   }));
   chk('★ D6 · Ventas: Venta neta y precio promedio con 2 decimales ($15,130.75)', v3.kpi[0] === v3.esperado && v3.kpi[0] === '$15,130.75' && v3.kpi[2] === v3.prom && /\.\d{2}$/.test(v3.kpi[2]), JSON.stringify(v3.kpi));
   chk('★ D6 · Ventas: importes de la lista con 2 decimales ($7,680.00, $6,000.50) y c/u con 2', v3.filas[0].imp === '$7,680.00' && v3.filas[1].imp === '$6,000.50' && /\$160\.00 c\/u/.test(v3.filas[0].cant), JSON.stringify(v3.filas));
-  chk('Ventas: cada producto del top dice su lugar y su parte de la venta (50.8 %)', v3.filas.map(f => f.pos).join(',') === '1,2,3' && v3.filas[0].parte === '50.8 % de la venta', JSON.stringify(v3.filas));
+  chk('Ventas: cada producto del top dice su lugar y su parte de la venta (50.8 %)', v3.filas.map(f => f.pos).join(',') === '1,2,3' && v3.filas[0].parte === '50.8 %', JSON.stringify(v3.filas));
   // Exportar (la semana activa): descarga real y relectura
   const exV = await descargar(p, () => p.click('.vs-btn--secundario'));
   if (!exV) NOVERIF.push('Excel de Ventas (SheetJS no disponible)');
