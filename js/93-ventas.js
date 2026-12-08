@@ -1186,10 +1186,11 @@
                  + (l.tipo ? '<span class="vs-pill">' + escapeHtml(l.tipo) + '</span>' : '')
                  + '<span class="vs-fila__nom">' + escapeHtml(l.nombre || l.sku) + '</span>'
                  + '<span class="vs-fila__sku">' + escapeHtml(l.sku) + _ventasEtiquetaRegalo(l)
-                 + (parte ? ' · <span class="vs-fila__parte">' + parte + ' de la venta</span>' : '') + '</span>'
+                 + '</span>'
                  + '</div>'
                  + '<div class="vs-fila__der">'
-                 + '<span class="vs-fila__imp num">' + (tieneImp ? _vsMoneda(l.ventaNeta) : '—') + '</span>'
+                 + '<span class="vs-fila__imp num">' + (tieneImp ? _vsMoneda(l.ventaNeta) : '—')
+                 + (parte ? ' <span class="vs-fila__parte" title="Parte de la venta total">' + parte + '</span>' : '') + '</span>'
                  + '<span class="vs-fila__cant num">' + _vsNum(n) + ' u.' + (prom !== null ? ' · ' + _vsMoneda(Math.round(prom * 100) / 100) + ' c/u' : '') + '</span>'
                  + '</div></li>';
         }
@@ -1379,7 +1380,8 @@
                 html += '<div class="vs-dias">'
                       + '<div class="vs-dias__cab"><span>Días cargados</span><b class="num">' + cubiertos.length + ' de 7</b></div>'
                       + _ventasTiraSemana(semanaVista, cubiertos)
-                      + '<div class="vt-ayuda">Periodos: ' + escapeHtml(d.periodos.map(function(x) { return _ventasTextoRango(x.inicio, x.fin); }).join(' · ')) + '</div>';
+                      + '<div class="vs-periodos" aria-label="Periodos cargados"><span class="vs-periodos__t">Periodos</span>'
+                      + d.periodos.map(function(x) { return '<span class="vs-periodos__chip">' + escapeHtml(_ventasTextoRango(x.inicio, x.fin)) + '</span>'; }).join('') + '</div>';
                 if (cubiertos.length < 7 && d.activa) {
                     html += '<div class="vt-msg vt-msg--aviso"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Faltan ' + (7 - cubiertos.length) + ' día(s) de esta semana: '
                           + 'el consumo teórico de abajo es parcial.</div>';
@@ -1397,7 +1399,7 @@
                 html += _renderConsumoTeorico();
                 if (typeof ventaCortesiasAnalizar === 'function' && typeof renderCortesiasVenta === 'function') {
                     html += renderCortesiasVenta(ventaCortesiasAnalizar(ventas, { productos: (typeof products !== 'undefined') ? products : [] }), {
-                        notaHistorica: 'En ventas importadas antes del 6-oct-2026, una promo 2x1 que comparte SKU con la venta normal no se puede separar (sí está en el consumo).'
+                        claseExtra: 'vs-dias', notaHistorica: 'En ventas importadas antes del 6-oct-2026, una promo 2x1 que comparte SKU con la venta normal no se puede separar (sí está en el consumo).'
                     });
                 }
             }
