@@ -61,7 +61,7 @@ chk('La ficha muestra el costo por línea con el mismo cálculo corregido',
     // REDISEÑO R7 retokenizó el color de "sin costo" (#d97706 a mano →
     // var(--warn), el alias semántico de --amber); el cálculo que importa
     // aquí —costoLinea, sin convertir de más— no cambió.
-    /costoLinea === null \? '<span style="color:var\(--warn\);">sin costo<\/span>' : \('\$' \+ costoLinea\.toFixed\(2\)\)/.test(receta));
+    /costoLinea === null \? '<span style="color:var\(--warn\);">sin costo<\/span>' : biDinero\(costoLinea\)/.test(receta));   // v5.77: moneda con separador de miles (biDinero) en lugar de toFixed(2)
 
 // ═══ 2 · Motor de consumo teórico ══════════════════════════════════════════
 chk('El motor vive en su propia capa (js/48-consumo-teorico.js) y no pinta nada',

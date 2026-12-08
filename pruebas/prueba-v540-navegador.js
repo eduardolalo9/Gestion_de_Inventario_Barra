@@ -41,7 +41,7 @@ const MONTAJE = () => {
   // ═══ 1 · Recetario ═══
   await p.evaluate(() => { activeTab = 'recetario'; renderTab(); }); await p.waitForTimeout(250);
   const chips = await p.evaluate(() => [...document.querySelectorAll('[data-sbx-chips="recetario"] .sbx-chip')].map(b => [b.textContent.trim(), b.getAttribute('aria-pressed')]));
-  chk('★ Recetario: chips «Receta» (activo por defecto) e «Insumo»', JSON.stringify(chips) === JSON.stringify([['Receta', 'true'], ['Insumo', 'false']]), JSON.stringify(chips));
+  chk('★ Recetario: chips «Receta» (activo por defecto) e «Insumo»', JSON.stringify(chips.slice(0, 2)) === JSON.stringify([['Receta', 'true'], ['Insumo', 'false']]), JSON.stringify(chips));
   chk('★ Las tarjetas ya no muestran Editar/Desactivar/Eliminar sueltos: solo el botón ⋮ (44 px de alto)', await p.evaluate(() => {
     const c = document.querySelector('.rec-card'); const b = c.querySelector('.rec-menu__btn'); const l = c.querySelector('.rec-menu__lista');
     return !!b && l.hidden && b.getBoundingClientRect().height >= 44 && !/Editar|Eliminar|Desactivar/.test(c.innerText);

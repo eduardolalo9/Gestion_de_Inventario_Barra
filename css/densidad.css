@@ -925,3 +925,6 @@ html[data-theme="light"] #inventarioModal .inv-pie { background: var(--bg); }
 .pf-aviso--ok { border-color: var(--border-mid); }
 /* v5.75 — la barra de búsqueda del conteo por almacén también queda fija en PC (en el teléfono ya lo hace .sbx--sticky) */
 @media (min-width: 768px) { .sbx--sticky[data-sbx="conteo"] { position: sticky; top: var(--sbx-top, 0px); padding: 6px 0; margin: -6px 0 4px; background: var(--bg); } }
+/* v5.77 — Recetario en PC: la receta abierta en el panel se distingue en la lista */
+.rec-card--sel { border-color: var(--accent); background: var(--accent-dim); }
+[data-sbx-chips="recetario"] { flex-wrap: wrap; overflow: visible; }   /* v5.77: los 5 filtros bajan de línea, ninguno queda fuera de pantalla */
