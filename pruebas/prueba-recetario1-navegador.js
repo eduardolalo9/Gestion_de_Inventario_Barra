@@ -89,7 +89,7 @@ const PUERTO = process.env.PUERTO || '8080';
   let ficha = await p.evaluate(() => document.getElementById('tabContent').innerText);
   chk('La ficha muestra los dos ingredientes con su costo por línea',
       /TEQUILA 1800 ANEJO/.test(ficha) && /JUGO DE PINA/.test(ficha) && /\$22\.50/.test(ficha) && /\$0\.90/.test(ficha), ficha.slice(0, 300));
-  chk('La ficha muestra el costo total por porción', /Costo por porción/.test(ficha) && /\$23\.40/.test(ficha), '');
+  chk('La ficha muestra el costo total por porción', /Costo por porción/i.test(ficha) && /\$23\.40/.test(ficha), '');
 
   await p.evaluate(() => {
     recetas[0].ingredientes.push({ productoId: '2000099', cantidad: 1, uom: 'PZA' });

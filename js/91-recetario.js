@@ -542,6 +542,7 @@
             if (idi) idi.value = ing.productoId || '';
             if (uom) uom.value = ing.uom || '';
             if (av) av.innerHTML = _recetaAvisoInsumoHtml(ing, producto);
+            _recetaCostoVivo();
         }
 
         function _recetaSugElegir(idx, productoId) {
@@ -559,6 +560,15 @@
             document.addEventListener('input', function(e) {
                 var t = e.target;
                 if (!t || !t.closest) return;
+                var campoVivo = t.matches && t.matches('#recetaIngredientesLista input[type=number], #recetaIngredientesLista [data-rin-uom]') ? t : null;
+                if (campoVivo) {
+                    var filaVivo = campoVivo.closest('[data-rin-fila]');
+                    if (filaVivo) {
+                        _recetaOnCambioIngrediente(parseInt(filaVivo.getAttribute('data-rin-fila'), 10), campoVivo.type === 'number' ? 'cantidad' : 'uom', campoVivo.value);
+                        _recetaCostoVivo();
+                    }
+                    return;
+                }
                 var nom = t.closest('[data-rin-nombre]');
                 if (!nom) return;
                 var idx = parseInt(nom.getAttribute('data-rin-nombre'), 10), ing = _recetaEditIngredientes[idx];
@@ -684,12 +694,49 @@
                         'onchange="_recetaOnCambioIngrediente(' + idx + ',\'uom\',this.value)" ' +
                         'class="w-full px-2 py-2 bg-white text-gray-900 border border-gray-200 rounded text-sm" placeholder="ml, oz…">';
                 html += '</div>';
-                html += '<button type="button" onclick="_recetaQuitarIngrediente(' + idx + ')" title="Quitar insumo" ' +
-                        'style="height:38px;width:38px;margin-top:18px;border-radius:8px;border:1px solid var(--border-mid);background:transparent;color:var(--danger);cursor:pointer;flex-shrink:0;"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>';
+                // v5.77 — costo de la línea en vivo (solo lectura: costoLineaReceta) y botón de quitar de 44×44.
+                html += '<div style="flex:1;min-width:80px;">';
+                html += '<label class="block text-xs font-medium text-gray-500 mb-1">Costo</label>';
+                html += '<div data-rin-costo class="num" style="min-height:38px;display:flex;align-items:center;font-size:.85rem;color:var(--txt-secondary);">—</div>';
+                html += '</div>';
+                html += '<button type="button" onclick="_recetaQuitarIngrediente(' + idx + ')" title="Quitar insumo" aria-label="Quitar insumo" ' +
+                        'style="height:44px;width:44px;margin-top:18px;border-radius:8px;border:1px solid var(--border-mid);background:transparent;color:var(--danger);cursor:pointer;flex-shrink:0;"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>';
                 html += '</div>';
             });
             cont.innerHTML = html;
+            _recetaCostoVivo();
         }
+
+        /**
+         * v5.77 — Costo en vivo del editor: costo de cada línea y «Costo estimado» de la receta, mientras se captura.
+         * Solo lee (costoLineaReceta); no guarda nada. Si una línea con insumo no se puede costear, el total dice «Incompleto»
+         * (mismo criterio que costoReceta: nunca un total parcial disfrazado de total).
+         */
+        function _recetaCostoVivo() {
+            var cont = document.getElementById('recetaIngredientesLista');
+            var tot = document.getElementById('recetaCostoVivo');
+            var suma = 0, hay = false, incompleto = false;
+            _recetaEditIngredientes.forEach(function(ing, idx) {
+                var vacia = !ing.productoId && (ing.cantidad === '' || ing.cantidad === undefined) && !ing.uom;
+                var celda = cont ? cont.querySelector('[data-rin-fila="' + idx + '"] [data-rin-costo]') : null;
+                if (vacia) { if (celda) celda.textContent = '—'; return; }
+                hay = true;
+                var producto = ing.productoId ? products.find(function(p) { return p.id === ing.productoId; }) : null;
+                var costo = (producto && typeof ing.cantidad === 'number' && isFinite(ing.cantidad)) ? costoLineaReceta(ing, producto) : null;
+                if (costo === null) {
+                    incompleto = true;
+                    if (celda) { celda.textContent = (producto && typeof ing.cantidad === 'number') ? 'sin costo' : '—'; celda.style.color = (producto && typeof ing.cantidad === 'number') ? 'var(--warn)' : ''; }
+                } else {
+                    suma += costo;
+                    if (celda) { celda.textContent = biDinero(costo); celda.style.color = ''; }
+                }
+            });
+            if (!tot) return;
+            tot.hidden = !hay;
+            var val = tot.querySelector('[data-rin-total]');
+            if (val) { val.textContent = incompleto ? 'Incompleto' : biDinero(suma); val.style.color = incompleto ? 'var(--warn)' : 'var(--accent)'; }
+        }
+        window._recetaCostoVivo = _recetaCostoVivo;
 
         function saveRecetaModal() {
             if (!hasPermission('recipe.edit')) {
@@ -940,10 +987,20 @@
             // vende); «Insumo» busca las recetas que llevan ese insumo.
             var f = BusquedaUI.filtros('recetario');
             if (!f.porReceta && !f.porInsumo) f.porReceta = true;
-            html += BusquedaUI.chips('recetario', [
+            var chipsLista = [
                 { id: 'porReceta', etiqueta: 'Receta', grupo: 'modo' },
                 { id: 'porInsumo', etiqueta: 'Insumo', grupo: 'modo' }
-            ]);
+            ];
+            // v5.77 — filtros de estado (solo para quien edita: ven el costo y el PV). Excluyentes entre sí; ninguno = todas.
+            if (hasPermission('recipe.edit') && recetas.length) {
+                var ce = _recetarioConteosEstado();
+                chipsLista.push(
+                    { id: 'estSinPV',       etiqueta: 'Sin PV',           contador: ce.sinPV,       grupo: 'estado' },
+                    { id: 'estIncompleto',  etiqueta: 'Costo incompleto', contador: ce.incompleto,  grupo: 'estado' },
+                    { id: 'estInactiva',    etiqueta: 'Inactivas',        contador: ce.inactivas,   grupo: 'estado' }
+                );
+            }
+            html += BusquedaUI.chips('recetario', chipsLista);
             html += BusquedaUI.region('recetario', _renderRecetarioResultados().html);
             return html;
         }
@@ -958,6 +1015,24 @@
             if (_recetasConflictoPV > 0) txt.push(_recetasConflictoPV + ' código(s) PV aparecen en recetas con contenido distinto; revísalas (buscar por código) y elimina la que sobre.');
             if (!txt.length) return '';
             return '<div class="pf-aviso" role="status" data-rec-aviso-duplicados>' + escapeHtml(txt.join(' ')) + '</div>';
+        }
+
+        // v5.77 — estado de cada receta para los filtros «Sin PV · Costo incompleto · Inactivas» (solo presentación).
+        //   Sin PV: activa y sin código (no descuenta inventario al venderse). Costo incompleto: activa y con algún insumo sin costo.
+        function _recetarioConteosEstado() {
+            var c = { sinPV: 0, incompleto: 0, inactivas: 0 };
+            recetas.forEach(function(r) {
+                if (!r.activa) { c.inactivas++; return; }
+                if (!r.pv) c.sinPV++;
+                if (costoReceta(r).incompleto) c.incompleto++;
+            });
+            return c;
+        }
+        function _recetarioCumpleEstado(r, f) {
+            if (f.estInactiva)   return !r.activa;
+            if (f.estSinPV)      return !!r.activa && !r.pv;
+            if (f.estIncompleto) return !!r.activa && costoReceta(r).incompleto;
+            return true;
         }
 
         function _renderRecetarioResultados() {
@@ -984,21 +1059,26 @@
                 // de esta pantalla, no del buscador en sí.
                 lista = lista.slice().sort(function(a, b) { return (a.nombre || '').localeCompare(b.nombre || ''); });
             }
+            if (puedeEditar) {
+                var fEst = BusquedaUI.filtros('recetario');
+                if (fEst.estInactiva || fEst.estSinPV || fEst.estIncompleto) lista = lista.filter(function(r) { return _recetarioCumpleEstado(r, fEst); });
+            }
             var lim = BusquedaUI.limite('recetario');
 
             if (lista.length === 0) {
                 return { html: BusquedaUI.vacio('recetario', 'recetas'), coincidencias: 0, total: res.total };
             }
 
-            var html = BusquedaUI.resumen('recetario', res.coincidencias, res.total, 'receta', 'recetas');
+            var html = BusquedaUI.resumen('recetario', lista.length, res.total, 'receta', 'recetas');
             if (puedeEditar) html += _recetarioAvisoDuplicados();
             // v5.39 (densidad) — tarjeta de receta en dos renglones cortos: nombre +
             // insignia; debajo categoría · insumos y el costo a la derecha en mono.
             html += '<div class="rec-lista">';
             lista.slice(0, lim).forEach(function(receta) {
                 var cr = costoReceta(receta);
-                var costoTxt = cr.incompleto ? 'Costo incompleto' : ('$' + cr.costo.toFixed(2));
-                html += '<div class="rec-card" data-sbx-item onclick="_recetarioAbrirFicha(\'' + jsArg(receta.id) + '\')">';
+                var costoTxt = cr.incompleto ? 'Costo incompleto' : biDinero(cr.costo);
+                var seleccionada = recetarioView === 'ficha' && recetarioFichaId === receta.id;   // v5.77: en el panel de PC se ve cuál receta está abierta
+                html += '<div class="rec-card' + (seleccionada ? ' rec-card--sel' : '') + '" data-sbx-item onclick="_recetarioAbrirFicha(\'' + jsArg(receta.id) + '\')">';
                 html += '<div class="rec-card__cab">';
                 html += '<p class="rec-card__nom">' + resaltarBusqueda(receta.nombre || '(sin nombre)', porInsumo ? '' : _recetarioSearchTerm) + '</p>';
                 if (!receta.activa) html += '<span style="font-size:.68rem;background:var(--card-high);color:var(--txt-muted);padding:2px 8px;border-radius:999px;white-space:nowrap;">Inactiva</span>';
@@ -1024,8 +1104,11 @@
             });
             html += '</div>';
             html += BusquedaUI.centinela('recetario', lista.length - lim);
-            return { html: html, coincidencias: res.coincidencias, total: res.total };
+            return { html: html, coincidencias: lista.length, total: res.total };
         }
+
+        /** Porcentaje legible: «<1%» en lugar de un 0% que parece que el insumo no cuesta. */
+        function _recetaPct(f) { var n = Math.round(f * 100); return (n === 0 && f > 0) ? '<1%' : n + '%'; }
 
         function _renderRecetaFicha(id) {
             var r = _recetaPorId(id);
@@ -1037,56 +1120,88 @@
             var puedeEditar = hasPermission('recipe.edit');
             var cr = costoReceta(r);
 
+            // v5.77 — ficha: costo por porción como cifra principal, % de cada insumo en el costo y datos de servicio en cuadrícula.
+            var pill = function(t, estilo) {
+                return '<span style="font-size:.72rem;font-weight:600;padding:2px 10px;border-radius:999px;background:var(--card-high);color:var(--txt-secondary);' + (estilo || '') + '">' + t + '</span>';
+            };
+            var etq = 'font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--txt-secondary);margin:0 0 4px;';
+            var lineas = (r.ingredientes || []).map(function(ing) {
+                var producto = products.find(function(p) { return p.id === ing.productoId; });
+                return { ing: ing, producto: producto, costo: producto ? costoLineaReceta(ing, producto) : null };
+            });
+            var base = lineas.reduce(function(a, l) { return a + (l.costo || 0); }, 0);
+            var mayor = null;
+            if (!cr.incompleto && base > 0 && lineas.length > 1) {
+                lineas.forEach(function(l) { if (l.costo !== null && (!mayor || l.costo > mayor.costo)) mayor = l; });
+            }
+
             var html = '<button type="button" onclick="_recetarioVolverALista()" ' +
-                       'style="background:none;border:none;color:var(--accent);font-size:.85rem;cursor:pointer;margin-bottom:14px;padding:0;"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i> Volver al recetario</button>';
+                       'style="background:none;border:none;color:var(--accent);font-size:.85rem;cursor:pointer;margin-bottom:6px;padding:0 8px 0 0;min-height:44px;display:inline-flex;align-items:center;gap:6px;"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i> Volver al recetario</button>';
             html += '<div style="background:var(--card);border:1px solid var(--border-mid);border-radius:16px;padding:20px;">';
-            html += '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">';
-            html += '<div><h2 style="font-size:1.4rem;font-weight:800;margin:0;color:var(--txt-primary);">' + escapeHtml(r.nombre || '') + '</h2>';
-            if (r.categoria) html += '<p style="color:var(--txt-secondary);margin:4px 0 0;">' + escapeHtml(r.categoria) + '</p>';
-            // r.pv (código, ej. PVB1000001) solo existe si la receta vino de una
-            // importación (Recetario-2) — nunca lo llena el editor manual.
-            if (r.pv) html += '<p style="color:var(--txt-secondary);font-size:.76rem;margin:4px 0 0;">Código: ' + escapeHtml(r.pv) + '</p>';
+            html += '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">';
+            html += '<div style="min-width:0;"><h2 style="font-size:1.4rem;font-weight:800;margin:0;color:var(--txt-primary);overflow-wrap:anywhere;">' + escapeHtml(r.nombre || '') + '</h2>';
+            var pills = '';
+            if (r.categoria) pills += pill(escapeHtml(r.categoria));
+            // r.pv (código, ej. PVB1000001) viene de una importación o se captura en el editor.
+            if (r.pv) pills += pill('Código: ' + escapeHtml(r.pv));
+            else if (puedeEditar && r.activa) pills += pill('Sin PV', 'background:var(--warn-dim);color:var(--warn);');
+            if (!r.activa) pills += pill('Inactiva');
+            if (pills) html += '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">' + pills + '</div>';
             html += '</div>';
-            // v5.40 — Editar / Desactivar / Eliminar ya no son tres botones sueltos:
-            // van en el menú de tres puntos, igual que en cada tarjeta de la lista.
+            // v5.40 — Editar / Desactivar / Eliminar van en el menú de tres puntos, igual que en cada tarjeta de la lista.
             if (puedeEditar) html += _recetaMenuHtml(r);
             html += '</div>';
 
+            if (puedeEditar) {
+                var tile = 'background:var(--surface);border:1px solid var(--border-mid);border-radius:12px;padding:12px 14px;';
+                html += '<div style="margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;">';
+                html += '<div style="' + tile + '"><p style="' + etq + '">Costo por porción</p>' +
+                        '<p class="' + (cr.incompleto ? '' : 'num') + '" style="margin:0;font-size:' + (cr.incompleto ? '1.2rem' : '1.6rem') + ';font-weight:800;color:' + (cr.incompleto ? 'var(--warn)' : 'var(--accent)') + ';">' +
+                        (cr.incompleto ? 'Incompleto' : biDinero(cr.costo)) + '</p></div>';
+                html += '<div style="' + tile + '"><p style="' + etq + '">Insumos</p><p class="num" style="margin:0;font-size:1.6rem;font-weight:800;color:var(--txt-primary);">' + lineas.length + '</p></div>';
+                if (mayor) {
+                    html += '<div style="' + tile + 'grid-column:1/-1;"><p style="' + etq + '">Insumo de mayor costo</p>' +
+                            '<p style="margin:0;color:var(--txt-primary);overflow-wrap:anywhere;"><b>' + escapeHtml(mayor.producto.name || mayor.ing.productoId) + '</b> · <span class="num">' +
+                            _recetaPct(mayor.costo / base) + '</span> del costo</p></div>';
+                }
+                html += '</div>';
+                if (cr.incompleto) {
+                    html += '<div class="pf-aviso" role="status"><b>Falta costear:</b> ' + escapeHtml(cr.faltantes.join(', ')) + '</div>';
+                }
+            }
+
             html += '<div style="margin-top:18px;">';
-            html += '<p style="font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--txt-secondary);margin-bottom:8px;">Ingredientes</p>';
+            html += '<p style="' + etq + 'margin-bottom:8px;">Ingredientes</p>';
             html += '<table class="rc-ingr" style="width:100%;border-collapse:collapse;font-size:.85rem;">';   // rc-ingr: nombres largos sin espacios envuelven (css/densidad.css)
-            r.ingredientes.forEach(function(ing) {
-                var producto = products.find(function(p) { return p.id === ing.productoId; });
-                var costoLinea = producto ? costoLineaReceta(ing, producto) : null;
+            var th = 'padding:4px;font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--txt-muted);border-bottom:1px solid var(--border-mid);';
+            html += '<thead><tr><th scope="col" style="' + th + 'text-align:left;">Insumo</th><th scope="col" style="' + th + 'text-align:right;">Cantidad</th>' +
+                    (puedeEditar ? '<th scope="col" style="' + th + 'text-align:right;">Costo</th>' : '') + '</tr></thead><tbody>';
+            lineas.forEach(function(l) {
+                var ing = l.ing, producto = l.producto, costoLinea = l.costo;
                 html += '<tr style="border-bottom:1px solid var(--border-mid);">';
                 html += '<td style="padding:8px 4px;color:var(--txt-primary);">' + escapeHtml(producto ? producto.name : (ing.descripcionExcel || ing.productoId)) +
                         (producto ? '' : ' <span style="color:var(--danger);font-size:.72rem;">(no está en el catálogo)</span>') + '</td>';
                 html += '<td style="padding:8px 4px;text-align:right;color:var(--txt-secondary);white-space:nowrap;">' +
                         escapeHtml(ing.cantidad) + ' ' + escapeHtml(ing.uom || '') + '</td>';
                 if (puedeEditar) {
-                    html += '<td style="padding:8px 4px;text-align:right;color:var(--txt-secondary);white-space:nowrap;">' +
-                            (costoLinea === null ? '<span style="color:var(--warn);">sin costo</span>' : ('$' + costoLinea.toFixed(2))) + '</td>';
+                    html += '<td class="num" style="padding:8px 4px;text-align:right;color:var(--txt-secondary);white-space:nowrap;">' +
+                            (costoLinea === null ? '<span style="color:var(--warn);">sin costo</span>' : biDinero(costoLinea)) +
+                            ((costoLinea !== null && !cr.incompleto && base > 0) ? '<br><span style="font-size:.72rem;color:var(--txt-muted);">' + _recetaPct(costoLinea / base) + '</span>' : '') + '</td>';
                 }
                 html += '</tr>';
             });
-            html += '</table></div>';
-
-            if (puedeEditar) {
-                html += '<div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border-mid);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">';
-                html += '<span style="font-weight:700;color:var(--txt-primary);">Costo por porción</span>';
-                html += '<span style="font-weight:800;font-size:1.05rem;color:' + (cr.incompleto ? 'var(--warn)' : 'var(--accent)') + ';">' +
-                        (cr.incompleto ? 'Incompleto — falta: ' + escapeHtml(cr.faltantes.join(', ')) : ('$' + cr.costo.toFixed(2))) + '</span>';
-                html += '</div>';
-            }
+            html += '</tbody></table></div>';
 
             var etiquetas = { metodo: 'Método', cristaleria: 'Cristalería', hielo: 'Hielo', decoracion: 'Decoración' };
-            ['metodo', 'cristaleria', 'hielo', 'decoracion'].forEach(function(campo) {
+            var datos = '';
+            ['cristaleria', 'hielo', 'decoracion'].forEach(function(campo) {
                 if (!r[campo]) return;
-                html += '<div style="margin-top:14px;">';
-                html += '<p style="font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--txt-secondary);margin-bottom:4px;">' + etiquetas[campo] + '</p>';
-                html += '<p style="color:var(--txt-primary);margin:0;white-space:pre-wrap;">' + escapeHtml(r[campo]) + '</p>';
-                html += '</div>';
+                datos += '<div><p style="' + etq + '">' + etiquetas[campo] + '</p><p style="color:var(--txt-primary);margin:0;white-space:pre-wrap;overflow-wrap:anywhere;">' + escapeHtml(r[campo]) + '</p></div>';
             });
+            if (datos) html += '<div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border-mid);display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px;">' + datos + '</div>';
+            if (r.metodo) {
+                html += '<div style="margin-top:14px;"><p style="' + etq + '">' + etiquetas.metodo + '</p><p style="color:var(--txt-primary);margin:0;white-space:pre-wrap;">' + escapeHtml(r.metodo) + '</p></div>';
+            }
 
             html += '</div>';
             return html;

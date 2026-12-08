@@ -101,14 +101,14 @@ chk('v5.40 · El placeholder menciona receta, código e insumo (los dos modos de
 // ═══ 4 · _renderRecetarioResultados() — EL MISMO TRATO QUE INICIO ══════════
 const fRes = funcion(rec, '_renderRecetarioResultados');
 chk('★ Existe _renderRecetarioResultados(), que devuelve {html, coincidencias, total} como el resto de pantallas',
-    /return \{ html: html, coincidencias: res\.coincidencias, total: res\.total \};/.test(fRes));
+    /return \{ html: html, coincidencias: lista\.length, total: res\.total \};/.test(fRes));
 chk('Sin recetas en absoluto, conserva el aviso de siempre ("Aún no hay recetas" / "Agrega la primera")',
     /Aún no hay recetas/.test(fRes) && /Agrega la primera con el botón de arriba/.test(fRes) &&
     /El administrador todavía no publica el recetario/.test(fRes));
 chk('★ Con recetas pero sin resultados de la búsqueda, usa el estado vacío COMPARTIDO (BusquedaUI.vacio), no un "Sin resultados" a mano',
     /BusquedaUI\.vacio\('recetario', 'recetas'\)/.test(fRes) && !/Sin resultados para/.test(fRes));
 chk('Muestra el resumen "N de M recetas" como el resto de pantallas',
-    /BusquedaUI\.resumen\('recetario', res\.coincidencias, res\.total, 'receta', 'recetas'\)/.test(fRes));
+    /BusquedaUI\.resumen\('recetario', lista\.length, res\.total, 'receta', 'recetas'\)/.test(fRes));
 chk('★ Pagina con BusquedaUI.centinela (\"Mostrar N más\") — antes pintaba TODAS las recetas de golpe, sin límite',
     /BusquedaUI\.centinela\('recetario', lista\.length - lim\)/.test(fRes));
 chk('★ Cada tarjeta lleva data-sbx-item — habilita la navegación con flechas del teclado (igual que Inicio/Pedidos/Historia)',
@@ -122,7 +122,7 @@ chk('El alfabetizado se hace sobre una COPIA (.slice()) — nunca reordena el ar
     /lista = lista\.slice\(\)\.sort\(/.test(fRes));
 chk('El costo por receta sigue calculándose con costoReceta() sin cambios (no se tocó el cálculo)',
     /var cr = costoReceta\(receta\);/.test(fRes) &&
-    /var costoTxt = cr\.incompleto \? 'Costo incompleto' : \('\$' \+ cr\.costo\.toFixed\(2\)\)/.test(fRes));
+    /var costoTxt = cr\.incompleto \? 'Costo incompleto' : biDinero\(cr\.costo\)/.test(fRes));
 chk('El badge "Inactiva" y el color de costo incompleto (var(--warn)) se conservan igual que en R7',
     /Inactiva<\/span>/.test(fRes) && /cr\.incompleto \? 'var\(--warn\)' : 'var\(--accent\)'/.test(fRes));
 

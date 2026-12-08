@@ -303,7 +303,7 @@
             html += '<div style="padding:10px 12px;margin-bottom:14px;border-radius:10px;'
                   + 'background:var(--warn-dim);border:1px solid var(--warn-dim);'
                   + 'color:var(--warn);font-size:.82rem;line-height:1.5">'
-                  + '⚠️ Esto reemplaza los ingredientes de cada receta que ya existe con el mismo PV. '
+                  + '<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Esto reemplaza los ingredientes de cada receta que ya existe con el mismo PV. '
                   + 'No se publica todavía — después de confirmar, sigue haciendo falta "Publicar recetario" '
                   + 'para que lo vean los demás.</div>';
 
@@ -314,7 +314,7 @@
                 html += '<div style="padding:10px 12px;margin-bottom:14px;border-radius:10px;'
                       + 'background:var(--surface);border:1px solid var(--border-mid);'
                       + 'color:var(--txt-secondary);font-size:.82rem;line-height:1.5">'
-                      + '🏷️ Fuera de alcance de la barra (almacén ' + ALMACEN_BARRA_CODIGO + '): '
+                      + '<i class="fa-solid fa-circle-info" aria-hidden="true"></i> Fuera de alcance de la barra (almacén ' + ALMACEN_BARRA_CODIGO + '): '
                       + '<b>' + (parsed.recetasOtroAlmacen || 0) + '</b> receta(s) de cocina o cava no se importan'
                       + ((parsed.ejemplosOtroAlmacen && parsed.ejemplosOtroAlmacen.length)
                           ? ' (' + escapeHtml(parsed.ejemplosOtroAlmacen.join(', ')) + '…)' : '')
@@ -328,7 +328,7 @@
             if (actualizadasPorNombre.length) {
                 html += '<div style="padding:10px 12px;margin-bottom:14px;border-radius:10px;'
                       + 'background:var(--accent-dim);border:1px solid var(--accent-dim2);color:var(--accent);font-size:.82rem">'
-                      + 'ℹ️ ' + actualizadasPorNombre.length + ' receta(s) se emparejaron por NOMBRE (no tenían PV — se crearon a mano antes): '
+                      + '<i class="fa-solid fa-circle-info" aria-hidden="true"></i> ' + actualizadasPorNombre.length + ' receta(s) se emparejaron por NOMBRE (no tenían PV — se crearon a mano antes): '
                       + escapeHtml(actualizadasPorNombre.slice(0, 5).map(function(r) { return r.nombre; }).join(', '))
                       + (actualizadasPorNombre.length > 5 ? '…' : '') + '</div>';
             }
@@ -349,10 +349,10 @@
                       + (r.totalIngredientes === 0 ? ' <span style="color:var(--danger)">— sin ingredientes en el Excel</span>' : '') + '</div>';
 
                 if (r.incidencias.length) {
-                    html += '<div style="margin-top:8px;font-size:.8rem;color:var(--warn)">'
-                          + '⚠️ ' + r.incidencias.length + ' incidencia(s) — '
+                    html += '<div style="margin-top:4px;font-size:.8rem;color:var(--warn);display:flex;align-items:center;flex-wrap:wrap;gap:4px">'
+                          + '<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> ' + r.incidencias.length + ' incidencia(s) — '
                           + '<button type="button" onclick="_recetarioVerIncidenciasGrupo(\'' + jsArg(r.pv) + '\')" '
-                          + 'style="color:var(--warn);text-decoration:underline;background:none;border:0;padding:0;font:inherit;cursor:pointer">ver detalle</button></div>';
+                          + 'style="color:var(--warn);text-decoration:underline;background:none;border:0;padding:0 4px;min-height:44px;font:inherit;cursor:pointer">ver detalle</button></div>';
                 }
                 html += '</div>';
             });
