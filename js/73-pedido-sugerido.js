@@ -438,6 +438,15 @@
                 + ' aria-label="Eliminar todos los pedidos"' + (n ? '' : ' disabled') + '>'
                 + '<i class="fa-solid fa-trash" aria-hidden="true"></i><span>Eliminar todos los pedidos</span></button>');
         }
+        // v5.79 — «Eliminar historial» de conteos vive en el ⋮ del encabezado de Historial (igual que en Pedidos).
+        function historialInventariosMenuHtml() {
+            if (typeof isAdmin !== 'function' || !isAdmin()) return '';
+            var n = (typeof inventories !== 'undefined' ? inventories.length : 0);
+            return _psmHtml('hiMenu', 'Acciones del historial de conteos',
+                '<button type="button" role="menuitem" class="rec-menu__item rec-menu__item--peligro" data-psm-accion="eliminar-conteos"'
+                + ' aria-label="Eliminar todo el historial de conteos"' + (n ? '' : ' disabled') + '>'
+                + '<i class="fa-solid fa-trash" aria-hidden="true"></i><span>Eliminar historial de conteos</span></button>');
+        }
         function _psmPintar(enfocar) {
             var w = document.querySelector('[data-psm-wrap]');
             if (!w) return;
@@ -460,6 +469,7 @@
                     if (acc === 'historial') abrirHistorialPedidos();
                     else if (acc === 'exportar') exportarPedidoSugeridoExcel();
                     else if (acc === 'eliminar-todos') deleteAllOrders();
+                    else if (acc === 'eliminar-conteos') deleteAllInventories();   // v5.79
                     else if (acc === 'fvs-exportar') exportarDiferenciasExcel();   // v5.73 — ⋮ de Físico vs Sistema
                     return;
                 }
@@ -735,4 +745,5 @@
         window.pedidosMenuHtml = pedidosMenuHtml;
         window.menuCabeceraHtml = _psmHtml;   // v5.73 — mismo ⋮ (y mismo controlador) para Físico vs Sistema
         window.historialPedidosMenuHtml = historialPedidosMenuHtml;
+        window.historialInventariosMenuHtml = historialInventariosMenuHtml;
         window.pedidoSugeridoConteoTotal = pedidoSugeridoConteoTotal;

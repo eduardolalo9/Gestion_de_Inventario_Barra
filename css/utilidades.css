@@ -518,34 +518,11 @@ table { border-collapse: collapse; }
 .cd-cancelar__acc { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 10px; }
 .pm-btn.cd-cancelar__ok { background: var(--danger); border-color: var(--danger); color: var(--card); font-weight: 700; }
 .pm-btn.cd-cancelar__ok:disabled { opacity: .5; cursor: not-allowed; }
-
-/* — Físico vs Sistema: grupos y tarjetas tipo reconteo — */
-.fvs-ayuda { margin: 0 0 10px; font-size: .8rem; color: var(--txt-secondary); line-height: 1.45; }
 .fvs-grupo { margin-bottom: 18px; }
-.fvs-grupo__cab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; padding: 6px 2px 8px; border-bottom: 1px solid var(--border-mid); margin-bottom: 10px; }
 .fvs-grupo__nom { font-weight: 800; font-size: .92rem; color: var(--txt-primary); }
 .fvs-grupo__dat { font-size: .76rem; color: var(--txt-secondary); }
-.fvs-grupo__lista { display: flex; flex-direction: column; gap: 10px; }
-.rc-card.fvs-card { border-left-width: 4px; }
-.rc-card.fvs-card--faltante { border-left-color: var(--danger); }
-.rc-card.fvs-card--sobrante { border-left-color: var(--ok); }
-.rc-card.fvs-card--coincide { border-left-color: var(--border-mid); }
-.rc-card.fvs-card--pendiente { border-left-color: transparent; opacity: .85; }
-.fvs-dif { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; text-align: right; flex-shrink: 0; }
-.fvs-dif__etq { font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
-.fvs-dif__val { font-size: 1.05rem; font-weight: 800; }
-.fvs-dif__neto { font-size: .74rem; }
-.fvs-dif--faltante { color: var(--danger); }
-.fvs-dif--sobrante { color: var(--ok); }
-.fvs-dif--coincide, .fvs-dif--pendiente { color: var(--txt-muted); }
-.rc-areas.fvs-areas { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 8px; }
-.rc-areas.fvs-areas--n1 { grid-template-columns: minmax(0, 1fr); }
-.rc-areas.fvs-areas--n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@media (min-width: 560px) { .rc-areas.fvs-areas--n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
 .rc-area.fvs-area { position: relative; min-height: 64px; justify-content: center; }
-.fvs-area__lapiz { position: absolute; top: 5px; right: 6px; font-size: .62rem; color: var(--txt-muted); }
-.fvs-card__pie { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 8px; font-size: .78rem; color: var(--txt-secondary); font-variant-numeric: tabular-nums; }
-.fvs-card__pie b { color: var(--txt-primary); }
 .fvs-card .num, .fvs-grupo__dat .num, .cp-coinc .num { font-family: var(--f-num); }
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -583,7 +560,6 @@ table { border-collapse: collapse; }
 .mc-cab { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; min-height: 52px; margin: -4px 0 10px; background: var(--card); border: 1px solid var(--border-mid); border-radius: 12px; padding: 4px; }
 .mc-cab__volver { width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--txt-primary); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .mc-cab__volver:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
-.mc-cab__titulo { margin: 0; text-align: center; font-family: var(--f-head); font-size: 1rem; font-weight: 800; color: var(--txt-primary); }
 .mc-cab__punto { justify-self: center; width: 10px; height: 10px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 4px var(--ok-dim); }
 .mc-cab__punto--warn { background: var(--warn); box-shadow: 0 0 0 4px var(--warn-dim); }
 .mc-pill { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--accent); background: var(--card); color: var(--accent); font-family: var(--f-head); font-size: .8125rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
@@ -790,7 +766,6 @@ table { border-collapse: collapse; }
 .vs-btn, .mc-pill, .ps-pie__btn, .vs-link, .ps-micro__sel { font-family: var(--f-head) !important; font-weight: 700 !important; letter-spacing: 0 !important; }
 
 /* v5.32 — «Exportar existencias a Excel» (js/97): desde v5.70 es una opción del ⋮ de Productos (rec-menu__item). */
-
 
 /* ══════════════════════════════════════════════════════════════════════════
    v5.34 — MI PERFIL (overlay de solo lectura). Solo usa tokens del sistema.

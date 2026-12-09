@@ -117,6 +117,7 @@ const PRUEBAS = [
     'prueba-v576-receta-insumo-navegador.js', // v5.76 — Recetario: insumo por nombre (sugerencias solo del catálogo) + ID automático y editable
     'prueba-v577-recetario-navegador.js',    // v5.77 — Recetario: filtros de estado, ficha con % de costo, costo en vivo del editor, vista previa de importación
     'prueba-v578-ventas-navegador.js',       // v5.78 — Ventas: periodos en chips, % junto al importe, Cortesías como tarjeta
+    'prueba-v579-historial-navegador.js',    // v5.79 — Historial: un solo filtro, reportes plegables, borrado en el ⋮, tabla legible en teléfono
 ];
 
 function esperarServidor(intentos) {
