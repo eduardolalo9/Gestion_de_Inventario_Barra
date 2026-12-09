@@ -185,11 +185,12 @@ const PUERTO = process.env.PUERTO || '8080';
     await p.waitForTimeout(400);
     const hs = await p.evaluate(() => {
       const c = document.getElementById('tabContent'); const M = window.__m;
+      const wRep = document.getElementById('historiaReportesWrap'); if (wRep) wRep.open = true;   // v5.79: en teléfono los reportes vienen plegados
       const borrar = c.querySelector('.ui-icono-btn--peligro'); const desc = c.querySelector('.hs-rep-acciones .adm-btn');
       return { emoji: M.emoji(c.innerText), estilos: c.querySelectorAll('[style]').length, vacio: !!c.querySelector('.ui-vacio--caja i'),
                tarjetas: c.querySelectorAll('.rep-card').length, borrar: borrar ? [M.alto(borrar), borrar.getBoundingClientRect().width, M.contraste(borrar)] : null,
                desc: desc ? M.alto(desc) : 0, cifra: getComputedStyle(c.querySelector('.rep-card-meta')).fontFamily,
-               sinIcono: [...c.querySelectorAll('i.fa-solid')].filter(i => i.getBoundingClientRect().width < 6).length };
+               sinIcono: [...c.querySelectorAll('i.fa-solid')].filter(i => !i.closest('.rec-menu__lista') && i.getBoundingClientRect().width < 6).length };   // v5.79: el menú ⋮ cerrado va oculto
     });
     chk(T + '★ Historia: sin emoji ni style="…", con estado vacío de icono del kit', hs.emoji === '' && hs.estilos === 0 && hs.vacio, JSON.stringify(hs));
     chk(T + '★ Reporte publicado: "Descargar" ≥ 44 px y eliminar ≥ 44×44 con contraste ≥ 3 (sin SVG a mano)',

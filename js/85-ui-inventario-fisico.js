@@ -2418,7 +2418,7 @@
                 html += '<h3 class="hi-inv__folio">' + resaltarBusqueda(inv.id, _historiaSearchTerm) + '</h3>';
                 html += '<span class="hi-inv__area">' + escapeHtml(areas[inv.area] || inv.area || 'General') + '</span>';
                 html += '</div>';
-                html += '<p class="hi-inv__meta">' + escapeHtml(inv.date) + ' · ' + inv.products.length + ' productos · Total: <span class="num">' + (inv.totalProducts || 0).toFixed(2) + '</span></p>';
+                html += '<p class="hi-inv__meta">' + escapeHtml(inv.date) + ' · ' + inv.products.length + (inv.products.length === 1 ? ' producto' : ' productos') + ' · Cant. total: <span class="num">' + (inv.totalProducts || 0).toFixed(2) + '</span></p>';
                 html += '</div>';
                 html += '<div class="hi-inv__acc">';
                 html += '<button type="button" class="ui-icono-btn" onclick="event.stopPropagation(); downloadInventory(\'' + jsArg(inv.id) + '\')" title="Descargar" aria-label="Descargar el conteo ' + idEsc + '"><i class="fa-solid fa-download" aria-hidden="true"></i></button>';
@@ -2430,7 +2430,7 @@
                     html += '<table class="hi-tabla"><thead><tr><th>Producto</th><th class="num">Stock (Enteras)</th><th class="num">Abiertas</th><th>Grupo</th></tr></thead><tbody>';
                     inv.products.forEach(p => {
                         const abiertasStr = p.abiertas ? p.abiertas.map(a => (a || 0).toFixed(2)).join(' + ') : '';
-                        html += '<tr><td>' + escapeHtml(p.name) + '</td><td class="num">' + p.stock + ' ' + escapeHtml(p.unit) + '</td><td class="num hi-tabla__abiertas">' + escapeHtml(abiertasStr) + '</td><td>' + escapeHtml(p.group || 'General') + '</td></tr>';
+                        html += '<tr><td class="hi-td-n">' + escapeHtml(p.name) + '</td><td class="num">' + p.stock + ' ' + escapeHtml(p.unit) + '</td><td class="num hi-tabla__abiertas">' + escapeHtml(abiertasStr) + '</td><td class="hi-td-g">' + escapeHtml(p.group || 'General') + '</td></tr>';
                     });
                     html += '</tbody></table></div></div>';
                 }
@@ -2477,33 +2477,20 @@
             if (_historiaVista === 'pedidos' && typeof historialPedidosMenuHtml === 'function') {
                 html = html.replace(/<\/header>$/, historialPedidosMenuHtml() + '</header>');
             }
+            // v5.79 — en la vista Inventario, «Eliminar historial» también vive en el ⋮ del encabezado.
+            if (_historiaVista !== 'pedidos' && typeof historialInventariosMenuHtml === 'function') {
+                html = html.replace(/<\/header>$/, historialInventariosMenuHtml() + '</header>');
+            }
             html += _historiaSegmentadoHtml();
             if (_historiaVista === 'pedidos') return html + renderHistorialPedidos();
-            // B14 (rediseño 2026-11) — dentro de Inventario, filtro por tipo: Todo | Reportes | Conteos (solo vista).
-            html += '<div class="hi-tipos" role="group" aria-label="Mostrar en Historia">';
-            [['todo', 'Todo'], ['reportes', 'Reportes'], ['conteos', 'Conteos']].forEach(function(t) {
-                var on = _historiaTipo === t[0];
-                html += '<button type="button" class="sbx-chip' + (on ? ' sbx-chip--on' : '') + '" aria-pressed="' + (on ? 'true' : 'false') + '" onclick="historiaVerTipo(\'' + jsArg(t[0]) + '\')">' + t[1] + '</button>';
-            });
-            html += '</div>';
 
-            // ── Sección: Reportes publicados por admin (visible para todos) ──
-            if (_historiaTipo !== 'conteos') {
-                html += '<div id="historiaReportesWrap" class="hs-seccion">';
-                html += '<h3 class="ui-titulo ui-titulo--seccion"><i class="fa-solid fa-file-chart-column" aria-hidden="true"></i> Reportes globales publicados</h3>';
-                html += '<div id="historiaReportesList" class="hi-reportes"><p class="ui-nota">Cargando…</p></div>';
-                html += '</div>';
-            }
-
-            // ── Sección: Historial de inventarios locales ────────────────────
-            if (_historiaTipo !== 'reportes' && inventories.length === 0) {
+            // v5.79 — un solo nivel de filtro: se quitó Todo | Reportes | Conteos. Primero el historial de conteos
+            // (lo que más se consulta) y debajo los reportes publicados, en una sección plegable.
+            if (inventories.length === 0) {
                 html += '<div class="ui-vacio ui-vacio--caja"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>No hay inventarios guardados</div>';
-            } else if (_historiaTipo !== 'reportes') {   // con el filtro «Reportes» la sección de conteos no se pinta
+            } else {
                 html += '<div class="hs-cab">';
                 html += '<h3 class="ui-titulo ui-titulo--seccion"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Historial de conteos</h3>';
-                if (isAdmin()) {
-                    html += '<button type="button" onclick="deleteAllInventories()" class="adm-btn warn hs-borrar" title="Eliminar todo el historial"><i class="fa-solid fa-trash" aria-hidden="true"></i> <span>Eliminar historial</span></button>';
-                }
                 html += '</div>';
                 // FASE 6 — barra unificada sobre folio, área, fecha y productos,
                 // con chips por área cuando hay más de una.
@@ -2516,6 +2503,12 @@
                 html += BusquedaUI.region('historia', _renderHistoriaResultados().html);
             }
 
+            // ── Sección plegable: Reportes publicados por admin (visible para todos). Cerrada en teléfono, abierta en PC. ──
+            html += '<details id="historiaReportesWrap" class="hs-seccion"' + ((typeof window !== 'undefined' && window.innerWidth >= 768) ? ' open' : '') + '>';
+            html += '<summary class="hi-rep__cab"><i class="fa-solid fa-file-chart-column" aria-hidden="true"></i> Reportes publicados <span id="historiaReportesN" class="hi-rep__n num"></span></summary>';
+            html += '<div id="historiaReportesList" class="hi-reportes"><p class="ui-nota">Cargando…</p></div>';
+            html += '</details>';
+
             // Cargar reportes async después de render
             setTimeout(function() {
                 const el = document.getElementById('historiaReportesList');
@@ -2527,6 +2520,7 @@
                         if (!el) return;
                         if (snap.empty) { el.innerHTML = '<div class="ui-vacio"><i class="fa-solid fa-file-chart-column" aria-hidden="true"></i>Sin reportes publicados aún</div>'; return; }
                         let rhtml = '';
+                        var nRep = document.getElementById('historiaReportesN'); if (nRep) nRep.textContent = snap.docs.length;
                         snap.docs.forEach(function(d) {
                             const r = d.data();
                             rhtml += '<div class="rep-card">';
