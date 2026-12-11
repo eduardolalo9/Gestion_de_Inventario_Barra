@@ -2046,40 +2046,65 @@ function exportToExcelConDatos(modo, conteoData, productsList, fileName, areasOv
             m.value = ''; c.value = ''; s.value = '';
         }
 
+        // v5.80 — Ajustes: filtro Pendientes | Resueltas y estado de la sección de áreas. Solo estado de vista (en memoria).
+        var _ajustesFiltro = 'pendiente';
+        var _ajustesAreasAbierto = null;   // null = por defecto (abierta en PC, cerrada en teléfono)
+        function ajustesFiltro(v) { _ajustesFiltro = (v === 'resueltas') ? 'resueltas' : 'pendiente'; renderTab(); }
+        window.ajustesFiltro = ajustesFiltro;
+        // «toggle» no burbujea: se escucha en captura, sin manejador en línea (el despachador CSP solo admite eventos de usuario).
+        if (typeof document !== 'undefined' && document.addEventListener) {
+            document.addEventListener('toggle', function(e) {
+                if (e.target && e.target.id === 'ajustesAreasWrap') _ajustesAreasAbierto = !!e.target.open;
+            }, true);
+        }
+
         function renderAjustesTab() {
             let html = '<div class="max-w-2xl mx-auto">';
-            html += UI.cabecera('Ajustes', isAdmin() ? 'Áreas de conteo y ajustes de producto.' : 'Solicita ajustes de producto y consulta su estado.');
+            html += UI.cabecera('Ajustes', isAdmin() ? 'Solicitudes de ajuste y áreas de conteo.' : 'Solicita ajustes de producto y consulta su estado.');
 
-            // R6: la administracion de areas de conteo vive aqui, y solo para
-            // el admin. La funcion devuelve cadena vacia si no lo es.
-            if (typeof renderAreasConteoAdmin === 'function') html += renderAreasConteoAdmin();
-
-            // Formulario para solicitar ajuste (solo usuarios)
+            // Formulario para solicitar ajuste (solo usuarios). v5.80: con etiquetas visibles.
             if (!isAdmin()) {
                 html += '<div class="adm-card aj-nuevo">';
                 html += '<h3><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Solicitar ajuste de producto</h3>';
+                html += '<label class="ui-etiqueta" for="ajusteProductoSel">Producto</label>';
                 html += '<select id="ajusteProductoSel" class="ui-campo" aria-label="Producto">';
                 html += '<option value="">— Selecciona un producto —</option>';
                 products.forEach(function(p) { html += '<option value="' + escapeHtml(p.id) + '">' + escapeHtml(p.name) + '</option>'; });
                 html += '</select>';
-                html += '<textarea id="ajusteMotivoTxt" class="ui-campo" placeholder="Motivo del ajuste (ej. conteo real vs sistema)" aria-label="Motivo del ajuste" rows="3"></textarea>';
-                html += '<input type="number" id="ajusteCantidadIn" class="ui-campo" placeholder="Cantidad sugerida (opcional)" aria-label="Cantidad sugerida" min="0" step="0.01" inputmode="decimal">';
+                html += '<label class="ui-etiqueta" for="ajusteMotivoTxt">Motivo</label>';
+                html += '<textarea id="ajusteMotivoTxt" class="ui-campo sa-motivo" placeholder="Ej. conteo real vs sistema" aria-label="Motivo del ajuste" rows="3"></textarea>';
+                html += '<label class="ui-etiqueta" for="ajusteCantidadIn">Cantidad sugerida (opcional)</label>';
+                html += '<input type="number" id="ajusteCantidadIn" class="ui-campo" placeholder="0" aria-label="Cantidad sugerida" min="0" step="0.01" inputmode="decimal">';
                 html += '<button class="adm-btn primary" onclick="solicitarAjusteDesdeFormulario()">';
                 html += '<i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Enviar solicitud</button>';
                 html += '</div>';
             }
 
+            const lista = isAdmin() ? _ajustes : _ajustes.filter(function(a) { return a.solicitanteUid === currentUserUid; });
+            // Lo que no es aprobado ni rechazado (incluido un estado desconocido) cuenta como pendiente, igual que al pintar.
+            const resuelto = function(a) { return a.estado === 'aprobado' || a.estado === 'rechazado'; };
+            const nRes  = lista.filter(resuelto).length;
+            const nPend = lista.length - nRes;
+            const verRes = (_ajustesFiltro === 'resueltas');
+            const visibles = lista.filter(function(a) { return verRes ? resuelto(a) : !resuelto(a); });
+
             html += '<div class="adm-card">';
             html += '<h3 class="ui-titulo--seccion"><i class="fa-solid fa-list-check" aria-hidden="true"></i> ';
-            html += isAdmin() ? 'Ajustes pendientes' : 'Mis solicitudes';
+            html += isAdmin() ? 'Solicitudes de ajuste' : 'Mis solicitudes';
+            if (nPend) html += ' <span class="bi-badge bi-badge--warn sa-cont num" aria-label="' + nPend + ' pendientes">' + nPend + '</span>';
             html += '</h3>';
+            const tab = function(id, texto, n, on) {
+                return '<button type="button" role="tab" class="fvs-tab' + (on ? ' fvs-tab--on' : '') + '" aria-selected="' + (on ? 'true' : 'false') + '"'
+                     + ' onclick="ajustesFiltro(\'' + jsArg(id) + '\')"><span>' + texto + '</span><span class="fvs-tab__n num">' + n + '</span></button>';
+            };
+            html += '<div class="fvs-tabs" role="tablist" aria-label="Estado de las solicitudes">'
+                  + tab('pendiente', 'Pendientes', nPend, !verRes) + tab('resueltas', 'Resueltas', nRes, verRes) + '</div>';
 
-            const lista = isAdmin() ? _ajustes : _ajustes.filter(function(a) { return a.solicitanteUid === currentUserUid; });
-
-            if (lista.length === 0) {
-                html += '<div class="ui-vacio"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>Sin ajustes pendientes</div>';
+            if (visibles.length === 0) {
+                html += '<div class="ui-vacio"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>'
+                      + (verRes ? 'Sin solicitudes resueltas' : 'Sin ajustes pendientes') + '</div>';
             } else {
-                lista.forEach(function(a) {
+                visibles.forEach(function(a) {
                     const ts = a.creadoEn ? new Date(a.creadoEn).toLocaleString('es-MX', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
                     // FASE 7 (S2) — todo lo que viene del documento se escapa o
                     // se normaliza. Antes estado y cantidadSugerida se pintaban
@@ -2089,8 +2114,12 @@ function exportToExcelConDatos(modo, conteoData, productsList, fileName, areasOv
                     const estado = (['pendiente', 'aprobado', 'rechazado'].indexOf(a.estado) !== -1) ? a.estado : 'pendiente';
                     const sug    = (typeof a.cantidadSugerida === 'number' && isFinite(a.cantidadSugerida)) ? a.cantidadSugerida : null;
                     const idSeg  = /^[A-Za-z0-9]{1,40}$/.test(String(a.id || '')) ? a.id : '';
+                    const cls = { pendiente: 'warn', aprobado: 'ok', rechazado: 'danger' }[estado];
+                    const ico = { pendiente: 'fa-clock', aprobado: 'fa-circle-check', rechazado: 'fa-xmark' }[estado];
+                    const etq = { pendiente: 'Pendiente', aprobado: 'Aprobado', rechazado: 'Rechazado' }[estado];
                     html += '<div class="ajuste-card ' + estado + '">';
-                    html += '<div class="ajuste-meta">' + escapeHtml(a.productoNombre || a.productoId) + ' · ' + escapeHtml(ts) + ' · <b>' + estado + '</b></div>';
+                    html += '<div class="ajuste-meta"><b class="sa-prod">' + escapeHtml(a.productoNombre || a.productoId) + '</b>'
+                          + '<span class="sa-sub"><span class="bi-badge bi-badge--' + cls + '"><i class="fa-solid ' + ico + '" aria-hidden="true"></i> ' + etq + '</span> ' + escapeHtml(ts) + '</span></div>';
                     html += '<div class="ajuste-desc">' + escapeHtml(a.motivo || '') + (sug !== null ? ' (Sugerido: ' + escapeHtml(String(sug)) + ')' : '') + '</div>';
                     if (isAdmin() && estado === 'pendiente' && idSeg) {
                         html += '<div class="ajuste-btns"><button type="button" class="ajuste-btn ok" onclick="resolverAjuste(\'' + jsArg(idSeg) + '\',\'aprobado\')"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Aprobar</button><button type="button" class="ajuste-btn nok" onclick="resolverAjuste(\'' + jsArg(idSeg) + '\',\'rechazado\')"><i class="fa-solid fa-xmark" aria-hidden="true"></i> Rechazar</button></div>';
@@ -2098,7 +2127,22 @@ function exportToExcelConDatos(modo, conteoData, productsList, fileName, areasOv
                     html += '</div>';
                 });
             }
-            html += '</div></div>';
+            html += '</div>';
+
+            // R6: la administracion de areas de conteo vive aqui, y solo para el admin
+            // (la funcion devuelve cadena vacia si no lo es). v5.80: debajo de las solicitudes y plegable
+            // (abierta en PC, cerrada en teléfono; siempre abierta mientras se edita un área).
+            if (typeof renderAreasConteoAdmin === 'function') {
+                const areasHtml = renderAreasConteoAdmin();
+                if (areasHtml) {
+                    const editando = (typeof _areaEditandoId !== 'undefined' && _areaEditandoId);
+                    const abierta = editando || (_ajustesAreasAbierto === null ? (typeof window !== 'undefined' && window.innerWidth >= 768) : _ajustesAreasAbierto);
+                    html += '<details id="ajustesAreasWrap" class="sa-areas"' + (abierta ? ' open' : '') + '>'
+                          + '<summary><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Áreas de conteo</summary>'
+                          + areasHtml + '</details>';
+                }
+            }
+            html += '</div>';
             return html;
         }
 

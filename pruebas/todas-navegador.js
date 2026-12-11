@@ -118,6 +118,7 @@ const PRUEBAS = [
     'prueba-v577-recetario-navegador.js',    // v5.77 — Recetario: filtros de estado, ficha con % de costo, costo en vivo del editor, vista previa de importación
     'prueba-v578-ventas-navegador.js',       // v5.78 — Ventas: periodos en chips, % junto al importe, Cortesías como tarjeta
     'prueba-v579-historial-navegador.js',    // v5.79 — Historial: un solo filtro, reportes plegables, borrado en el ⋮, tabla legible en teléfono
+    'prueba-v580-ajustes-navegador.js',      // v5.80 — Ajustes: solicitudes primero, filtro Pendientes | Resueltas, insignias, áreas plegables
 ];
 
 function esperarServidor(intentos) {
