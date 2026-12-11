@@ -363,12 +363,14 @@
                 if (editando) {
                     // El icono del área es un DATO que elige el administrador (puede
                     // ser un emoji): se edita como texto y se muestra tal cual.
+                    html += '<div class="ui-etiqueta">Icono y nombre del área</div>';
                     html += '<div class="ui-fila">';
                     html += '<input id="areaIco_' + escapeHtml(a.id) + '" class="ui-campo aj-area__ico-in" value="' + escapeHtml(a.icono || '') + '" '
                          +  'maxlength="4" aria-label="Icono del área">';
                     html += '<input id="areaNom_' + escapeHtml(a.id) + '" class="ui-campo aj-area__nom-in" value="' + escapeHtml(a.nombre) + '" '
                          +  'maxlength="40" placeholder="Nombre completo" aria-label="Nombre del área">';
                     html += '</div>';
+                    html += '<label class="ui-etiqueta" for="areaCor_' + escapeHtml(a.id) + '">Etiqueta corta (para los botones)</label>';
                     html += '<input id="areaCor_' + escapeHtml(a.id) + '" class="ui-campo" value="' + escapeHtml(a.etiquetaCorta || '') + '" '
                          +  'maxlength="20" placeholder="Etiqueta corta (para los botones)" aria-label="Etiqueta corta">';
                     html += '<div class="ui-fila">';
