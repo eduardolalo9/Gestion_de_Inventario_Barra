@@ -189,6 +189,7 @@
                         return;
                     }
                     auditoriaStatus[area] = 'completada';
+                    if (typeof avisosConteoSilenciarCierre === 'function') avisosConteoSilenciarCierre(area);   // v5.82: no avisarme de mi propio cierre
                     saveToLocalStorage();
                     _registrarEnSyncQueue({
                         tipo:    'reapertura_almacen',

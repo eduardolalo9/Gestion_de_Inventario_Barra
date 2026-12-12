@@ -121,7 +121,7 @@ chk('★ El texto guardado de una notificación NO se modifica: se limpia solo a
     // nadie más, por el filtro n.broadcast || n.destinatarioUid === uid). Lo
     // que este caso verifica — que el texto NO se reescribe al guardar, solo
     // se limpia al pintar — sigue intacto y no depende de esa llamada.
-    /function _notifTextoLimpio\(/.test(roles) && /escapeHtml\(_notifTextoLimpio\(n\.texto\)\)/.test(piezas.renderNotificacionesTab));
+    /function _notifTextoLimpio\(/.test(roles) && /_notifTextoLimpio\(n\.texto\)/.test(piezas.renderNotificacionesTab) && /escapeHtml\(texto\)/.test(piezas.renderNotificacionesTab));
 chk('El icono de la notificación sale del TIPO (ajuste, reporte, catálogo, recetario)',
     /ajuste: 'pen-to-square', reporte: 'file-chart-column', catalogo: 'boxes-stacked', recetario: 'book'/.test(roles));
 chk('showNotification conserva su emoji (texto plano de aviso)', /showNotification\('⚠️ Selecciona un producto'\)/.test(roles));   // v5.53: ahora vive en solicitarAjusteDesdeFormulario(), no dentro de un onclick

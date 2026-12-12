@@ -1572,10 +1572,12 @@
         function subscribeNotificacionesUsuario() {
             if (!_db || !currentUserUid || _unsubNotifs) return;
             const uid = currentUserUid;
+            // v5.82 — solo los últimos 14 días (mismo índice leido+creadoEn) y hasta 50; el «leído» es por dispositivo.
             _unsubNotifs = _db.collection('notificaciones')
                 .where('leido', '==', false)
+                .where('creadoEn', '>=', Date.now() - 14 * 86400000)
                 .orderBy('creadoEn', 'desc')
-                .limit(30)
+                .limit(50)
                 .onSnapshot(function(snap) {
                     _notificaciones = snap.docs
                         .map(function(d) { return Object.assign({ id: d.id }, d.data()); })
@@ -1598,37 +1600,36 @@
                 badge.style.display = 'none';
             }
         }
+        // v5.82 — la campanita suma lo que cada rol puede atender: avisos sin leer (de la nube y de conteo,
+        // este dispositivo) y, para administración, los ajustes pendientes de aprobar.
+        function _notifItemsTodos() {
+            const corte = Date.now() - 14 * 86400000;
+            const nube = _notificaciones.filter(function(n) { return n.creadoEn >= corte; });
+            const locales = (typeof avisosConteoLista === 'function') ? avisosConteoLista() : [];
+            return nube.concat(locales).sort(function(a, b) { return (b.creadoEn || 0) - (a.creadoEn || 0); });
+        }
+        function _notifEsLeida(n) {
+            return !!n.leido || (typeof notifEsLeida === 'function' && notifEsLeida(n.id));
+        }
+        function _ajustesPendientesN() {
+            return _ajustes.filter(function(a) { return a.estado === 'pendiente'; }).length;
+        }
         function actualizarBadgeNotif() {
-            // El admin no escucha 'notificaciones' (ver _reconciliarListenersPorAutorizacion:
-            // apaga _unsubNotifs al entrar en modo admin), así que esta cuenta no le
-            // aplica — su campanita la alimenta subscribeAjustesPendientes().
-            if (isAdmin()) return;
-            const unread = _notificaciones.filter(function(n) { return !n.leido; }).length;
-            _pintarBadgeNotif(unread);
+            const sinLeer = _notifItemsTodos().filter(function(n) { return !_notifEsLeida(n); }).length;
+            _pintarBadgeNotif(sinLeer + (isAdmin() ? _ajustesPendientesN() : 0));
         }
 
-        async function marcarNotifLeida(id) {
-            if (!_db || !id) return;
-            try {
-                await _db.collection('notificaciones').doc(id).update({ leido: true });
-                _notificaciones = _notificaciones.map(function(n) { return n.id === id ? Object.assign({}, n, { leido: true }) : n; });
-                actualizarBadgeNotif();
-                renderTab();
-            } catch (e) { console.warn('[Notif] Error marcando:', e); }
+        function marcarNotifLeida(id) {
+            if (!id) return;
+            if (typeof notifMarcarLeidas === 'function') notifMarcarLeidas([id]);
+            actualizarBadgeNotif();
+            renderTab();
         }
 
-        async function marcarTodasLeidas() {
-            if (!_db) return;
-            const batch = _db.batch();
-            _notificaciones.filter(function(n) { return !n.leido; }).forEach(function(n) {
-                batch.update(_db.collection('notificaciones').doc(n.id), { leido: true });
-            });
-            try {
-                await batch.commit();
-                _notificaciones = _notificaciones.map(function(n) { return Object.assign({}, n, { leido: true }); });
-                actualizarBadgeNotif();
-                renderTab();
-            } catch (e) { console.warn('[Notif] Error marcando todas:', e); }
+        function marcarTodasLeidas() {
+            if (typeof notifMarcarLeidas === 'function') notifMarcarLeidas(_notifItemsTodos().map(function(n) { return n.id; }));
+            actualizarBadgeNotif();
+            renderTab();
         }
 
         // ── MÓDULO: AJUSTES ────────────────────────────────────────────────
@@ -1653,8 +1654,8 @@
                     // rastro PERSISTENTE en la misma campanita del sidebar — no
                     // solo el toast del momento — así que sigue ahí aunque el
                     // admin estuviera desconectado cuando se solicitó.
-                    _pintarBadgeNotif(pending);
-                    if (activeTab === 'ajustes') renderTab();
+                    actualizarBadgeNotif();   // v5.82: pendientes + avisos sin leer
+                    if (activeTab === 'ajustes' || activeTab === 'notificaciones') renderTab();
                 }, function(err) { console.warn('[Ajustes] Error listener:', err); });
         }
 
@@ -1962,7 +1963,7 @@ function exportToExcelConDatos(modo, conteoData, productsList, fileName, areasOv
         // todavía se crean con emoji) se limpian solo al pintarlas: el dato
         // guardado no se modifica.
         function _notifIcono(tipo) {
-            var mapa = { ajuste: 'pen-to-square', reporte: 'file-chart-column', catalogo: 'boxes-stacked', recetario: 'book' };
+            var mapa = { ajuste: 'pen-to-square', reporte: 'file-chart-column', catalogo: 'boxes-stacked', recetario: 'book', 'conteo-inicio': 'pen-to-square', 'conteo-fin': 'circle-check', 'conteo-cierre': 'lock', conteo: 'clipboard-list' };
             return '<i class="fa-solid fa-' + (mapa[tipo] || 'bell') + '" aria-hidden="true"></i>';
         }
         function _notifTextoLimpio(texto) {
@@ -1986,38 +1987,93 @@ function exportToExcelConDatos(modo, conteoData, productsList, fileName, areasOv
             if (min >= 60 && min < 24 * 60) return 'hace ' + Math.floor(min / 60) + ' h';
             return d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
         }
+        // v5.82 — Notificaciones: «Sin leer | Anteriores», fila completa tocable (marca leído y abre el módulo), avisos de conteo
+        // y, para administración, los ajustes pendientes. El «leído» es por dispositivo (un aviso general ya no se oculta a todos).
+        var _notifFiltro = 'nuevas';
+        function notifFiltro(v) { _notifFiltro = (v === 'anteriores') ? 'anteriores' : 'nuevas'; renderTab(); }
+        function notifAbrir(id) {
+            const n = _notifItemsTodos().find(function(x) { return x.id === id; });
+            if (typeof notifMarcarLeidas === 'function') notifMarcarLeidas([id]);
+            actualizarBadgeNotif();
+            const tipo = n ? String(n.tipo || '') : '';
+            if (tipo === 'ajuste') { cfgAbrirSeccion('solicitudes'); switchTab('ajustes'); }
+            else if (tipo === 'catalogo') switchTab('productos');
+            else if (tipo === 'reporte') switchTab('historia');
+            else if (tipo === 'recetario') switchTab('recetario');
+            else if (tipo.indexOf('conteo') === 0) switchTab('inventario');
+            else renderTab();
+        }
+        function notifIrAAjustes() { cfgAbrirSeccion('solicitudes'); switchTab('ajustes'); }
+        window.notifFiltro = notifFiltro; window.notifAbrir = notifAbrir; window.notifIrAAjustes = notifIrAAjustes;
+
         function renderNotificacionesTab() {
             let html = '<div class="max-w-2xl mx-auto">';
-            // v5.43 — encabezado común (UI.cabecera); «Marcar todas leídas» como
-            // acción secundaria, solo si hay algo sin leer.
             html += UI.cabecera('Notificaciones', 'Avisos del inventario y de tu equipo.');
-            if (_notificaciones.some(function(n) { return !n.leido; })) {
+            const items = _notifItemsTodos();
+            const sinLeer = items.filter(function(n) { return !_notifEsLeida(n); });
+            const anteriores = items.filter(_notifEsLeida);
+            const verAnt = (_notifFiltro === 'anteriores');
+            const visibles = verAnt ? anteriores : sinLeer;
+
+            // Avisos del sistema en este teléfono (solo quien recibe avisos de conteo)
+            if (typeof avisosConteoElegible === 'function' && avisosConteoElegible()) {
+                const est = (typeof avisosPermisoEstado === 'function') ? avisosPermisoEstado() : 'nosoporta';
+                html += '<div class="no-sis">';
+                if (est === 'default') {
+                    html += '<p class="ui-nota">Recibe un aviso del sistema cuando alguien empiece o termine de contar y cuando se cierre un área.</p>'
+                          + '<button type="button" class="adm-btn primary" onclick="avisosPedirPermiso()"><i class="fa-solid fa-bell" aria-hidden="true"></i> Activar avisos en este teléfono</button>';
+                } else if (est === 'granted') {
+                    html += '<p class="ui-nota"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Avisos del sistema activos. Llegan con la app abierta o en segundo plano; con la app cerrada no.</p>';
+                } else if (est === 'denied') {
+                    html += '<p class="ui-nota ui-nota--error">Los avisos del sistema están bloqueados. Actívalos en los ajustes del navegador para este sitio.</p>';
+                } else {
+                    html += '<p class="ui-nota">Este navegador no admite avisos del sistema; los verás aquí dentro de la app.</p>';
+                }
+                html += '</div>';
+            }
+
+            // Administración: ajustes por aprobar
+            const pend = (isAdmin() && !verAnt) ? _ajustesPendientesN() : 0;
+            if (pend > 0) {
+                html += '<button type="button" class="notif-item unread no-fila no-ajustes" onclick="notifIrAAjustes()">'
+                      + '<span class="nt-icono"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></span>'
+                      + '<span class="notif-body"><span class="notif-text">' + pend + (pend === 1 ? ' ajuste pendiente de aprobar' : ' ajustes pendientes de aprobar') + '</span></span>'
+                      + '<span class="bi-badge bi-badge--warn num">' + pend + '</span></button>';
+            }
+
+            const tab = function(id, texto, n, on) {
+                return '<button type="button" role="tab" class="fvs-tab' + (on ? ' fvs-tab--on' : '') + '" aria-selected="' + (on ? 'true' : 'false') + '"'
+                     + ' onclick="notifFiltro(\'' + jsArg(id) + '\')"><span>' + texto + '</span><span class="fvs-tab__n num">' + n + '</span></button>';
+            };
+            html += '<div class="fvs-tabs" role="tablist" aria-label="Avisos">' + tab('nuevas', 'Sin leer', sinLeer.length, !verAnt) + tab('anteriores', 'Anteriores', anteriores.length, verAnt) + '</div>';
+            if (!verAnt && sinLeer.length) {
                 html += '<div class="pg-acc"><button type="button" class="bt bt--secundario" onclick="marcarTodasLeidas()">'
                       + '<i class="fa-solid fa-check" aria-hidden="true"></i> Marcar todas leídas</button></div>';
             }
-            if (_notificaciones.length === 0) {
-                html += '<div class="ui-vacio ui-vacio--caja"><i class="fa-solid fa-bell" aria-hidden="true"></i>Sin notificaciones nuevas</div>';
+
+            if (visibles.length === 0) {
+                html += '<div class="ui-vacio ui-vacio--caja"><i class="fa-solid fa-bell" aria-hidden="true"></i>'
+                      + (verAnt ? 'Sin avisos anteriores (se guardan 14 días)' : 'Todo al día') + '</div>';
             } else {
                 html += '<div class="notif-wrap">';
                 let diaPrevio = null;
-                _notificaciones.forEach(function(n) {
+                visibles.forEach(function(n) {
                     const ts = n.creadoEn ? new Date(n.creadoEn).toLocaleString('es-MX', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
                     const dia = n.creadoEn ? _notifDia(n.creadoEn) : 'Sin fecha';
                     if (dia !== diaPrevio) { html += '<h3 class="notif-dia">' + escapeHtml(dia) + '</h3>'; diaPrevio = dia; }
-                    // v5.26 (hallazgo #4, Cero Pérdida de Datos / XSS) — el id iba
-                    // crudo dentro de un onclick: un documento con un id elegido a
-                    // mano (p.ej. desde la consola del navegador, saltándose
-                    // crearNotificacion()) podía romper el atributo y ejecutar
-                    // código con la sesión de quien abriera esta pantalla. Mismo
-                    // candado que ya usa /ajustes: si no es el id alfanumérico
-                    // esperado, se descarta y el botón simplemente no se pinta.
+                    // El id se valida (alfanumérico) antes de ir dentro de un onclick: sin id válido la fila no es tocable.
                     const idSeg = /^[A-Za-z0-9]{1,40}$/.test(String(n.id || '')) ? n.id : '';
-                    html += '<div class="notif-item' + (n.leido ? '' : ' unread') + '">';
-                    html += '<span class="notif-dot' + (n.leido ? ' read' : '') + '" aria-hidden="true"></span>';
+                    const leida = _notifEsLeida(n);
+                    const texto = _notifTextoLimpio(n.texto);
+                    const ins = /^Ajuste aprobado/i.test(texto) ? '<span class="bi-badge bi-badge--ok">Aprobado</span>'
+                              : /^Ajuste rechazado/i.test(texto) ? '<span class="bi-badge bi-badge--danger">Rechazado</span>' : '';
+                    html += (idSeg ? '<button type="button" onclick="notifAbrir(\'' + jsArg(idSeg) + '\')"' : '<div')
+                          + ' class="notif-item no-fila' + (leida ? '' : ' unread') + '">';
+                    html += '<span class="notif-dot' + (leida ? ' read' : '') + '" aria-hidden="true"></span>';
                     html += '<span class="nt-icono">' + _notifIcono(n.tipo) + '</span>';
-                    html += '<div class="notif-body"><div class="notif-text">' + escapeHtml(_notifTextoLimpio(n.texto)) + '</div><div class="notif-time ui-mono" title="' + escapeHtml(ts) + '">' + escapeHtml(n.creadoEn ? _notifRelativa(n.creadoEn) : '') + '</div></div>';
-                    if (!n.leido && idSeg) html += '<button type="button" class="ui-link" onclick="marcarNotifLeida(\'' + jsArg(idSeg) + '\')">Leído</button>';
-                    html += '</div>';
+                    html += '<span class="notif-body"><span class="notif-text">' + escapeHtml(texto) + '</span><span class="notif-time ui-mono" title="' + escapeHtml(ts) + '">'
+                          + escapeHtml(_notifRelativa(n.creadoEn)) + '</span></span>' + ins;
+                    html += idSeg ? '</button>' : '</div>';
                 });
                 html += '</div>';
             }

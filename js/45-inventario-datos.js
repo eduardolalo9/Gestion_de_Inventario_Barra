@@ -591,6 +591,8 @@ function subscribeAllUsersAuditoria() {
                 }
                 // Reconstruir auditoriaConteo agregado (suma/promedio de todos los usuarios)
         _recalcAdminAggregatedConteo();
+        // v5.82 — avisos de conteo: empezó / terminó (solo lee allUsersAuditoria)
+        if (typeof avisosConteoProcesar === 'function') avisosConteoProcesar();
         // FIX-8: Debounce render — max 1 cada 500ms con múltiples usuarios
         clearTimeout(_adminRenderTimer);
         _adminRenderTimer = setTimeout(function() {
@@ -1212,6 +1214,8 @@ const usersList = Object.values(allUsersAuditoria);
                     if (typeof _guardarAreasLocal === 'function') _guardarAreasLocal();
                 }
                 if (data.auditoriaStatus && typeof data.auditoriaStatus === 'object') auditoriaStatus = data.auditoriaStatus;
+                // v5.82 — avisos de conteo: «área cerrada para todos» (solo lee; tras asentarse la sesión)
+                if (typeof avisosConteoProcesar === 'function') setTimeout(avisosConteoProcesar, 0);
                 if (data.auditoriaConteo && typeof data.auditoriaConteo === 'object') auditoriaConteo = data.auditoriaConteo;
 
                 // Detectar cambio de sesión de auditoría — delega en la

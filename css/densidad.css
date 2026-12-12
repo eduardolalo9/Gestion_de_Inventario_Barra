@@ -762,6 +762,15 @@ html[data-theme] :is(.sbx-vacio__texto, .vt-vacio__txt, .vs-vacio__s, .inicio-va
 .notif-dia { margin: 10px 0 2px; padding: 0 var(--d-pad); font-size: var(--d-fs-etq); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--txt-secondary); }
 .notif-dia:first-child { margin-top: 8px; }
 .notif-dia::first-letter { text-transform: uppercase; }
+/* v5.82 · Notificaciones: fila completa tocable (≥ 44 px), avisos del sistema y ajustes pendientes */
+.no-fila { width: 100%; min-height: 44px; text-align: left; font: inherit; color: inherit; background: transparent; border: 0; border-bottom: 1px solid var(--border); cursor: pointer; }
+.no-fila .notif-text, .no-fila .notif-time { display: block; }
+.no-fila:not(.unread) .notif-text { color: var(--txt-muted); }
+.no-fila:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.no-ajustes { margin-bottom: 10px; border: 1px solid var(--border-mid); border-radius: var(--d-radio); }
+.no-sis { margin-bottom: 10px; padding: 12px; border: 1px solid var(--border-mid); border-radius: var(--d-radio); background: var(--card); }
+.no-sis > p { margin: 0 0 8px; }
+.no-sis > p:last-child { margin: 0; }
 /* B14 · Importar: plantillas como enlace compacto (P «Subir archivo» + «Plantilla: .xlsx · .csv»); en escritorio las
    tarjetas van en tres columnas. Los enlaces conservan 44 px de objetivo táctil. */
 .imp-sec__plantillas { display: flex; flex-wrap: wrap; align-items: center; gap: 0 2px; font-size: var(--d-fs-sm); color: var(--txt-secondary); }
