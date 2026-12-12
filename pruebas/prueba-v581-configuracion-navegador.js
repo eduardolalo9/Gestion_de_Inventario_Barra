@@ -41,11 +41,11 @@ const ARRANQUE = (perm) => {
     chk(tag + 'sin lista duplicada de «Reportes publicados» y sin desborde', !r.reportes && r.sw <= r.vw, r.sw + '/' + r.vw);
     const m = await p.evaluate(() => {
       switchTab('admin'); const t1 = activeTab;
-      switchTab('inicio'); abrirMiPerfil();
+      switchTab('inicio'); cfgAbrirSeccion('cuenta'); switchTab('ajustes');
       return { t1, t2: activeTab, cuentaAbierta: document.getElementById('cfg-cuenta').open, txt: document.getElementById('cfg-cuenta').innerText };
     });
     chk(tag + 'switchTab("admin") redirige a Configuración', m.t1 === 'ajustes');
-    chk(tag + 'abrirMiPerfil() abre Configuración con Mi cuenta desplegada (correo, rol, estado)', m.t2 === 'ajustes' && m.cuentaAbierta && /edu@barra\.mx/.test(m.txt) && /Rol/.test(m.txt), JSON.stringify(m).slice(0, 200));
+    chk(tag + 'Configuración → Mi cuenta (v5.84: sin icono ni menú de perfil aparte) desplegada (correo, rol, estado)', m.t2 === 'ajustes' && m.cuentaAbierta && /edu@barra\.mx/.test(m.txt) && /Rol/.test(m.txt), JSON.stringify(m).slice(0, 200));
     const e = await p.evaluate(() => {
       abrirUsuariosPermisos(); const enEquipo = /Gestión de equipo/.test(document.getElementById('tabContent') ? document.getElementById('tabContent').innerText : document.body.innerText);
       cerrarUsuariosPermisos(); const vuelve = !!document.getElementById('cfg-equipo') && document.getElementById('cfg-equipo').open;

@@ -156,9 +156,9 @@
                        + '<div class="cd-item__meta">' + escapeHtml(l.productoId)
                        + (l.descripcionSap && l.descripcionSap !== l.nombre ? ' · ' + escapeHtml(l.descripcionSap) : '') + '</div></div>'
                        + '<div class="cd-item__cifras">'
-                       + '<div class="num">' + l.cantidadDocumento + ' ' + escapeHtml(l.unidadDocumento) + '</div>'
+                       + '<div class="num">' + _cantidad2(l.cantidadDocumento) + ' ' + escapeHtml(l.unidadDocumento) + '</div>'
                        + (l.unidadInventario && l.cantidadInventario !== l.cantidadDocumento
-                          ? '<div class="cd-item__meta num">+' + l.cantidadInventario + ' ' + escapeHtml(l.unidadInventario) + ' al inventario</div>' : '')
+                          ? '<div class="cd-item__meta num">+' + _cantidad2(l.cantidadInventario) + ' ' + escapeHtml(l.unidadInventario) + ' al inventario</div>' : '')
                        + '<div class="cd-item__meta num">' + _cdMoneda(l.costoUnitario) + ' c/u · <b>' + _cdMoneda(l.importe) + '</b></div>'
                        + '</div></li>';
                 });
@@ -178,7 +178,7 @@
                        + '<div class="cd-item__nom">' + escapeHtml(a.nombre)
                        + '<div class="cd-item__meta">' + a.entradas + ' entrada' + (a.entradas === 1 ? '' : 's')
                        + (a.ultimoCosto !== null ? ' · último costo ' + _cdMoneda(a.ultimoCosto) : '') + '</div></div>'
-                       + '<div class="cd-item__cifras"><div class="num">' + a.cantidad + ' ' + escapeHtml(a.unidad) + '</div>'
+                       + '<div class="cd-item__cifras"><div class="num">' + _cantidad2(a.cantidad) + ' ' + escapeHtml(a.unidad) + '</div>'
                        + '<div class="cd-item__meta num">' + _cdMoneda(a.importe) + '</div></div></li>';
                 });
                 h += '</ul>';

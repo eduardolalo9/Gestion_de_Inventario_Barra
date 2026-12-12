@@ -29,7 +29,7 @@
 // pruebas/prueba-integridad-split.js falla si se desincronizan: un index.html
 // nuevo sirviendo un .js viejo desde cache es el fallo mas dificil de
 // diagnosticar que puede tener una PWA partida en archivos.
-const APP_VERSION = '5.83';
+const APP_VERSION = '5.84';
 const CACHE_NAME  = 'barinventory-v' + APP_VERSION;
 
 // SW8 FIX: OFFLINE_URL calculado desde el scope del SW en tiempo de ejecución.
@@ -107,8 +107,8 @@ const WARM_URLS = [
     './js/54-sync-vivo.js?v=' + APP_VERSION,        // v5.22
     './js/56-mi-perfil.js?v=' + APP_VERSION,        // v5.34
     './js/57-almacenamiento.js?v=' + APP_VERSION,   // v5.63 — pantalla Almacenamiento
-    './js/58-avisos-conteo.js?v=' + APP_VERSION,    // v5.83 — avisos de conteo
-    './js/59-foco-modales.js?v=' + APP_VERSION,    // v5.83 — foco en modales
+    './js/58-avisos-conteo.js?v=' + APP_VERSION,    // v5.84 — avisos de conteo
+    './js/59-foco-modales.js?v=' + APP_VERSION,    // v5.84 — foco en modales
     './js/60-arranque.js?v=' + APP_VERSION,
     './js/70-conversion-render.js?v=' + APP_VERSION,
     './js/71-posicion-conteo.js?v=' + APP_VERSION,  // v5.17
