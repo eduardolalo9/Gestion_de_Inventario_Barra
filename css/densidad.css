@@ -54,13 +54,13 @@ html body .sticky.top-0 > .max-w-7xl.mx-auto.px-3 { padding: 2px 8px !important;
 html body .sticky.top-0 .hd-fila-cab { gap: 2px; min-height: 44px; }
 html body .sticky.top-0 h1, html[data-theme] body .sticky.top-0 h1 { font-size: var(--d-fs-tit) !important; font-weight: 800 !important; letter-spacing: -.01em !important; }
 html body .sticky.top-0 .hd-logo { width: 22px; height: 22px; border-radius: 6px; margin-right: 4px; }
-html body #hamburgerBtn, html body #themeToggleBtn, html body #perfilBtn,
-html[data-theme] body #hamburgerBtn, html[data-theme] body #themeToggleBtn, html[data-theme] body #perfilBtn {
+html body #hamburgerBtn, html body #themeToggleBtn,
+html[data-theme] body #hamburgerBtn, html[data-theme] body #themeToggleBtn {
     width: 44px !important; height: 44px !important; border-radius: var(--d-radio-sm) !important;
     background: transparent !important; border: 0 !important; color: var(--txt-secondary) !important; box-shadow: none !important;
 }
 html body #hamburgerBtn { color: var(--txt-primary) !important; }
-html body #perfilBtn:hover, html body #hamburgerBtn:hover, html body #themeToggleBtn:hover { background: var(--card-high) !important; }
+html body #hamburgerBtn:hover, html body #themeToggleBtn:hover { background: var(--card-high) !important; }
 html body #headerActions .hd-fila { gap: 4px; }
 
 /* ── Barra inferior: 56 px, ícono 20 + etiqueta 10 px ───────────────────── */

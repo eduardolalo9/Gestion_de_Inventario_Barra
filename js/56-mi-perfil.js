@@ -21,17 +21,11 @@
         // ══════════════════════════════════════════════════════════════════════
 
         // v5.81: ya no hay overlay. «Mi cuenta» es la primera sección de Configuración (pestaña 'ajustes').
-        //  · abrirMiPerfil() abre Configuración con «Mi cuenta» desplegada (el icono de la cabecera y el menú siguen igual).
+        //  · v5.84: se retiraron el icono de perfil de la cabecera y «Mi perfil» del menú; la cuenta se consulta solo en Configuración → Mi cuenta.
         //  · Solo LEE _lastUserData, currentUserRole y auditCurrentUser; no escribe nada.
         //  · Se retiran las listas de áreas y unidades (duplicaban Ajustes/Productos).
         function _pfT(v) { return escapeHtml(String(v == null ? '' : v)); }
 
-        function _perfilEnLogin() {
-            var l = document.getElementById('loginScreen');
-            return !!l && !l.classList.contains('auth-hidden');
-        }
-
-        /** Reúne lo que se muestra. Cada lectura tolera que el dato aún no exista. */
         function _perfilDatos() {
             var u = (typeof _lastUserData !== 'undefined' && _lastUserData) ? _lastUserData : null;
             var authUser = null;
@@ -88,12 +82,4 @@
             return h;
         }
 
-        /** Abre Configuración con «Mi cuenta» desplegada. */
-        function abrirMiPerfil() {
-            if (_perfilEnLogin()) return;
-            if (typeof cfgAbrirSeccion === 'function') cfgAbrirSeccion('cuenta');
-            if (typeof switchTab === 'function') switchTab('ajustes');
-        }
-
-        window.abrirMiPerfil       = abrirMiPerfil;
         window.renderMiCuentaHtml  = renderMiCuentaHtml;

@@ -95,6 +95,14 @@
         //    ARRAY de renglones reales — este helper es la única fuente de la
         //    verdad para "cuántas unidades trae" y evita repetir el reduce en
         //    cada punto que lo necesita.
+        // v5.84 — cantidades que se muestran: máximo dos decimales (sin arrastrar 12.299999 de las sumas), sin ceros de relleno.
+        function _cantidad2(n) {
+            var x = Number(n);
+            if (!isFinite(x)) return '0';
+            return String(Math.round((x + (x < 0 ? -1e-9 : 1e-9)) * 100) / 100);
+        }
+        window._cantidad2 = _cantidad2;
+
         function _unidadesCompra(c) {
             if (!c || !Array.isArray(c.lineas)) return 0;
             return c.lineas.reduce(function(a, l) { return a + (l.cantidadInventario || 0); }, 0);
@@ -2650,7 +2658,7 @@
                   + '</div>'
                   + '<div class="cp-tarjeta__cifras">'
                   + '<b>' + totalLineas + '</b>' + (c._lineasDe && c._lineasDe !== totalLineas ? ' de ' + c._lineasDe : '') + ' línea' + ((c._lineasDe || totalLineas) === 1 ? '' : 's')
-                  + ' · ' + _unidadesCompra(c) + ' unidades'
+                  + ' · ' + _cantidad2(_unidadesCompra(c)) + ' unidades'
                   + ' · <b>' + _dineroMX(c.importe) + '</b></div>';
             if (cancel) {
                 h += '<div class="cp-tarjeta__motivo"><i class="fa-solid fa-ban" aria-hidden="true"></i> '
@@ -2662,7 +2670,7 @@
                 coinc.slice(0, 3).forEach(function(l) {
                     h += '<div class="cp-coinc__fila"><span>' + (typeof resaltarBusqueda === 'function'
                             ? resaltarBusqueda(_nombreLineaCompra(l), consulta) : escapeHtml(_nombreLineaCompra(l))) + '</span>'
-                       + '<b class="num">' + (Math.round((Number(l.cantidadInventario) || 0) * 1000) / 1000) + ' ' + escapeHtml(l.unidadDocumento || '') + '</b></div>';
+                       + '<b class="num">' + _cantidad2(l.cantidadInventario) + ' ' + escapeHtml(l.unidadDocumento || '') + '</b></div>';
                 });
                 if (coinc.length > 3) h += '<div class="cp-coinc__mas">y ' + (coinc.length - 3) + ' más</div>';
                 h += '</div>';
