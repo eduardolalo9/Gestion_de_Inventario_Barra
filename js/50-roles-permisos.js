@@ -1237,12 +1237,6 @@
                 badge.innerHTML = isAdmin() ? '<i class="fa-solid fa-user-shield" aria-hidden="true"></i> Admin' : '<i class="fa-solid fa-user" aria-hidden="true"></i> Usuario';
                 badge.className   = 'role-badge ' + (isAdmin() ? 'admin' : 'user');
             }
-            const sep = document.getElementById('sbAdminSep');
-            const btn = document.getElementById('sbAdminBtn');
-            if (sep) sep.style.display = isAdmin() ? '' : 'none';
-            if (btn) btn.style.display  = isAdmin() ? '' : 'none';
-            const pap = document.getElementById('sbPapeleraBtn');   // v5.19
-            if (pap) pap.style.display  = isAdmin() ? '' : 'none';
             renderTab();
         }
 
@@ -2048,36 +2042,56 @@ function exportToExcelConDatos(modo, conteoData, productsList, fileName, areasOv
 
         // v5.80 — Ajustes: filtro Pendientes | Resueltas y estado de la sección de áreas. Solo estado de vista (en memoria).
         var _ajustesFiltro = 'pendiente';
-        var _ajustesAreasAbierto = null;   // null = por defecto (abierta en PC, cerrada en teléfono)
         function ajustesFiltro(v) { _ajustesFiltro = (v === 'resueltas') ? 'resueltas' : 'pendiente'; renderTab(); }
         window.ajustesFiltro = ajustesFiltro;
         // «toggle» no burbujea: se escucha en captura, sin manejador en línea (el despachador CSP solo admite eventos de usuario).
         if (typeof document !== 'undefined' && document.addEventListener) {
             document.addEventListener('toggle', function(e) {
-                if (e.target && e.target.id === 'ajustesAreasWrap') _ajustesAreasAbierto = !!e.target.open;
+                if (e.target && e.target.getAttribute && e.target.getAttribute('data-cfg')) _cfgAbiertas[e.target.getAttribute('data-cfg')] = !!e.target.open;
             }, true);
+        }
+
+        // v5.81 — CONFIGURACIÓN: reúne Mi cuenta, Solicitudes de ajuste, Áreas, Equipo y permisos,
+        // Papelera y Mantenimiento (antes «Panel Admin» + «Mi perfil» + «Ajustes»). Cada sección se muestra según el
+        // PERMISO que exige su acción (ya no según «ser admin»). Solo estado de vista en memoria.
+        var _cfgAbiertas = {};
+        function cfgAbrirSeccion(id) { _cfgAbiertas[id] = true; }
+        window.cfgAbrirSeccion = cfgAbrirSeccion;
+        function _cfgSec(id, icono, titulo, cuerpo, abiertaPorDefecto, insignia) {
+            const abierta = (_cfgAbiertas[id] === undefined) ? !!abiertaPorDefecto : !!_cfgAbiertas[id];
+            return '<details id="cfg-' + id + '" class="sa-areas sa-cfg" data-cfg="' + id + '"' + (abierta ? ' open' : '') + '>'
+                 + '<summary><i class="fa-solid ' + icono + '" aria-hidden="true"></i> <span class="sa-cfg__tit">' + titulo + '</span>'
+                 + (insignia || '') + '</summary>' + cuerpo + '</details>';
         }
 
         function renderAjustesTab() {
             let html = '<div class="max-w-2xl mx-auto">';
-            html += UI.cabecera('Ajustes', isAdmin() ? 'Solicitudes de ajuste y áreas de conteo.' : 'Solicita ajustes de producto y consulta su estado.');
+            html += UI.cabecera('Configuración', 'Tu cuenta, solicitudes de ajuste y herramientas según tus permisos.');
+            const pendAjustes = _ajustes.filter(function(a) { return a.estado === 'pendiente' && (isAdmin() || a.solicitanteUid === currentUserUid); }).length;
 
-            // Formulario para solicitar ajuste (solo usuarios). v5.80: con etiquetas visibles.
+            // Pantalla de gestión de equipo (antes dentro del Panel Admin): ocupa toda la pestaña.
+            if (_adminSubvista === 'permisos') return renderUsuariosPermisosTab();
+
+            // ── Mi cuenta ──
+            html += _cfgSec('cuenta', 'fa-user', 'Mi cuenta', (typeof renderMiCuentaHtml === 'function') ? renderMiCuentaHtml() : '', false);
+
+            // ── Solicitudes de ajuste ──
+            let sol = '';
             if (!isAdmin()) {
-                html += '<div class="adm-card aj-nuevo">';
-                html += '<h3><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Solicitar ajuste de producto</h3>';
-                html += '<label class="ui-etiqueta" for="ajusteProductoSel">Producto</label>';
-                html += '<select id="ajusteProductoSel" class="ui-campo" aria-label="Producto">';
-                html += '<option value="">— Selecciona un producto —</option>';
-                products.forEach(function(p) { html += '<option value="' + escapeHtml(p.id) + '">' + escapeHtml(p.name) + '</option>'; });
-                html += '</select>';
-                html += '<label class="ui-etiqueta" for="ajusteMotivoTxt">Motivo</label>';
-                html += '<textarea id="ajusteMotivoTxt" class="ui-campo sa-motivo" placeholder="Ej. conteo real vs sistema" aria-label="Motivo del ajuste" rows="3"></textarea>';
-                html += '<label class="ui-etiqueta" for="ajusteCantidadIn">Cantidad sugerida (opcional)</label>';
-                html += '<input type="number" id="ajusteCantidadIn" class="ui-campo" placeholder="0" aria-label="Cantidad sugerida" min="0" step="0.01" inputmode="decimal">';
-                html += '<button class="adm-btn primary" onclick="solicitarAjusteDesdeFormulario()">';
-                html += '<i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Enviar solicitud</button>';
-                html += '</div>';
+                sol += '<div class="adm-card aj-nuevo">';
+                sol += '<h3><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Solicitar ajuste de producto</h3>';
+                sol += '<label class="ui-etiqueta" for="ajusteProductoSel">Producto</label>';
+                sol += '<select id="ajusteProductoSel" class="ui-campo" aria-label="Producto">';
+                sol += '<option value="">— Selecciona un producto —</option>';
+                products.forEach(function(p) { sol += '<option value="' + escapeHtml(p.id) + '">' + escapeHtml(p.name) + '</option>'; });
+                sol += '</select>';
+                sol += '<label class="ui-etiqueta" for="ajusteMotivoTxt">Motivo</label>';
+                sol += '<textarea id="ajusteMotivoTxt" class="ui-campo sa-motivo" placeholder="Ej. conteo real vs sistema" aria-label="Motivo del ajuste" rows="3"></textarea>';
+                sol += '<label class="ui-etiqueta" for="ajusteCantidadIn">Cantidad sugerida (opcional)</label>';
+                sol += '<input type="number" id="ajusteCantidadIn" class="ui-campo" placeholder="0" aria-label="Cantidad sugerida" min="0" step="0.01" inputmode="decimal">';
+                sol += '<button class="adm-btn primary" onclick="solicitarAjusteDesdeFormulario()">';
+                sol += '<i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Enviar solicitud</button>';
+                sol += '</div>';
             }
 
             const lista = isAdmin() ? _ajustes : _ajustes.filter(function(a) { return a.solicitanteUid === currentUserUid; });
@@ -2088,20 +2102,16 @@ function exportToExcelConDatos(modo, conteoData, productsList, fileName, areasOv
             const verRes = (_ajustesFiltro === 'resueltas');
             const visibles = lista.filter(function(a) { return verRes ? resuelto(a) : !resuelto(a); });
 
-            html += '<div class="adm-card">';
-            html += '<h3 class="ui-titulo--seccion"><i class="fa-solid fa-list-check" aria-hidden="true"></i> ';
-            html += isAdmin() ? 'Solicitudes de ajuste' : 'Mis solicitudes';
-            if (nPend) html += ' <span class="bi-badge bi-badge--warn sa-cont num" aria-label="' + nPend + ' pendientes">' + nPend + '</span>';
-            html += '</h3>';
+            sol += '<div>';
             const tab = function(id, texto, n, on) {
                 return '<button type="button" role="tab" class="fvs-tab' + (on ? ' fvs-tab--on' : '') + '" aria-selected="' + (on ? 'true' : 'false') + '"'
                      + ' onclick="ajustesFiltro(\'' + jsArg(id) + '\')"><span>' + texto + '</span><span class="fvs-tab__n num">' + n + '</span></button>';
             };
-            html += '<div class="fvs-tabs" role="tablist" aria-label="Estado de las solicitudes">'
+            sol += '<div class="fvs-tabs" role="tablist" aria-label="Estado de las solicitudes">'
                   + tab('pendiente', 'Pendientes', nPend, !verRes) + tab('resueltas', 'Resueltas', nRes, verRes) + '</div>';
 
             if (visibles.length === 0) {
-                html += '<div class="ui-vacio"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>'
+                sol += '<div class="ui-vacio"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>'
                       + (verRes ? 'Sin solicitudes resueltas' : 'Sin ajustes pendientes') + '</div>';
             } else {
                 visibles.forEach(function(a) {
@@ -2117,30 +2127,73 @@ function exportToExcelConDatos(modo, conteoData, productsList, fileName, areasOv
                     const cls = { pendiente: 'warn', aprobado: 'ok', rechazado: 'danger' }[estado];
                     const ico = { pendiente: 'fa-clock', aprobado: 'fa-circle-check', rechazado: 'fa-xmark' }[estado];
                     const etq = { pendiente: 'Pendiente', aprobado: 'Aprobado', rechazado: 'Rechazado' }[estado];
-                    html += '<div class="ajuste-card ' + estado + '">';
-                    html += '<div class="ajuste-meta"><b class="sa-prod">' + escapeHtml(a.productoNombre || a.productoId) + '</b>'
+                    sol += '<div class="ajuste-card ' + estado + '">';
+                    sol += '<div class="ajuste-meta"><b class="sa-prod">' + escapeHtml(a.productoNombre || a.productoId) + '</b>'
                           + '<span class="sa-sub"><span class="bi-badge bi-badge--' + cls + '"><i class="fa-solid ' + ico + '" aria-hidden="true"></i> ' + etq + '</span> ' + escapeHtml(ts) + '</span></div>';
-                    html += '<div class="ajuste-desc">' + escapeHtml(a.motivo || '') + (sug !== null ? ' (Sugerido: ' + escapeHtml(String(sug)) + ')' : '') + '</div>';
+                    sol += '<div class="ajuste-desc">' + escapeHtml(a.motivo || '') + (sug !== null ? ' (Sugerido: ' + escapeHtml(String(sug)) + ')' : '') + '</div>';
                     if (isAdmin() && estado === 'pendiente' && idSeg) {
-                        html += '<div class="ajuste-btns"><button type="button" class="ajuste-btn ok" onclick="resolverAjuste(\'' + jsArg(idSeg) + '\',\'aprobado\')"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Aprobar</button><button type="button" class="ajuste-btn nok" onclick="resolverAjuste(\'' + jsArg(idSeg) + '\',\'rechazado\')"><i class="fa-solid fa-xmark" aria-hidden="true"></i> Rechazar</button></div>';
+                        sol += '<div class="ajuste-btns"><button type="button" class="ajuste-btn ok" onclick="resolverAjuste(\'' + jsArg(idSeg) + '\',\'aprobado\')"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Aprobar</button><button type="button" class="ajuste-btn nok" onclick="resolverAjuste(\'' + jsArg(idSeg) + '\',\'rechazado\')"><i class="fa-solid fa-xmark" aria-hidden="true"></i> Rechazar</button></div>';
                     }
-                    html += '</div>';
+                    sol += '</div>';
                 });
             }
-            html += '</div>';
+            sol += '</div>';
 
-            // R6: la administracion de areas de conteo vive aqui, y solo para el admin
-            // (la funcion devuelve cadena vacia si no lo es). v5.80: debajo de las solicitudes y plegable
-            // (abierta en PC, cerrada en teléfono; siempre abierta mientras se edita un área).
+            html += _cfgSec('solicitudes', 'fa-list-check', isAdmin() ? 'Solicitudes de ajuste' : 'Mis solicitudes', sol, true,
+                pendAjustes ? ' <span class="bi-badge bi-badge--warn sa-cont num" aria-label="' + pendAjustes + ' pendientes">' + pendAjustes + '</span>' : '');
+
+            // ── Áreas de conteo (permiso warehouses.read, igual que antes) ──
             if (typeof renderAreasConteoAdmin === 'function') {
                 const areasHtml = renderAreasConteoAdmin();
                 if (areasHtml) {
                     const editando = (typeof _areaEditandoId !== 'undefined' && _areaEditandoId);
-                    const abierta = editando || (_ajustesAreasAbierto === null ? (typeof window !== 'undefined' && window.innerWidth >= 768) : _ajustesAreasAbierto);
-                    html += '<details id="ajustesAreasWrap" class="sa-areas"' + (abierta ? ' open' : '') + '>'
-                          + '<summary><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Áreas de conteo</summary>'
-                          + areasHtml + '</details>';
+                    const defA = (typeof window !== 'undefined' && window.innerWidth >= 768);
+                    html += _cfgSec('areas', 'fa-location-dot', 'Áreas de conteo', areasHtml, editando ? true : defA);
+                    if (editando) _cfgAbiertas.areas = true;
                 }
+            }
+
+            // ── Equipo y permisos ──
+            if (hasPermission('permissions.read')) {
+                const eq = '<p class="ui-nota">Personas con acceso, su rol, estado y permisos.</p>'
+                         + '<button type="button" class="adm-btn" onclick="abrirUsuariosPermisos()"><i class="fa-solid fa-user-shield" aria-hidden="true"></i> Usuarios y permisos</button>';
+                html += _cfgSec('equipo', 'fa-user-shield', 'Equipo y permisos', eq, false);
+            }
+
+            // ── Papelera (la pestaña solo la abre administración) ──
+            if (isAdmin()) {
+                const pap = '<p class="ui-nota">Elementos eliminados: restaurar o descargar.</p>'
+                          + '<button type="button" class="adm-btn" onclick="switchTab(\'papelera\')"><i class="fa-solid fa-trash" aria-hidden="true"></i> Abrir papelera</button>';
+                html += _cfgSec('papelera', 'fa-trash', 'Papelera', pap, false);
+            }
+
+            // ── Mantenimiento (plegado; se abre solo si el candado local está cerrado) ──
+            const cand = (typeof estadoCandadoLocal === 'function') ? estadoCandadoLocal() : null;
+            const puedeCand = !!cand && (hasPermission('settings.update') || cand.bloqueado);
+            const puedeRoles = hasPermission('roles.update');
+            const legacy = ['admin', 'user'];
+            const hayLegacy = hasPermission('users.update') && (legacy.indexOf(String((_authzState && _authzState.legacyRole) || '')) !== -1 ||
+                (Array.isArray(_permUsuarios) && _permUsuarios.some(function(u) { return legacy.indexOf(String(u.role || '')) !== -1; })));
+            const diag = (typeof diagnosticoReanudarHtml === 'function' && isAdmin()) ? diagnosticoReanudarHtml() : '';
+            if (puedeCand || puedeRoles || hayLegacy || diag) {
+                let mant = '<p class="ui-nota">Cambian cómo funciona la app: úsalo con cuidado.</p>';
+                if (puedeCand) {
+                    mant += '<h4 class="adm-mant__sec"><i class="fa-solid fa-lock" aria-hidden="true"></i> Candado local de captura</h4>';
+                    mant += '<p class="ui-nota ui-nota--chica">Candado propio de ESTE dispositivo. No es el estado del Inventario Físico ni afecta al histórico ni a otros aparatos.</p>';
+                    mant += '<div class="adm-stat"><span>Estado en este dispositivo</span><b class="' + (cand.bloqueado ? 'ui-malo' : 'ui-ok') + '">' + escapeHtml(cand.estado || '—') + '</b></div>';
+                    if (cand.bloqueado) {
+                        mant += '<div class="adm-stat"><span>Bloqueado desde</span><b>' + (cand.cerradoTs ? escapeHtml(new Date(cand.cerradoTs).toLocaleString()) : '—') + '</b></div>';
+                        mant += '<p class="ui-nota ui-nota--error"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Este dispositivo no puede guardar conteos mientras el candado esté cerrado.</p>';
+                        mant += '<button type="button" class="adm-btn warn" onclick="desbloquearCandadoLocal()"><i class="fa-solid fa-unlock" aria-hidden="true"></i> Desbloquear captura en este dispositivo</button>';
+                    }
+                }
+                if (puedeRoles || hayLegacy) {
+                    mant += '<h4 class="adm-mant__sec">Roles</h4>';
+                    if (puedeRoles) mant += '<button type="button" class="adm-btn" onclick="sincronizarRolesSistema()"><i class="fa-solid fa-code-branch" aria-hidden="true"></i> Actualizar roles de sistema</button>';
+                    if (hayLegacy) mant += '<button type="button" class="adm-btn warn" onclick="migrarRolesExistentes()"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Migrar roles legacy a nuevo modelo</button>';
+                }
+                mant += diag;
+                html += _cfgSec('mantenimiento', 'fa-sliders', 'Mantenimiento', mant, !!(cand && cand.bloqueado));
             }
             html += '</div>';
             return html;
@@ -2191,6 +2244,7 @@ function exportToExcelConDatos(modo, conteoData, productsList, fileName, areasOv
 
         function cerrarUsuariosPermisos() {
             _adminSubvista = 'panel';
+            _cfgAbiertas.equipo = true;
             _permUidSel  = null;
             _permEdicion = null;
             renderTab();
@@ -2797,102 +2851,9 @@ function exportToExcelConDatos(modo, conteoData, productsList, fileName, areasOv
         // Subvista activa dentro de la pestaña Admin: 'panel' | 'permisos'
         let _adminSubvista = 'panel';
 
-        function renderAdminTab() {
-            if (!isAdmin()) return '<p class="ui-nota">Acceso restringido</p>';
-            if (_adminSubvista === 'permisos') return renderUsuariosPermisosTab();
-            const pendAjustes = _ajustes.filter(function(a) { return a.estado === 'pendiente'; }).length;
-            // B14 (rediseño 2026-11) — tres bloques: Resumen, Rutina y Mantenimiento avanzado (plegado). Mismo
-            // contenido y mismas acciones que antes, solo reordenados; el panel sigue siendo solo para administración.
-            const cand = (typeof estadoCandadoLocal === 'function') ? estadoCandadoLocal() : null;
-            let html = '<div class="max-w-2xl mx-auto adm-panel">';
-            html += UI.cabecera('Administración', 'Resumen, tareas de rutina y mantenimiento avanzado.');
-
-            // ── Resumen ──
-            html += '<div class="adm-card adm-resumen">';
-            html += '<h3><i class="fa-solid fa-user-shield" aria-hidden="true"></i> Panel de Administración</h3>';
-            html += '<div class="adm-resumen__cifras">';
-            html += '<div class="adm-stat"><span>Productos en catálogo</span><b>' + products.length + '</b></div>';
-            html += '<div class="adm-stat"><span>Ajustes pendientes</span><b class="' + (pendAjustes > 0 ? 'ui-aviso-estado' : '') + '">' + pendAjustes + '</b></div>';
-            html += '<div class="adm-stat"><span>Conteos multi-dispositivo</span><b>' + (Object.keys(auditoriaConteo).length) + ' productos</b></div>';
-            html += '</div></div>';
-
-            // ── Rutina (antes «Acciones») ──
-            html += '<div class="adm-card adm-rutina">';
-            html += '<h3><i class="fa-solid fa-bolt" aria-hidden="true"></i> Rutina</h3>';
-            html += '<button type="button" class="adm-btn success" onclick="publicarCatalogoFirestore()"><i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i> Publicar catálogo a usuarios</button>';
-            html += '<button type="button" class="adm-btn primary" onclick="generarYPublicarReporte()"><i class="fa-solid fa-file-chart-column" aria-hidden="true"></i> Generar y publicar reporte global</button>';
-            html += '<button type="button" class="adm-btn" onclick="switchTab(\'ajustes\')"><i class="fa-solid fa-list-check" aria-hidden="true"></i> Revisar ajustes (' + pendAjustes + ' pendientes)</button>';
-            html += '</div>';
-
-            // ── Mantenimiento avanzado (plegado; abierto si el candado está cerrado) ──
-            // ETAPA 14.1: panel MÍNIMO de Roles y Permisos (Usuarios/Roles/Sucursales/Almacenes es otra etapa).
-            html += '<details class="adm-card adm-mant"' + (cand && cand.bloqueado ? ' open' : '') + '>';
-            html += '<summary class="adm-mant__sum"><span class="adm-mant__tit"><i class="fa-solid fa-user-shield" aria-hidden="true"></i> Mantenimiento avanzado</span><i class="fa-solid fa-chevron-down adm-mant__flecha" aria-hidden="true"></i>'
-                  + '<span class="adm-mant__aviso">Roles, permisos y candado local. Cambian cómo funciona la app: úsalo con cuidado.</span></summary>';
-            html += '<div class="adm-mant__cuerpo">';
-            html += '<h4 class="adm-mant__sec">Roles y Permisos</h4>';
-            html += '<div class="adm-stat"><span>Tu rol resuelto</span><b>' + escapeHtml(_authzState.roleId || '—') + '</b></div>';
-            html += '<div class="adm-stat"><span>Rol legacy en Firestore</span><b>' + escapeHtml(_authzState.legacyRole || '—') + '</b></div>';
-            html += '<div class="adm-stat"><span>Permisos activos</span><b>' + (_authzState.permissions ? (_authzState.permissions.has('*') ? 'Todos (*)' : _authzState.permissions.size) : 0) + '</b></div>';
-            html += '<button type="button" class="adm-btn" onclick="abrirUsuariosPermisos()"><i class="fa-solid fa-user-shield" aria-hidden="true"></i> Usuarios y permisos</button>';
-            html += '<button type="button" class="adm-btn warn" onclick="migrarRolesExistentes()"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Migrar roles legacy a nuevo modelo</button>';
-            html += '<button type="button" class="adm-btn" onclick="sincronizarRolesSistema()"><i class="fa-solid fa-code-branch" aria-hidden="true"></i> Actualizar roles de sistema</button>';
-
-            // ── D6 · CANDADO LOCAL DE CAPTURA ──
-            // Hasta ahora este estado no se mostraba en ninguna parte y no había forma de moverlo desde la
-            // aplicación. Un dispositivo bloqueado no podía guardar conteos y nadie sabía por qué.
-            if (cand) {
-                html += '<h4 class="adm-mant__sec"><i class="fa-solid fa-lock" aria-hidden="true"></i> Candado local de captura</h4>';
-                html += '<p class="ui-nota ui-nota--chica">'
-                      + 'Candado propio de ESTE dispositivo. No es el estado del Inventario '
-                      + 'Físico ni afecta al histórico ni a otros aparatos.</p>';
-                html += '<div class="adm-stat"><span>Estado en este dispositivo</span><b class="'
-                      + (cand.bloqueado ? 'ui-malo' : 'ui-ok') + '">'
-                      + escapeHtml(cand.estado || '—') + '</b></div>';
-                if (cand.bloqueado) {
-                    html += '<div class="adm-stat"><span>Bloqueado desde</span><b>'
-                          + (cand.cerradoTs ? escapeHtml(new Date(cand.cerradoTs).toLocaleString()) : '—')
-                          + '</b></div>';
-                    html += '<p class="ui-nota ui-nota--error">'
-                          + '<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Este dispositivo no puede guardar conteos mientras el candado esté cerrado.</p>';
-                    html += '<button type="button" class="adm-btn warn" onclick="desbloquearCandadoLocal()">'
-                          + '<i class="fa-solid fa-unlock" aria-hidden="true"></i> Desbloquear captura en este dispositivo</button>';
-                }
-            }
-            html += '</div></details>';
-
-            // Reportes publicados
-            html += '<div class="adm-card adm-reportes">';
-            html += '<h3><i class="fa-solid fa-file-chart-column" aria-hidden="true"></i> Reportes publicados</h3>';
-            html += '<div id="adminReportesList"><p class="ui-nota"><i class="fa-solid fa-hourglass" aria-hidden="true"></i> Cargando reportes…</p></div>';
-            html += '</div>';
-            // v5.46 — diagnóstico de «se congela al volver a la app» (js/99).
-            if (typeof diagnosticoReanudarHtml === 'function') html += diagnosticoReanudarHtml();
-            html += '</div>';
-
-            // Cargar reportes de Firestore
-            setTimeout(function() {
-                if (!_db) return;
-                _db.collection('reportes').orderBy('fechaTs', 'desc').limit(10).get()
-                    .then(function(snap) {
-                        const el = document.getElementById('adminReportesList');
-                        if (!el) return;
-                        if (snap.empty) { el.innerHTML = '<div class="ui-vacio"><i class="fa-solid fa-file-chart-column" aria-hidden="true"></i>Sin reportes aún</div>'; return; }
-                        let rhtml = '';
-                        snap.docs.forEach(function(d) {
-                            const r = d.data();
-                            rhtml += '<div class="rep-card">';
-                            rhtml += '<div class="rep-card-title"><i class="fa-solid fa-file-chart-column" aria-hidden="true"></i> ' + escapeHtml(r.fecha || d.id) + '</div>';
-                            rhtml += '<div class="rep-card-meta ui-mono">' + (r.totalProductos || 0) + ' productos</div>';
-                            rhtml += '<button type="button" class="adm-btn" onclick="descargarReporte(\'' + jsArg(d.id) + '\')"><i class="fa-solid fa-download" aria-hidden="true"></i> Descargar Excel</button>';
-                            rhtml += '</div>';
-                        });
-                        el.innerHTML = rhtml;
-                    }).catch(function(e) { console.warn('[Admin] Error cargando reportes:', e); });
-            }, 100);
-
-            return html;
-        }
+        // v5.81 — el «Panel Admin» se retiró: sus funciones viven en Configuración (renderAjustesTab). Se conserva el
+        // nombre por compatibilidad con llamadas antiguas.
+        function renderAdminTab() { return renderAjustesTab(); }
 
         // ── RENDER: HISTORIA — agregar reportes publicados ─────────────────
         // (se inyecta en renderHistoriaTab vía función wrapper)

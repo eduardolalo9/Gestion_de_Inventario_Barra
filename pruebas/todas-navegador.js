@@ -87,7 +87,6 @@ const PRUEBAS = [
     'prueba-v531-atras-navegador.js', // v5.31 — botón Atrás de Android: modales, Volver, pestañas, conteo intacto, doble Atrás en Inicio
     'prueba-v532-existencias-navegador.js', // v5.32 — exportar existencias: descarga real del .xlsx, 12 escenarios, Excel = app
     'prueba-v533-blindaje-navegador.js', // v5.33 — Etapa 0: blindaje de activeTab contra v5.32 real, 23 comprobaciones
-    'prueba-v534-perfil-navegador.js', // v5.34 — Mi Perfil en la app real: abrir/cerrar, Atrás, recarga, XSS, cero escrituras
     'prueba-v540-navegador.js', // v5.40 — recetario (insumo, menú ⋮), regla de ceros y control de negativos
     'prueba-v541-navegador.js', // v5.41 — Compras: Importar Excel, rango de fechas de ingreso y resumen
     'prueba-v539-densidad-resto-navegador.js', // v5.39 — densidad en Pedidos, Recetario, Ventas, Ajustes, Admin, Importar, Papelera, Historia
@@ -118,6 +117,7 @@ const PRUEBAS = [
     'prueba-v577-recetario-navegador.js',    // v5.77 — Recetario: filtros de estado, ficha con % de costo, costo en vivo del editor, vista previa de importación
     'prueba-v578-ventas-navegador.js',       // v5.78 — Ventas: periodos en chips, % junto al importe, Cortesías como tarjeta
     'prueba-v579-historial-navegador.js',    // v5.79 — Historial: un solo filtro, reportes plegables, borrado en el ⋮, tabla legible en teléfono
+    'prueba-v581-configuracion-navegador.js', // v5.81 — Configuración (Mi cuenta, Equipo, Publicación, Papelera, Mantenimiento)
     'prueba-v580-ajustes-navegador.js',      // v5.80 — Ajustes: solicitudes primero, filtro Pendientes | Resueltas, insignias, áreas plegables
 ];
 

@@ -757,24 +757,7 @@ html[data-theme] :is(.sbx-vacio__texto, .vt-vacio__txt, .vs-vacio__s, .inicio-va
     .hi-reportes > .rep-card { margin: 0; }
     .hi-reportes > :not(.rep-card) { grid-column: 1 / -1; }
 }
-/* B14 · Administración en tres bloques: Resumen (cifras en fila en escritorio), Rutina y Mantenimiento avanzado
-   plegado (<details> nativo; se abre solo si el candado local está cerrado). Mismos botones y acciones. */
-.adm-resumen__cifras { display: grid; gap: 0 12px; }
-.adm-mant > .adm-mant__sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-height: 44px; padding: 6px 0; cursor: pointer; }
-.adm-mant__tit { flex: 1; font-size: var(--d-fs); font-weight: 700; color: var(--txt-primary); }
-.adm-mant > .adm-mant__sum { list-style: none; }
-.adm-mant > .adm-mant__sum::-webkit-details-marker { display: none; }
-.adm-mant__flecha { color: var(--txt-muted); transition: transform .15s; }
-.adm-mant[open] .adm-mant__flecha { transform: rotate(180deg); }
-@media (prefers-reduced-motion: reduce) { .adm-mant__flecha { transition: none; } }
-.adm-mant__aviso { flex-basis: 100%; font-size: var(--d-fs-sm); color: var(--warn); line-height: 1.4; }
-.adm-mant > .adm-mant__sum:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.adm-mant__cuerpo { padding-top: 4px; }
 .adm-mant__sec { margin: 10px 0 4px; font-size: var(--d-fs-etq); letter-spacing: .06em; text-transform: uppercase; color: var(--txt-secondary); }
-@media (min-width: 1280px) {
-    .adm-panel > .adm-resumen, .adm-panel > .adm-reportes { grid-column: 1 / -1; }
-    .adm-resumen__cifras { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
 /* B14 · Notificaciones: encabezado de cada día («Hoy», «Ayer» o la fecha); la hora relativa lleva la exacta en title. */
 .notif-dia { margin: 10px 0 2px; padding: 0 var(--d-pad); font-size: var(--d-fs-etq); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--txt-secondary); }
 .notif-dia:first-child { margin-top: 8px; }
@@ -932,6 +915,13 @@ html[data-theme="light"] #inventarioModal .inv-pie { background: var(--bg); }
 .hi-td-g{text-align:right;color:var(--txt-muted)}}
 .sa-areas>summary{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;font-weight:600;color:var(--txt-secondary)}
 .sa-areas .aj-nuevo>h3{display:none}
+.sa-cfg{margin:0 0 10px;border:1px solid var(--border-mid);border-radius:var(--d-radio);background:var(--card);padding:0 12px}
+.sa-cfg[open]{padding-bottom:12px}
+.sa-cfg>summary{list-style:none}
+.sa-cfg>summary::-webkit-details-marker{display:none}
+.sa-cfg>summary::after{content:'\203A';margin-left:auto;font-size:1.3rem;transition:transform .15s}
+.sa-cfg[open]>summary::after{transform:rotate(90deg)}
+.sa-cfg .aj-nuevo,.sa-cfg .adm-card{border:0;background:none;box-shadow:none;padding:0}
 .sa-motivo{resize:none!important}
 .sa-prod{display:block;color:var(--txt-primary)}
 .sa-sub{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:3px}

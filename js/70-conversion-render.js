@@ -223,6 +223,8 @@
         //  moverlos.
         // ══════════════════════════════════════════════════════════════════
         function switchTab(tab) {
+            if (tab === 'admin') tab = 'ajustes';   // v5.81: el Panel Admin se fusionó en Configuración
+            if (tab !== 'ajustes' && typeof _adminSubvista !== 'undefined') _adminSubvista = 'panel';   // la gestión de equipo no queda «pegada»
             activeTab = tab;
             // Navegación primaria: la barra inferior.
             document.querySelectorAll('#bottomTabBar .btab-item').forEach(btn => {

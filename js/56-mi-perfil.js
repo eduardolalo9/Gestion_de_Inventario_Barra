@@ -1,5 +1,5 @@
         // ══════════════════════════════════════════════════════════════════════
-        //  v5.34 — MI PERFIL (Etapa 1) · overlay de SOLO LECTURA
+        //  v5.81 — MI CUENTA · sección de Configuración (antes overlay «Mi perfil»)
         //  ────────────────────────────────────────────────────────────────────
         //  Decisiones de Eduardo (26-oct-2026):
         //    · Es un overlay/modal. NO es una pestaña: no pasa por switchTab(),
@@ -20,9 +20,10 @@
         //  saveToLocalStorage() ni a syncToCloud().
         // ══════════════════════════════════════════════════════════════════════
 
-        var _perfilAbridor = null;     // elemento que tenía el foco al abrir
-        var _perfilEscHandler = null;
-
+        // v5.81: ya no hay overlay. «Mi cuenta» es la primera sección de Configuración (pestaña 'ajustes').
+        //  · abrirMiPerfil() abre Configuración con «Mi cuenta» desplegada (el icono de la cabecera y el menú siguen igual).
+        //  · Solo LEE _lastUserData, currentUserRole y auditCurrentUser; no escribe nada.
+        //  · Se retiran las listas de áreas y unidades (duplicaban Ajustes/Productos).
         function _pfT(v) { return escapeHtml(String(v == null ? '' : v)); }
 
         function _perfilEnLogin() {
@@ -58,135 +59,41 @@
             return ((partes[0] || '?').charAt(0) + ((partes[1] || '').charAt(0) || '')).toUpperCase();
         }
 
-        /** Áreas de conteo definidas, en su orden. Solo lectura. */
-        function _perfilAreas() {
-            if (typeof areasConteoDef === 'undefined' || !Array.isArray(areasConteoDef)) return [];
-            return areasConteoDef.slice().sort(function(a, b) { return (a.orden || 0) - (b.orden || 0); });
-        }
-
-        /** Unidades que el catálogo usa hoy, de más a menos productos. */
-        function _perfilUnidades() {
-            var cuenta = {};
-            var lista = (typeof products !== 'undefined' && Array.isArray(products)) ? products : [];
-            lista.forEach(function(p) {
-                var u = String((p && p.unit) || '').trim();
-                if (!u) u = '(sin unidad)';
-                cuenta[u] = (cuenta[u] || 0) + 1;
-            });
-            return Object.keys(cuenta).map(function(k) { return { unidad: k, n: cuenta[k] }; })
-                .sort(function(a, b) { return b.n - a.n || a.unidad.localeCompare(b.unidad, 'es'); });
-        }
-
-        function _perfilPuedeAdministrarAreas() {
-            return typeof hasPermission === 'function' &&
-                   (hasPermission('warehouses.create') || hasPermission('warehouses.update'));
-        }
-
-        function _perfilHtml() {
+        /** Sección «Mi cuenta» (HTML interno de un <details> de Configuración). */
+        function renderMiCuentaHtml() {
             var d = _perfilDatos();
             var h = '';
-
-            // Identidad
             h += '<div class="pf-id">'
                + '<span class="eq-avatar eq-avatar--g" aria-hidden="true">' + _pfT(_perfilIniciales(d.nombre || d.email)) + '</span>'
                + '<div class="pf-id__txt"><div class="pf-id__nom">' + _pfT(d.nombre || 'Sin nombre') + '</div>'
                + (d.email && d.email !== d.nombre ? '<div class="pf-id__mail">' + _pfT(d.email) + '</div>' : '')
                + '</div></div>';
-
             if (!d.cargado) {
-                h += '<p class="pf-aviso">Aún no se cargan los datos de tu cuenta. Revisa tu conexión y vuelve a abrir esta pantalla.</p>';
+                h += '<p class="ui-nota">Aún no se cargan los datos de tu cuenta. Revisa tu conexión.</p>';
             }
-
-            // Cuenta
-            h += '<section class="pf-sec" aria-labelledby="pfSecCuenta"><h3 class="pf-sec__tit" id="pfSecCuenta">Cuenta</h3>'
-               + '<label class="pf-campo" for="perfilNombreVisible"><span class="pf-campo__et">Nombre visible</span>'
-               + '<input type="text" id="perfilNombreVisible" class="pf-input" value="' + _pfT(d.nombre) + '" disabled aria-disabled="true">'
-               + '<span class="pf-campo__ayuda">Solo lectura.</span></label>'
-               + '<div class="pf-fila"><span class="pf-fila__et">Correo</span><span class="pf-fila__val">' + _pfT(d.email || '—') + '</span></div>'
-               + '<div class="pf-fila"><span class="pf-fila__et">Rol</span><span class="pf-fila__val">'
-               + (d.rolNom ? '<span class="eq-rol eq-rol--' + _pfT(String(d.rolId).toLowerCase()) + '">' + _pfT(d.rolNom) + '</span>' : '—') + '</span></div>'
-               + '<div class="pf-fila"><span class="pf-fila__et">Estado</span><span class="pf-fila__val">'
-               + (d.cargado ? '<span class="eq-estado eq-estado--' + (d.inactivo ? 'inactiva' : 'activa') + '">' + (d.inactivo ? 'Inactiva' : 'Activa') + '</span>' : '—') + '</span></div>'
-               + '</section>';
-
-            // Este dispositivo (alias de conteo: es otra cosa que el nombre visible)
+            h += '<div class="adm-stat"><span>Rol</span><b>'
+               + (d.rolNom ? '<span class="eq-rol eq-rol--' + _pfT(String(d.rolId).toLowerCase()) + '">' + _pfT(d.rolNom) + '</span>' : '—') + '</b></div>'
+               + '<div class="adm-stat"><span>Estado</span><b>'
+               + (d.cargado ? '<span class="eq-estado eq-estado--' + (d.inactivo ? 'inactiva' : 'activa') + '">' + (d.inactivo ? 'Inactiva' : 'Activa') + '</span>' : '—') + '</b></div>';
             if (d.alias) {
-                h += '<section class="pf-sec" aria-labelledby="pfSecDisp"><h3 class="pf-sec__tit" id="pfSecDisp">Este dispositivo</h3>'
-                   + '<div class="pf-fila"><span class="pf-fila__et">Nombre en el conteo</span><span class="pf-fila__val">' + _pfT(d.alias) + '</span></div>'
-                   + '<p class="pf-nota">Es el nombre con el que se firman tus conteos en este equipo. No es tu nombre visible.</p></section>';
+                h += '<div class="adm-stat"><span>Nombre en el conteo</span><b>' + _pfT(d.alias) + '</b></div>'
+                   + '<p class="ui-nota ui-nota--chica">Es el nombre con el que se firman tus conteos en este dispositivo.</p>';
             }
-
-            // Áreas de conteo
-            var areas = _perfilAreas();
-            h += '<section class="pf-sec" aria-labelledby="pfSecAreas"><h3 class="pf-sec__tit" id="pfSecAreas">Áreas de conteo</h3>';
-            if (areas.length) {
-                h += '<ul class="pf-lista">' + areas.map(function(a) {
-                    return '<li><span class="pf-area__ico" aria-hidden="true">' + _pfT(a.icono || '📍') + '</span> ' + _pfT(a.nombre || a.id) + '</li>';   // O5: emoji (dato) en 32 px
-                }).join('') + '</ul>';
-            } else {
-                h += '<p class="pf-nota">No hay áreas definidas.</p>';
+            // Detalle técnico de permisos (antes en Administración → Roles y Permisos)
+            if (typeof _authzState !== 'undefined' && _authzState) {
+                var pm = _authzState.permissions ? (_authzState.permissions.has('*') ? 'Todos (*)' : _authzState.permissions.size) : 0;
+                h += '<div class="adm-stat"><span>Permisos activos</span><b>' + _pfT(pm) + '</b></div>';
             }
-            if (_perfilPuedeAdministrarAreas()) {
-                h += '<button type="button" class="pf-btn pf-btn--sec" onclick="perfilIrAAjustes()">Administrar áreas en Ajustes</button>';
-            }
-            h += '</section>';
-
-            // Unidades de medida (informativo)
-            var unidades = _perfilUnidades();
-            h += '<section class="pf-sec" aria-labelledby="pfSecUni"><h3 class="pf-sec__tit" id="pfSecUni">Unidades de medida en uso</h3>';
-            if (unidades.length) {
-                h += '<ul class="pf-lista pf-lista--uni">' + unidades.map(function(x) {
-                    return '<li><span>' + _pfT(x.unidad) + '</span><span class="pf-n">' + x.n + ' producto' + (x.n === 1 ? '' : 's') + '</span></li>';
-                }).join('') + '</ul>';
-            } else {
-                h += '<p class="pf-nota">El catálogo aún no tiene productos.</p>';
-            }
-            h += '</section>';
-
-            h += '<button type="button" class="pf-btn pf-btn--salir" onclick="cerrarMiPerfil(); signOutUser()">Cerrar sesión</button>';
+            h += '<button type="button" class="adm-btn" onclick="signOutUser()"><i class="fa-solid fa-lock" aria-hidden="true"></i> Cerrar sesión</button>';
             return h;
         }
 
+        /** Abre Configuración con «Mi cuenta» desplegada. */
         function abrirMiPerfil() {
             if (_perfilEnLogin()) return;
-            var ov = document.getElementById('perfilOverlay');
-            var cuerpo = document.getElementById('perfilCuerpo');
-            if (!ov || !cuerpo) return;
-
-            var yaAbierto = !ov.classList.contains('hidden');
-            if (!yaAbierto) _perfilAbridor = document.activeElement;
-
-            try { cuerpo.innerHTML = _perfilHtml(); }
-            catch (e) {
-                console.warn('[Perfil] No se pudo pintar:', e);
-                cuerpo.innerHTML = '<p class="pf-aviso">No se pudo mostrar tu perfil. Cierra e intenta de nuevo.</p>';
-            }
-            ov.classList.remove('hidden');
-            if (yaAbierto) return;
-
-            _perfilEscHandler = function(ev) { if (ev.key === 'Escape') cerrarMiPerfil(); };
-            document.addEventListener('keydown', _perfilEscHandler);
-            setTimeout(function() { var b = document.getElementById('perfilCerrarBtn'); if (b) b.focus(); }, 30);
-        }
-
-        /** v5.53 — tocar el FONDO oscuro cierra el perfil; tocar dentro de la tarjeta no (antes: if dentro del onclick). */
-        function cerrarMiPerfilSiFondo(el, ev) { if (ev && ev.target === el) cerrarMiPerfil(); }
-
-        function cerrarMiPerfil() {
-            var ov = document.getElementById('perfilOverlay');
-            if (!ov || ov.classList.contains('hidden')) return;
-            ov.classList.add('hidden');
-            if (_perfilEscHandler) { document.removeEventListener('keydown', _perfilEscHandler); _perfilEscHandler = null; }
-            var a = _perfilAbridor; _perfilAbridor = null;
-            if (a && typeof a.focus === 'function' && document.body.contains(a)) { try { a.focus(); } catch (_) {} }
-        }
-
-        /** Único camino de salida hacia una pestaña: usa la navegación de siempre. */
-        function perfilIrAAjustes() {
-            cerrarMiPerfil();
+            if (typeof cfgAbrirSeccion === 'function') cfgAbrirSeccion('cuenta');
             if (typeof switchTab === 'function') switchTab('ajustes');
         }
 
-        window.abrirMiPerfil     = abrirMiPerfil;
-        window.cerrarMiPerfil    = cerrarMiPerfil;
-        window.perfilIrAAjustes  = perfilIrAAjustes;
+        window.abrirMiPerfil       = abrirMiPerfil;
+        window.renderMiCuentaHtml  = renderMiCuentaHtml;
