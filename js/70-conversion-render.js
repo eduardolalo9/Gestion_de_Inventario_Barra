@@ -1317,40 +1317,62 @@
 
         // Bug #11 fix: modal de confirmación propio — reemplaza confirm() nativo que
         // puede bloquearse silenciosamente en Safari PWA y algunos navegadores en fullscreen.
-        function showConfirm(message, onConfirm) {
+        // v5.83 — showConfirm rediseñado. MISMA firma y mismos ids (#_confirmOverlay, #_cfmCancel, #_cfmOk); tercer
+        // parámetro opcional: { tipo: 'peligro' | 'normal', textoOk, soloInformar }.
+        //  · El botón rojo es solo para lo destructivo (se deduce del texto si no se indica el tipo).
+        //  · alertdialog accesible: título + cuerpo, foco atrapado y devuelto, Escape o tocar fuera = cancelar.
+        //  · Sin estilos en línea: clases cf-* (densidad.css) con los tokens del tema.
+        var _CF_PELIGRO = /eliminar|borrar|vaciar|descartar|reemplaz|definitiv|se pierde|no se puede deshacer|quitar/i;
+        function showConfirm(message, onConfirm, opciones) {
             // ═══ FIX #5: Prevenir modales de confirmación duplicados ═══
-            // Si se llama showConfirm mientras otro ya está abierto (ej. doble clic
-            // en un botón de eliminar), el anterior se elimina antes de crear el nuevo.
             var existing = document.getElementById('_confirmOverlay');
             if (existing) existing.remove();
+            const op = opciones || {};
+            const msg = String(message == null ? '' : message);
+            const peligro = op.tipo ? (op.tipo === 'peligro') : _CF_PELIGRO.test(msg);
+            // Título = primer párrafo si hay más texto; un mensaje corto de una sola frase es el propio título.
+            const partes = msg.split(/\n\s*\n/);
+            let titulo = '', cuerpo = msg;
+            if (partes.length > 1) { titulo = partes[0]; cuerpo = partes.slice(1).join('\n\n'); }
+            else if (msg.length <= 90 && msg.indexOf('\n') === -1) { titulo = msg; cuerpo = ''; }
+            titulo = titulo.replace(/^[\s\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\uFE0F\u200D]+/u, '');
+            const esc = function(t) { return String(t).replace(/</g, '&lt;'); };
             const overlay = document.createElement('div');
             overlay.id = '_confirmOverlay';
-            overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:9999;display:flex;align-items:center;justify-content:center;animation:fadeIn 0.15s ease-out;';
+            overlay.className = 'cf-overlay';
             overlay.innerHTML =
-                '<div style="background:var(--card);border:1px solid var(--border-mid);border-radius:10px;' +
-                'padding:24px 24px 20px;max-width:360px;width:90%;box-shadow:var(--shadow-modal);">' +
-                '<p style="color:var(--txt-primary);font-family:var(--f-body);font-size:0.875rem;' +
-                'line-height:1.55;margin:0 0 20px;white-space:pre-wrap;">' + message.replace(/</g, '&lt;') + '</p>' +
-                '<div style="display:flex;gap:10px;justify-content:flex-end;">' +
-                '<button id="_cfmCancel" style="padding:0 18px;min-height:44px;border:1px solid var(--border-mid);border-radius:6px;' +
-                'background:transparent;color:var(--txt-secondary);font-family:var(--f-body);' +
-                'font-size:0.8125rem;cursor:pointer;">Cancelar</button>' +
-                '<button id="_cfmOk" style="padding:0 18px;min-height:44px;background:var(--red);color:#fff;border:none;' +
-                'border-radius:6px;font-family:var(--f-body);font-size:0.8125rem;' +
-                'font-weight:600;cursor:pointer;">Confirmar</button>' +
+                '<div class="cf-caja" role="alertdialog" aria-modal="true"' + (titulo ? ' aria-labelledby="_cfmTit"' : '') + (cuerpo ? ' aria-describedby="_cfmTxt"' : '') + '>' +
+                (titulo ? '<h2 class="cf-tit" id="_cfmTit">' + esc(titulo) + '</h2>' : '') +
+                (cuerpo ? '<p class="cf-txt" id="_cfmTxt">' + esc(cuerpo) + '</p>' : '') +
+                '<div class="cf-acc">' +
+                (op.soloInformar ? '' : '<button type="button" id="_cfmCancel" class="cf-btn cf-btn--cancel">Cancelar</button>') +
+                '<button type="button" id="_cfmOk" class="cf-btn ' + (peligro ? 'bt--peligro' : 'cf-btn--ok') + '">' + esc(op.textoOk || (op.soloInformar ? 'Entendido' : 'Confirmar')) + '</button>' +
                 '</div></div>';
-document.body.appendChild(overlay);
-    // FIX-3: escHandler se limpia en close() para TODOS los paths (ESC, Cancel, OK)
-    const escHandler = function(e) { if (e.key === 'Escape') { close(); } };
-    const close = () => {
-        document.removeEventListener('keydown', escHandler);
-        if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-    };
-    overlay.querySelector('#_cfmCancel').onclick = close;
-    overlay.querySelector('#_cfmOk').onclick = function() { close(); onConfirm(); };
-    document.addEventListener('keydown', escHandler);
-                // Foco automático en Cancelar (más seguro)
-            setTimeout(() => { const btn = overlay.querySelector('#_cfmCancel'); if (btn) btn.focus(); }, 30);
+            const abridor = document.activeElement;
+            document.body.appendChild(overlay);
+            // FIX-3: el manejador de teclado se limpia en close() para TODOS los caminos (ESC, Cancelar, OK, fondo)
+            const teclado = function(e) {
+                if (e.key === 'Escape') { e.stopPropagation(); close(); return; }
+                if (e.key !== 'Tab') return;
+                const f = [].slice.call(overlay.querySelectorAll('button')).filter(function(b) { return !b.disabled; });
+                if (!f.length) return;
+                const primero = f[0], ultimo = f[f.length - 1];
+                if (e.shiftKey && document.activeElement === primero) { e.preventDefault(); ultimo.focus(); }
+                else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primero.focus(); }
+                else if (!overlay.contains(document.activeElement)) { e.preventDefault(); primero.focus(); }
+            };
+            const close = () => {
+                document.removeEventListener('keydown', teclado, true);
+                if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+                if (abridor && abridor.focus && document.body.contains(abridor)) { try { abridor.focus(); } catch (_) {} }
+            };
+            const cancelar = overlay.querySelector('#_cfmCancel');
+            if (cancelar) cancelar.onclick = close;
+            overlay.querySelector('#_cfmOk').onclick = function() { close(); if (!op.soloInformar && typeof onConfirm === 'function') onConfirm(); };
+            overlay.addEventListener('click', function(e) { if (e.target === overlay) close(); });   // tocar fuera = cancelar
+            document.addEventListener('keydown', teclado, true);
+            // Foco inicial: lo más seguro (Cancelar); en un aviso informativo, el único botón.
+            setTimeout(() => { const btn = overlay.querySelector(cancelar ? '#_cfmCancel' : '#_cfmOk'); if (btn) btn.focus(); }, 30);
         }
 
         function resetAllInventario() {

@@ -2023,7 +2023,7 @@
                 const d = u.conteo[p.id][area];
                 return escapeHtml(p.name) + ': ' + (d.enteras || 0) + ' ent, ' + (d.abiertas || []).length + ' ab';
             }).join('\n');
-            showConfirm('Conteo de ' + u.email + ' — ' + areasAuditoria[area] + ':\n\n' + lines, function() {});
+            showConfirm('Conteo de ' + u.email + ' — ' + areasAuditoria[area] + ':\n\n' + lines, null, { soloInformar: true });
         }
 
         /** Admin habilita corrección de un área completa para un usuario (por producto) */
