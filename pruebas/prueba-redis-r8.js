@@ -96,7 +96,7 @@ chk('.sync-pill conserva su dibujo y amplía solo el área sensible (::before)',
 chk('Botones Guardar/Cancelar de los modales miden ≥ 44 px (clase común .inv-modal__btn)',
     (html.match(/class="inv-modal__btn/g) || []).length >= 9 && /\.inv-modal__btn\s*\{\s*flex:\s*1;\s*min-height:\s*48px/.test(css) && !/flex:1;height:40px/.test(html));
 chk('Botones de compras e importador de recetas con min-height:44px', !/padding:9px 15px/.test(leer('js/88-compras.js') + j92));
-chk('showConfirm: botones Cancelar/Confirmar de 44 px', (j70.match(/padding:0 18px;min-height:44px;/g) || []).length === 2);
+chk('showConfirm: botones Cancelar/Confirmar de 44 px (v5.83: clase .cf-btn, sin estilos en línea)', /\.cf-btn\s*\{[^}]*min-height:\s*44px/.test(leer('css/densidad.css')) && /class="cf-btn cf-btn--cancel"/.test(j70) && !/padding:0 18px;min-height:44px;/.test(j70));
 chk('Importador de recetas sin colores a mano (hex/rgba) en estilos en línea', !/(#[0-9a-f]{6}|rgba\()/i.test(j92.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')));
 
 // ═══ Herramientas y versión ═══════════════════════════════
