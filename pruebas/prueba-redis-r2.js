@@ -100,11 +100,11 @@ chk('★ La barra inferior conserva sus cuatro destinos + "Más"',
     /onclick="sbOpen\(\)"/.test(html),
     'cambiar los destinos en esta fase habría movido hábitos sin necesidad');
 const MODULOS = ['inicio', 'productos', 'pedidos', 'inventario', 'compras',
-                 'recetario', 'ventas', 'historia', 'ajustes', 'notificaciones', 'admin'];
-chk('Los 11 módulos siguen accesibles desde la hoja "Más"',
+                 'recetario', 'ventas', 'historia', 'ajustes', 'notificaciones'];
+chk('Los 10 módulos siguen accesibles desde la hoja "Más"',
     MODULOS.every(m => new RegExp('data-sb-tab="' + m + '"').test(html)),
     MODULOS.filter(m => !new RegExp('data-sb-tab="' + m + '"').test(html)).join(' '));
-chk('El router de pestañas sigue atendiendo los 11 módulos',
+chk('El router de pestañas sigue atendiendo los 10 módulos',
     MODULOS.every(m => new RegExp("case '" + m + "':").test(rend)));
 
 // ═══ 4 · Ni un color de la paleta anterior escrito a mano ══════════════════

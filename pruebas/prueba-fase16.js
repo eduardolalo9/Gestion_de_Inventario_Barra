@@ -253,7 +253,7 @@ chk('js/47 consulta el publicado (producto y resumen) y avisa al publicador al c
     /_totalPublicadoParaProducto\(product\)/.test(exis) && /_totalPublicadoResumen\(\)/.test(exis) && /totalPublicadoAlCambiarExistencia\(\)/.test(exis));
 chk('renderTab pide publicar si cambió (con espera)', /totalPublicadoQuizasPublicar\(false\)/.test(render));
 chk('La tarjeta "Origen del Total" dice cuándo el Total viene publicado por administración', /publicado por administración/.test(panel) && /_panelHace/.test(panel));
-chk('Pestaña y menú "Papelera" (solo administración)', /case 'papelera':/.test(render) && /id="sbPapeleraBtn"[^>]*data-sb-tab="papelera"[^>]*style="display:none"/.test(html) && /sbPapeleraBtn[\s\S]{0,100}isAdmin\(\)/.test(roles));
+chk('Pestaña «Papelera» (solo administración) abierta desde Configuración', /case 'papelera':/.test(render) && /if \(isAdmin\(\)\) \{[^}]*switchTab\(\\'papelera\\'\)/.test(roles.replace(/\n/g, ' ')));
 chk('index.html carga 51 y 53 tras 50', /50-roles-permisos\.js\?v=[\d.]+"><\/script>\s*<script src="js\/51-total-publicado\.js\?v=[\d.]+"><\/script><!-- v5\.19 -->\s*<script src="js\/53-papelera\.js/.test(html));
 chk('sw.js precalienta 51 y 53', /51-total-publicado\.js/.test(sw) && /53-papelera\.js/.test(sw));
 const vH = (html.match(/\?v=([\d.]+)/) || [])[1], vS = (sw.match(/APP_VERSION = '([\d.]+)'/) || [])[1];

@@ -15,7 +15,7 @@ const ARRANQUE = (admin) => {
     { id: 'a2', productoId: '1180001', productoNombre: 'TEQUILA DON JULIO 70 700 ML', motivo: 'Falta una botella', estado: 'aprobado', creadoEn: t - 86400e3, solicitanteUid: 'u1' },
     { id: 'a3', productoId: '1180001', productoNombre: 'TEQUILA DON JULIO 70 700 ML', motivo: 'Duplicado', estado: 'rechazado', creadoEn: t - 2 * 86400e3, solicitanteUid: 'u1' }
   ];
-  _ajustesFiltro = 'pendiente'; _ajustesAreasAbierto = null; activeTab = 'ajustes'; renderTab();
+  _ajustesFiltro = 'pendiente'; _cfgAbiertas = {}; activeTab = 'ajustes'; renderTab();
 };
 (async () => {
   const nav = await chromium.launch(require('./_lanzar-navegador')());
@@ -28,10 +28,10 @@ const ARRANQUE = (admin) => {
     const tag = vp.w + 'px · ';
     const r = await p.evaluate(() => {
       const q = s => document.querySelector(s), qa = s => [...document.querySelectorAll(s)];
-      const sol = q('.ajuste-card'), areas = q('#ajustesAreasWrap');
+      const sol = q('.ajuste-card'), areas = q('#cfg-areas');
       return {
         orden: !!(sol && areas && (sol.compareDocumentPosition(areas) & Node.DOCUMENT_POSITION_FOLLOWING)),
-        cont: (q('.sa-cont') || {}).textContent, tabs: qa('.fvs-tabs .fvs-tab').map(b => b.textContent.replace(/\s+/g, ' ').trim()),
+        cont: (q('#cfg-solicitudes .sa-cont') || {}).textContent, tabs: qa('.fvs-tabs .fvs-tab').map(b => b.textContent.replace(/\s+/g, ' ').trim()),
         tarjetas: qa('.ajuste-card').length, badge: (q('.ajuste-card .bi-badge') || {}).textContent,
         botones: qa('.ajuste-btn').map(b => Math.round(b.getBoundingClientRect().height)),
         abierta: !!(areas && areas.open), sumAlto: areas ? Math.round(areas.querySelector('summary').getBoundingClientRect().height) : 0,
@@ -53,7 +53,7 @@ const ARRANQUE = (admin) => {
     // edición: la sección se abre sola y los botones van en una fila
     const ed = await p.evaluate(() => {
       uiEditarArea(areasDefinidas()[0].id);
-      const w = document.getElementById('ajustesAreasWrap'); const g = [...document.querySelectorAll('.aj-area:not(.aj-area--alta) .adm-btn')];
+      const w = document.getElementById('cfg-areas'); const g = [...document.querySelectorAll('.aj-area:not(.aj-area--alta) .adm-btn')];
       const gx = g.map(b => b.getBoundingClientRect());
       return { abierta: w.open, etiquetas: document.querySelectorAll('.aj-area .ui-etiqueta').length, fila: gx.length === 2 && Math.abs(gx[0].top - gx[1].top) < 4,
                ids: !!document.querySelector('[id^="areaIco_"]') && !!document.querySelector('[id^="areaNom_"]') && !!document.querySelector('[id^="areaCor_"]') };
@@ -65,8 +65,8 @@ const ARRANQUE = (admin) => {
     await p.evaluate(ARRANQUE, false); await p.waitForTimeout(300);
     const u = await p.evaluate(() => ({
       etq: document.querySelectorAll('.aj-nuevo label.ui-etiqueta').length, ids: ['ajusteProductoSel', 'ajusteMotivoTxt', 'ajusteCantidadIn'].every(i => !!document.getElementById(i)),
-      resize: getComputedStyle(document.getElementById('ajusteMotivoTxt')).resize, areas: !!document.getElementById('ajustesAreasWrap'),
-      tit: (document.querySelector('.adm-card:not(.aj-nuevo) h3') || {}).textContent
+      resize: getComputedStyle(document.getElementById('ajusteMotivoTxt')).resize, areas: !!document.getElementById('cfg-areas'),
+      tit: (document.querySelector('#cfg-solicitudes > summary') || {}).textContent
     }));
     chk(tag + 'usuario: formulario con 3 etiquetas visibles y los mismos identificadores', u.etq === 3 && u.ids, JSON.stringify(u));
     chk(tag + 'usuario: la caja de motivo no se redimensiona y no ve las áreas', u.resize === 'none' && !u.areas, JSON.stringify(u));

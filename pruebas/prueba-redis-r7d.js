@@ -165,7 +165,7 @@ chk('resolverAjuste y solicitarAjuste conservan su firma', /async function resol
 chk('Aprobar/Rechazar siguen llamando resolverAjuste(id, estado) con id validado (FASE 7 S2)',
     /resolverAjuste\(\\'' \+ jsArg\(idSeg\) \+ '\\',\\'aprobado\\'\)/.test(roles) && /\^\[A-Za-z0-9\]\{1,40\}\$/.test(roles));
 chk('Usuarios y permisos sigue exigiendo permissions.read', /hasPermission\('permissions\.read'\)/.test(piezas.renderUsuariosPermisosTab));
-chk('El panel Admin sigue exigiendo isAdmin()', /if \(!isAdmin\(\)\) return/.test(piezas.renderAdminTab));
+chk('Configuración exige permisos por sección (equipo: permissions.read; papelera y reportes: isAdmin)', /hasPermission\('permissions\.read'\)/.test(piezas.renderAjustesTab) && /isAdmin\(\)\) \{/.test(piezas.renderAjustesTab));
 chk('Las áreas de conteo siguen exigiendo warehouses.read', /hasPermission\('warehouses\.read'\)/.test(piezas.renderAreasConteoAdmin));
 chk('El semáforo #syncDot conserva data-state y aria-label', /dot\.setAttribute\('data-state', c\.dotState\)/.test(piezas.updateCloudSyncBadge) && /dot\.setAttribute\('aria-label'/.test(piezas.updateCloudSyncBadge));
 chk('Sin Firebase, la insignia cae en "none" (no inventa un estado)', /if \(!_db\) \{ status = 'none'; \}/.test(piezas.updateCloudSyncBadge));

@@ -87,9 +87,10 @@ const PUERTO = process.env.PUERTO || '8080';
 
   // ═══ 1 · Menú ═════════════════════════════════════════════════════════════
   await p.evaluate(() => __como('bartender'));
-  chk('El bartender NO ve "Papelera" en el menú', await p.evaluate(() => getComputedStyle(document.getElementById('sbPapeleraBtn')).display === 'none'));
+  // v5.81 — la Papelera vive en Configuración (sección solo para administración), ya no en el menú lateral.
+  chk('El bartender NO ve "Papelera" en Configuración', await p.evaluate(() => !/Abrir papelera/.test(renderAjustesTab())));
   await p.evaluate(() => __como('admin'));
-  chk('★ Administración ve "Papelera" en el menú', await p.evaluate(() => getComputedStyle(document.getElementById('sbPapeleraBtn')).display !== 'none'));
+  chk('★ Administración ve "Papelera" en Configuración', await p.evaluate(() => /Abrir papelera/.test(renderAjustesTab())));
 
   // ═══ 2 · Administración publica el Total ═══════════════════════════════════
   const pub = await p.evaluate(async () => {

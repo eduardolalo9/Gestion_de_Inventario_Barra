@@ -87,7 +87,6 @@ const PRUEBAS = [
     'prueba-v531-minimal-y-atras.js', // v5.31 — tema minimalista claro (tokens, contraste, solo CSS) y botón Atrás de Android (módulo aislado, sin tocar funciones)
     'prueba-v532-exportar-existencias.js', // v5.32 — exportar existencias a Excel: capa pura, columnas exactas, solo lectura, sin ceros silenciosos
     'prueba-v533-blindaje-pestana.js', // v5.33 — Etapa 0: blindaje de activeTab (valida al restaurar, no se adopta de la nube, nunca envía "perfil")
-    'prueba-v534-perfil.js', // v5.34 — Mi Perfil: overlay de solo lectura (no es pestaña, no escribe, escapado, integración, versión)
     'prueba-v540.js', // v5.40 — control de negativos (pura), regla de ceros, recetario por insumo y menú ⋮
     'prueba-v541.js', // v5.41 — Compras: rango de fechas de ingreso (consulta acotada) e Importar Excel
     'prueba-v538-densidad.js', // v5.38 — Ultra Pro Emerald: tokens, contraste, fuentes propias, capa de densidad, oscuro predeterminado
