@@ -64,7 +64,7 @@ const PUERTO = process.env.PUERTO || '8080';
     const nt = await p.evaluate(() => {
       const c = document.getElementById('tabContent'); const M = window.__m;
       // v5.43 — «Marcar todas leídas» pasó de enlace a botón secundario (.pg-acc .bt); «Leído» sigue como ui-link.
-      const botones = [...c.querySelectorAll('button.ui-link, .pg-acc button.bt')];
+      const botones = [...c.querySelectorAll('.no-fila, .pg-acc button.bt')];   // v5.82: la fila completa es el botón (ya no hay «Leído»)
       const item = c.querySelector('.notif-item.unread .notif-text');
       return {
         emoji: M.emoji(c.innerText), estilos: c.querySelectorAll('[style]').length,
@@ -75,9 +75,10 @@ const PUERTO = process.env.PUERTO || '8080';
         hora: getComputedStyle(c.querySelector('.notif-time')).fontFamily
       };
     });
-    chk(T + '★ Notificaciones: sin emoji de interfaz ni style="…"; icono por tipo en cada fila', nt.emoji === '' && nt.estilos === 0 && nt.iconos === 3, JSON.stringify(nt).slice(0, 220));
-    chk(T + 'El texto se pinta sin el emoji inicial (el dato guardado no cambia)', nt.sinEmojiInicial.every(x => /^[A-Za-zÁ-ú]/.test(x)), nt.sinEmojiInicial.join(' | '));
-    chk(T + '★ "Marcar todas leídas" y "Leído" miden ≥ 44 px (antes min-height:auto)', nt.nBotones === 3 && nt.altos.every(h => h >= 44), nt.altos.join(','));
+    chk(T + '★ Notificaciones: sin emoji de interfaz ni style="…"; icono por tipo en cada fila', nt.emoji === '' && nt.estilos === 0 && nt.iconos >= 2,   // v5.82: la leída (n3) pasa a «Anteriores»
+         JSON.stringify(nt).slice(0, 220));
+    chk(T + 'El texto se pinta sin el emoji inicial (el dato guardado no cambia)', nt.sinEmojiInicial.every(x => /^[A-Za-zÁ-ú0-9]/.test(x)), nt.sinEmojiInicial.join(' | '));
+    chk(T + '★ "Marcar todas leídas" y "Leído" miden ≥ 44 px (antes min-height:auto)', nt.nBotones >= 3 && nt.altos.every(h => h >= 44), nt.altos.join(','));
     chk(T + 'El texto de una notificación nueva contrasta ≥ 4.5', nt.contraste >= 4.5, String(nt.contraste));
 
     // ══ B · AJUSTES — usuario (formulario) y admin (pendientes + áreas) ════

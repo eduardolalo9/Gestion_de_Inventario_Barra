@@ -35,13 +35,13 @@ const rules = leer('firestore.rules');
 // ── 1 · Render: el id de la notificación se sanea antes del onclick ───────
 chk('★ renderNotificacionesTab() descarta un id que no sea alfanumérico (mismo candado que /ajustes)',
     /const idSeg = \/\^\[A-Za-z0-9\]\{1,40\}\$\/\.test\(String\(n\.id \|\| ''\)\) \? n\.id : '';/.test(roles));
-chk('★ El botón "Leído" usa idSeg, ya no n.id crudo, dentro del onclick',
-    /marcarNotifLeida\(\\'' \+ jsArg\(idSeg\) \+ '\\'\)/.test(roles) &&
-    !/marcarNotifLeida\(\\'' \+ n\.id \+ '\\'\)/.test(roles));
+chk('★ La fila del aviso usa idSeg, ya no n.id crudo, dentro del onclick (v5.82: notifAbrir)',
+    /notifAbrir\(\\'' \+ jsArg\(idSeg\) \+ '\\'\)/.test(roles) &&
+    !/notifAbrir\(\\'' \+ n\.id \+ '\\'\)/.test(roles));
 chk('Sin un id válido, el botón no se pinta (en vez de pintar un onclick vacío o roto)',
-    /if \(!n\.leido && idSeg\) html \+=/.test(roles));
+    /\(idSeg \? '<button type="button" onclick="notifAbrir/.test(roles) && /: '<div'\)/.test(roles));
 chk('El texto de la notificación sigue escapado (eso ya estaba bien, no se tocó)',
-    /escapeHtml\(_notifTextoLimpio\(n\.texto\)\)/.test(roles));
+    /const texto = _notifTextoLimpio\(n\.texto\);/.test(roles) && /escapeHtml\(texto\)/.test(roles));
 
 // ── 2 · Firestore: 'create' ya no acepta cualquier id ni cualquier forma ──
 chk('★ El id del documento debe ser el automático de add() (20 alfanuméricos), no uno elegido a mano',

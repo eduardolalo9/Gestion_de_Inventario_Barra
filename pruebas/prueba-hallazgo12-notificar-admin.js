@@ -59,7 +59,7 @@ chk('Sigue avisando al bartender que su solicitud se envió',
 // ── Comportamiento real ─────────────────────────────────────────────────────
 const fnSubscribe = extraerFuncion(roles, 'subscribeAjustesPendientes');
 const fnPintar     = extraerFuncion(roles, '_pintarBadgeNotif');
-const fnActualizar = extraerFuncion(roles, 'actualizarBadgeNotif');
+const fnActualizar = ['_notifItemsTodos', '_notifEsLeida', '_ajustesPendientesN', 'actualizarBadgeNotif'].map(function(n) { return extraerFuncion(roles, n); }).join('\n');
 
 function construirCtx(admin) {
     const badge = { textContent: '', style: { display: 'none' } };
