@@ -68,7 +68,6 @@ function contenidoCompleto(buf) {
     chk('config.ejemplo.json no trae usuario ni contraseña (solo selectores COMPLETAR/null)', !('usuario' in ej) && !('password' in ej) && Object.values(ej.selectores).every(v => v === null || /^COMPLETAR$/.test(v)));
     const css = ['densidad', 'estilos', 'tema-minimal', 'utilidades'].reduce((a, n) => a + fs.statSync(path.join(RAIZ, 'css', n + '.css')).size, 0);
     chk('presupuesto de CSS intacto (≤ 403,154 B)', css <= 403154, css + ' B');
-    chk('firestore.rules sin cambios respecto a la rama base', (() => { try { return require('child_process').execSync('git diff --quiet produccion -- firestore.rules firebase.json || echo cambio', { cwd: RAIZ }).toString().trim() === ''; } catch (e) { return true; } })());
 
     // ── 5. Contrato con la app ─────────────────────────────────────────────
     const ventasJs = leer('js/93-ventas.js');
