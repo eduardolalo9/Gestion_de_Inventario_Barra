@@ -167,6 +167,28 @@
         window._ventasPeriodoDeDoc = _ventasPeriodoDeDoc;
 
         /**
+         * _ventasPeriodoDeNombreArchivo(nombre)
+         * PROPUESTA de periodo a partir del nombre que deja la descarga
+         * automática (herramientas/parrot-ventas):
+         *     ventas_2026-12-07_2026-12-09.xlsx   → 07/12 al 09/12
+         *     ventas_2026-12-07.xlsx              → un solo día
+         * Solo reconoce ESE formato (prefijo "ventas_" + fechas ISO): el
+         * "Ventas_17-09-2026" que baja Parrot a mano es la fecha de descarga,
+         * no la de las ventas, y adivinarla cargaría el día equivocado.
+         * Devuelve { inicio, fin } o null. Nunca valida la regla del periodo
+         * (semana, futuro, ya cargado): eso lo sigue haciendo validarPeriodoVentas
+         * en la vista previa, donde el admin puede corregir el rango.
+         */
+        function _ventasPeriodoDeNombreArchivo(nombre) {
+            var m = /^ventas_(\d{4}-\d{2}-\d{2})(?:_(\d{4}-\d{2}-\d{2}))?\.(?:xlsx|xlsm|xls)$/i.exec(String(nombre || '').trim());
+            if (!m) return null;
+            var inicio = m[1], fin = m[2] || m[1];
+            if (!parseFechaLocal(inicio) || !parseFechaLocal(fin) || fin < inicio) return null;
+            return { inicio: inicio, fin: fin };
+        }
+        window._ventasPeriodoDeNombreArchivo = _ventasPeriodoDeNombreArchivo;
+
+        /**
          * periodoVentasPorDefecto(hoyISO?)
          * Propone de lunes a domingo de la semana del inventario abierto, pero
          * nunca más allá de hoy: si la semana está en curso, el fin es hoy.
@@ -541,6 +563,10 @@
                      + '<div id="vtPeriodoTitulo" class="vt-periodo__titulo">¿De qué fechas son estas ventas?</div>'
                      + '<div class="vt-ayuda">El reporte de Parrot no trae la fecha. Elige el rango que cubre el archivo. '
                      + '<b>Para un solo día</b>, deja la misma fecha en inicio y fin.</div>'
+                     + (parsed.periodoOrigen === 'archivo'
+                         ? '<div class="vt-msg vt-msg--info" role="status"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> '
+                           + 'Fechas tomadas del nombre del archivo (' + escapeHtml(parsed.archivo || '') + '). Confírmalas antes de procesar.</div>'
+                         : '')
                      + '<label class="vt-campo">Fecha inicio'
                      + '<input type="date" id="ventasFechaInicio" value="' + escapeHtml(p.inicio || '') + '" max="' + hoy + '" '
                      + 'onchange="_ventasCambiarPeriodo(\'inicio\', this.value)"></label>'
@@ -732,7 +758,12 @@
                     const parsed = _parsearExcelVentas(filas);
                     parsed.hoja = nombreHoja;
                     parsed.archivo = file.name;
-                    parsed.periodo = periodoVentasPorDefecto();
+                    // Si el archivo trae el rango en su nombre (descarga
+                    // automática) se propone ese; si no, la semana del
+                    // inventario abierto. Ambos son solo una propuesta.
+                    const delNombre = _ventasPeriodoDeNombreArchivo(file.name);
+                    parsed.periodo = delNombre || periodoVentasPorDefecto();
+                    parsed.periodoOrigen = delNombre ? 'archivo' : 'propuesto';
                     parsed.existentes = { semanaId: null, estado: 'verificando', periodos: [] };
                     _ventasImportPendiente = parsed;
                     ventasImportView = 'vista_previa';
@@ -787,6 +818,7 @@
             var p = _ventasImportPendiente;
             if (!p || !p.periodo) return;
             p.simulacion = null;   // FASE 14: el efecto sobre el Total depende del periodo
+            p.periodoOrigen = 'manual';   // ya no vienen del nombre del archivo
             if (campo === 'inicio') {
                 p.periodo.inicio = valor || '';
                 if (!p.periodo.fin || p.periodo.fin < p.periodo.inicio) p.periodo.fin = p.periodo.inicio;
@@ -803,6 +835,7 @@
             if (!p || !p.periodo || !p.periodo.inicio) return;
             p.periodo.fin = p.periodo.inicio;
             p.simulacion = null;
+            p.periodoOrigen = 'manual';
             renderTab();
         }
         window._ventasUnSoloDia = _ventasUnSoloDia;
