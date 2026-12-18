@@ -969,7 +969,9 @@
                                     && ((request.resource.data.origen in ['conteos', 'reporte'] && isAdminUser())
                                         || (request.resource.data.origen in ['producto', 'catalogo'] && hasPerm('catalog.edit'))
                                         // v5.36 — copia de un corte de existencias importado que se elimina
-                                        || (request.resource.data.origen == 'corte' && hasPerm('inventory.post')));
+                                        || (request.resource.data.origen == 'corte' && hasPerm('inventory.post'))
+                                        // v5.85 — copia de una venta importada (un día) que se elimina: solo administración con sales.import
+                                        || (request.resource.data.origen == 'venta' && isAdminUser() && hasPerm('sales.import')));
                    allow update: if isAdminUser()
                                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['restauradoEn', 'restauradoPor'])
                                     && request.resource.data.restauradoPor == request.auth.uid
@@ -992,7 +994,7 @@
                  //  FASE 10B (2026-09-30) — CAMBIO DE DECISIÓN DEL PROPIETARIO:
                  //  un documento por PERIODO, id '{fechaInicio}_{fechaFin}'
                  //  (un solo día: inicio = fin). Una fecha ya cargada NO se
-                 //  vuelve a subir: 'create' sí, 'update' NO, 'delete' NO.
+                 //  vuelve a subir: 'create' sí, 'update' NO, 'delete' solo la excepción v5.85 (abajo).
                  //  (Hasta 10A, reimportar reemplazaba; ya no.)
                  //
                  //  Lo que el servidor garantiza:
@@ -1029,7 +1031,23 @@
                    allow read: if hasPerm('sales.read');
                    allow create: if hasPerm('sales.import')
                                  && _periodoVentasValido(periodoId, request.resource.data);
-                   allow update, delete: if false;
+                   allow update: if false;
+                   // v5.85 — ÚNICA excepción al «no se borra»: eliminar la venta de UN DÍA importada
+                   // (js/93-ventas.js, «⋯ → Eliminar venta»), siempre con copia en la papelera.
+                   // Sin permiso nuevo: administración + sales.import, como importar.
+                   // El servidor exige: cuenta activa, rol admin, sales.import, que sea un documento de
+                   // un solo día con id AAAA-MM-DD_AAAA-MM-DD (nunca los de varios días ni los
+                   // anteriores a 10B, que no tienen fechas) y que ese día no sea de hace más de 8 días
+                   // (una semana en curso nunca tiene un día más viejo; el margen cubre la zona horaria).
+                   // NO lo puede exigir el servidor (las reglas no consultan rangos): que exista un
+                   // corte contabilizado con fecha ≥ el día de la venta, ni que la copia en la papelera
+                   // vaya en el mismo batch. Eso lo comprueba la app (lectura fresca + batch atómico).
+                   allow delete: if isAdminUser()
+                                 && hasPerm('sales.import')
+                                 && _fechaVentas(resource.data.fechaInicio)
+                                 && resource.data.fechaFin == resource.data.fechaInicio
+                                 && periodoId == resource.data.fechaInicio + '_' + resource.data.fechaFin
+                                 && _tsFechaVentas(resource.data.fechaInicio) > request.time - duration.value(8, 'd');
                  }
 
                  // ══════════════════════════════════════════════════════════

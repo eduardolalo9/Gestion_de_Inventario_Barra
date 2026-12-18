@@ -1975,10 +1975,10 @@ async function main() {
         await assertFails(rutaVentas(admin1).update({ totalUnidades: 9 }));
     });
 
-    await prueba('VEN-4. ★ Un periodo de ventas NUNCA se borra', async () => {
+    await prueba('VEN-4. ★ Un periodo de ventas de varios días (o de un día VIEJO) NUNCA se borra', async () => {
         await sembrarFase2();
         await assertSucceeds(rutaVentas(admin1).set(ventasValidas()));
-        await assertFails(rutaVentas(admin1).delete());
+        await assertFails(rutaVentas(admin1).delete());   // 21–27 sep: varios días y fuera de la semana en curso
     });
 
     await prueba('VEN-5. El id debe ser inicio_fin, fechas bien formadas, inicio ≤ fin, y la lista tiene tope', async () => {
@@ -2042,6 +2042,95 @@ async function main() {
         });
         await assertSucceeds(rutaVentas(admin1, '2026-09-14').get());
         await assertFails(rutaVentas(admin1, '2026-09-14').update({ totalUnidades: 1 }));
+    });
+
+    // ══════════════════════════════════════════════════════════════════
+    //  v5.85 — ELIMINAR LA VENTA IMPORTADA DE UN DÍA (⋯ → Eliminar venta)
+    //  El servidor exige: admin + sales.import, documento de UN día con id
+    //  D_D, día de hace ≤ 8 días. NO exige (lo comprueba la app): corte
+    //  contabilizado ≥ día ni que la papelera vaya en el mismo batch.
+    //  Fechas RELATIVAS a hoy: la regla usa request.time (reloj real).
+    // ══════════════════════════════════════════════════════════════════
+    const _iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const _hace = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return _iso(d); };
+    const _lunesDe = (iso) => { const [y, m, dd] = iso.split('-').map(Number); const d = new Date(y, m - 1, dd); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return _iso(d); };
+    const ventaDia = (dia) => ventasValidas(dia, dia, _lunesDe(dia));
+    const sembrarVentaDia = async (dia, extra) => {
+        await sembrarFase2(async (db) => {
+            await db.doc('inventarioApp/barra-principal/ventas/' + idPeriodo(dia, dia)).set(Object.assign(ventaDia(dia), extra || {}));
+        });
+    };
+    const regVenta = (uid, extra) => Object.assign({
+        origen: 'venta', grupo: 'venta_x_1', parte: 1, partes: 1, rutaOriginal: 'ventas/x',
+        contenido: { lineas: [] }, resumen: {}, borradoPor: uid, borradoEn: Date.now()
+    }, extra || {});
+
+    await prueba('VEN-11. ★ v5.85: el admin con sales.import SÍ borra la venta de un solo día reciente', async () => {
+        const dia = _hace(2);
+        await sembrarVentaDia(dia);
+        await assertSucceeds(rutaVentas(admin1, idPeriodo(dia, dia)).delete());
+    });
+
+    await prueba('VEN-12. ★ v5.85: quien no es admin NO borra la venta (ni con sales.import por override)', async () => {
+        const dia = _hace(2);
+        await sembrarVentaDia(dia);
+        await testEnv.withSecurityRulesDisabled(async (ctx) => {
+            await ctx.firestore().doc('usuarios/bartender1').set({ uid: 'bartender1', role: 'BARTENDER', permissionOverrides: { 'sales.import': 'allow', 'sales.read': 'allow' } });
+        });
+        await assertFails(rutaVentas(bt1, idPeriodo(dia, dia)).delete());
+        await assertFails(rutaVentas(subjefe1, idPeriodo(dia, dia)).delete());
+        await assertFails(rutaVentas(testEnv.unauthenticatedContext().firestore(), idPeriodo(dia, dia)).delete());
+    });
+
+    await prueba('VEN-13. ★ v5.85: un admin con la cuenta INACTIVA NO borra (y el admin activo sí)', async () => {
+        const dia = _hace(2);
+        await sembrarVentaDia(dia);
+        await testEnv.withSecurityRulesDisabled(async (ctx) => {
+            await ctx.firestore().doc('usuarios/admin2').set({ uid: 'admin2', role: 'ADMIN', status: 'inactivo' });
+        });
+        await assertFails(rutaVentas(admin2, idPeriodo(dia, dia)).delete());
+        await assertSucceeds(rutaVentas(admin1, idPeriodo(dia, dia)).delete());
+    });
+
+    await prueba('VEN-14. ★ v5.85: NO se borra una venta de varios días, ni una anterior a 10B, ni una vieja (> 8 días)', async () => {
+        const d1 = _hace(3), d2 = _hace(2);
+        const mismaSemana = _lunesDe(d1) === _lunesDe(d2);
+        const viejo = _hace(30);
+        await sembrarFase2(async (db) => {
+            const base = 'inventarioApp/barra-principal/ventas/';
+            if (mismaSemana) await db.doc(base + idPeriodo(d1, d2)).set(ventasValidas(d1, d2, _lunesDe(d1)));
+            const leg = ventasValidas(); delete leg.fechaInicio; delete leg.fechaFin;
+            await db.doc(base + _lunesDe(d2)).set(Object.assign(leg, { semanaId: _lunesDe(d2) }));
+            await db.doc(base + idPeriodo(viejo, viejo)).set(ventaDia(viejo));
+        });
+        if (mismaSemana) await assertFails(rutaVentas(admin1, idPeriodo(d1, d2)).delete());
+        await assertFails(rutaVentas(admin1, _lunesDe(d2)).delete());           // legado: id = semana, sin fechas
+        await assertFails(rutaVentas(admin1, idPeriodo(viejo, viejo)).delete()); // un día, pero de hace 30 días
+    });
+
+    await prueba('VEN-15. v5.85: borrar sigue sin permitir modificar (update denegado) y el borrado exige el id D_D', async () => {
+        const dia = _hace(2);
+        await sembrarVentaDia(dia);
+        await assertFails(rutaVentas(admin1, idPeriodo(dia, dia)).update({ totalUnidades: 1 }));
+        // documento de un día cuyo id NO es D_D (id alterado): el servidor no lo borra
+        await testEnv.withSecurityRulesDisabled(async (ctx) => {
+            await ctx.firestore().doc('inventarioApp/barra-principal/ventas/' + dia + '_raro').set(ventaDia(dia));
+        });
+        await assertFails(rutaVentas(admin1, dia + '_raro').delete());
+    });
+
+    await prueba('VEN-16. ★ v5.85: la papelera acepta origen "venta" SOLO de un admin activo', async () => {
+        await sembrarFase2(async (db) => {
+            await db.doc('usuarios/bartender1').set({ uid: 'bartender1', role: 'BARTENDER', permissionOverrides: { 'sales.import': 'allow' } });
+            await db.doc('usuarios/admin2').set({ uid: 'admin2', role: 'ADMIN', status: 'inactivo' });
+        });
+        const pap = (db, id) => db.doc('inventarioApp/barra-principal/papelera/' + id);
+        await assertSucceeds(pap(admin1, 'venta_a').set(regVenta('admin1')));
+        await assertFails(pap(bt1, 'venta_b').set(regVenta('bartender1')));          // no admin
+        await assertFails(pap(admin2, 'venta_c').set(regVenta('admin2')));           // admin con cuenta inactiva
+        await assertFails(pap(admin1, 'venta_d').set(regVenta('bartender1')));       // borradoPor ajeno
+        await assertFails(pap(admin1, 'venta_e').set(regVenta('admin1', { borradoEn: Date.now() - 3600000 }))); // hora inventada
+        await assertFails(pap(admin1, 'venta_f').set(regVenta('admin1', { origen: 'otra' })));
     });
 
     // ══════════════════════════════════════════════════════════════════

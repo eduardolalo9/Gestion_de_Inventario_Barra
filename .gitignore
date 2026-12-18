@@ -21,9 +21,3 @@ respaldos/
 *.json.gpg
 serviceAccount*.json
 *-firebase-adminsdk-*.json
-
-# Descarga automática de ventas de Parrot (herramientas/parrot-ventas):
-# configuración local y reportes descargados NO se commitean (datos del negocio).
-herramientas/parrot-ventas/config.json
-herramientas/parrot-ventas/salida/
-.env
