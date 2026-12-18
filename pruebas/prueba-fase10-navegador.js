@@ -79,19 +79,17 @@ const PUERTO = process.env.PUERTO || '8080';
   const semanaSinInv = await p.evaluate(() => { _inventarioActivo = null; return semanaVentasPorDefecto(); });
   chk('Sin inventario abierto, propone la semana en curso (no revienta)', /^\d{4}-\d{2}-\d{2}$/.test(semanaSinInv), semanaSinInv);
 
-  // ── FASE 10B · periodo propuesto: lunes a domingo, nunca más allá de hoy ─
-  const propuestos = await p.evaluate(() => {
-    _inventarioActivo = { numero: 40, estado: 'abierto', fechaRecuento: '2026-09-27' };
-    const pasada = periodoVentasPorDefecto('2026-09-30');
-    _inventarioActivo = { numero: 41, estado: 'abierto', fechaRecuento: '2026-10-04' };
-    const enCurso = periodoVentasPorDefecto('2026-09-30');
-    _inventarioActivo = null;
-    return { pasada, enCurso };
-  });
-  chk('Semana ya terminada: se propone del lunes 21 al domingo 27', propuestos.pasada.inicio === '2026-09-21' && propuestos.pasada.fin === '2026-09-27', JSON.stringify(propuestos.pasada));
-  chk('★ Semana en curso: el fin propuesto es HOY, no el domingo que no ha llegado', propuestos.enCurso.inicio === '2026-09-28' && propuestos.enCurso.fin === '2026-09-30', JSON.stringify(propuestos.enCurso));
+  // ── v5.85 · día propuesto: AYER (importación de un solo día) ─────────────
+  const propuestos = await p.evaluate(() => ({
+    miercoles: periodoVentasPorDefecto('2026-09-30'),
+    lunes:     periodoVentasPorDefecto('2026-09-28'),   // ayer = domingo de la semana anterior
+    mes:       periodoVentasPorDefecto('2026-10-01')    // ayer = último día del mes anterior
+  }));
+  chk('★ Se propone AYER, un solo día (inicio = fin)', propuestos.miercoles.inicio === '2026-09-29' && propuestos.miercoles.fin === '2026-09-29', JSON.stringify(propuestos.miercoles));
+  chk('Un lunes se propone el domingo anterior; el día 1 del mes, el último del mes previo',
+      propuestos.lunes.inicio === '2026-09-27' && propuestos.mes.inicio === '2026-09-30', JSON.stringify(propuestos));
 
-  // ── FASE 10B · la regla del periodo (función pura) ──────────────────────
+  // ── FASE 10B · la regla del periodo (función pura; sigue vigente para los documentos viejos) ─
   const v = await p.evaluate(() => {
     const H = '2026-09-30';
     const dia23 = [{ inicio: '2026-09-23', fin: '2026-09-23' }];
@@ -124,6 +122,27 @@ const PUERTO = process.env.PUERTO || '8080';
   chk('★ El documento semanal anterior a 10B cuenta como la semana entera cargada', !v.legado.ok && v.legado.conflictos[0] === '2026-09-16', JSON.stringify(v.legado));
   chk('Si el rango incluye hoy, se avisa (sin bloquear) que lo que falte de hoy ya no se podrá cargar', v.incluyeHoy.ok && v.incluyeHoy.avisos.length === 1, JSON.stringify(v.incluyeHoy));
 
+  // ── v5.85 · la regla del DÍA: nunca hoy ni el futuro ─────────────────────
+  const dv = await p.evaluate(() => {
+    const H = '2026-09-30';
+    return {
+      ayer:    validarDiaVentas('2026-09-29', [], H),
+      hoy:     validarDiaVentas('2026-09-30', [], H),
+      futuro:  validarDiaVentas('2026-10-02', [], H),
+      vacio:   validarDiaVentas('', [], H),
+      yaCarg:  validarDiaVentas('2026-09-23', [{ inicio: '2026-09-21', fin: '2026-09-27' }], H),
+      cruzaCorte: validarDiaVentas('2026-09-23', [], H, '2026-09-25'),
+      conCorte:   validarDiaVentas('2026-09-26', [], H, '2026-09-25')
+    };
+  });
+  chk('★ El día de ayer se acepta (1 día, semana del 28)', dv.ayer.ok && dv.ayer.dias.length === 1 && dv.ayer.inicio === dv.ayer.fin, JSON.stringify(dv.ayer));
+  chk('★ HOY se bloquea y dice por qué', !dv.hoy.ok && /venta de hoy/.test(dv.hoy.errores.join(' ')), JSON.stringify(dv.hoy));
+  chk('★ Una fecha FUTURA se bloquea', !dv.futuro.ok && /futuras/.test(dv.futuro.errores.join(' ')), JSON.stringify(dv.futuro));
+  chk('Sin fecha no se puede continuar', !dv.vacio.ok, JSON.stringify(dv.vacio));
+  chk('★ Un día dentro de un periodo ya cargado se bloquea (ya se encuentra en el sistema)', !dv.yaCarg.ok && /ya se encuentra en el sistema/.test(dv.yaCarg.errores.join(' ')), JSON.stringify(dv.yaCarg));
+  chk('Un día anterior o igual al corte sigue aceptándose (no cruza); uno posterior también',
+      dv.cruzaCorte.ok === true && dv.conCorte.ok === true, JSON.stringify([dv.cruzaCorte.errores, dv.conCorte.errores]));
+
   const suma = await p.evaluate(() => _ventasAgregarLineas([
     [{ sku: 'A', nombre: 'Copa', cantidad: 5, ventaNeta: 10 }, { sku: 'B', cantidad: 1 }],
     [{ sku: 'A', nombre: 'Copa', cantidad: 2, ventaNeta: 4 }]
@@ -133,7 +152,7 @@ const PUERTO = process.env.PUERTO || '8080';
   // ── Vista previa ────────────────────────────────────────────────────────
   await p.evaluate((parsed) => {
     parsed.hoja = 'Detalle'; parsed.archivo = 'Ventas_27-09-2026.xlsx';
-    parsed.periodo = { inicio: '2026-09-21', fin: '2026-09-27' };
+    parsed.periodo = { inicio: '2026-09-21', fin: '2026-09-21' };
     parsed.existentes = { semanaId: '2026-09-21', estado: 'ok', periodos: [] };
     _ventasImportPendiente = parsed; ventasImportView = 'vista_previa'; renderTab();
   }, parsed);
@@ -141,28 +160,31 @@ const PUERTO = process.env.PUERTO || '8080';
   let previa = await p.evaluate(() => document.getElementById('tabContent').innerText);
   chk('La vista previa muestra hoja, SKU, unidades y a qué semana pertenece',
       /Detalle/.test(previa) && /3 SKU/.test(previa) && /63/.test(previa) && /semana del 21 al 27 de septiembre de 2026/.test(previa), previa.slice(0, 400));
+  chk('★ La vista previa dice "¿De qué día son estas ventas?" y no ofrece rango', /De qué día son estas ventas/.test(previa) && !/Fecha fin/.test(previa) && !/Un solo día \(fin/.test(previa), previa.slice(0, 300));
   chk('La vista previa avisa de los SKU que se sumaron', /se sumaron/.test(previa), '');
-  chk('★ Hay fecha de inicio y fecha fin', await p.evaluate(() => !!document.getElementById('ventasFechaInicio') && !!document.getElementById('ventasFechaFin')), '');
+  chk('★ Hay UN campo de fecha, con tope en ayer', await p.evaluate(() => { const i = document.getElementById('ventasFechaDia'); return !!i && !document.getElementById('ventasFechaFin') && i.max === _ventasAyerISO(); }), '');
   chk('Con el periodo válido y verificado, "Confirmar" está habilitado',
       await p.evaluate(() => !document.getElementById('ventasBtnConfirmar').disabled), '');
   // v5.38 — piso de la densidad operativa: 44 px (objetivo táctil).
   chk('Los botones de la vista previa miden al menos 44 px de alto (pulgar)',
       await p.evaluate(() => [...document.querySelectorAll('#tabContent .bt')].every(b => Math.round(b.getBoundingClientRect().height) >= 44)), '');
 
-  // Un solo día
-  await p.evaluate(() => { _ventasCambiarPeriodo('inicio', '2026-09-23'); _ventasUnSoloDia(); });
+  // Cambiar el día: fin = inicio siempre
+  await p.evaluate(() => { _ventasCambiarDia('2026-09-23'); });
   await p.waitForTimeout(120);
   previa = await p.evaluate(() => document.getElementById('tabContent').innerText);
-  chk('★ "Un solo día" deja inicio = fin y lo dice ("1 día: 23/09/2026")',
-      await p.evaluate(() => _ventasImportPendiente.periodo.fin === '2026-09-23') && /1 día: 23\/09\/2026/.test(previa), previa.slice(0, 500));
-  // Inicio posterior al fin → el fin se corrige al inicio
-  await p.evaluate(() => { _ventasCambiarPeriodo('inicio', '2026-09-25'); });
-  chk('Mover el inicio después del fin iguala el fin (no queda un rango al revés)',
-      await p.evaluate(() => _ventasImportPendiente.periodo.fin === '2026-09-25'), '');
+  chk('★ Elegir un día deja inicio = fin y lo dice ("1 día: 23/09/2026")',
+      await p.evaluate(() => _ventasImportPendiente.periodo.fin === '2026-09-23' && _ventasImportPendiente.periodo.inicio === '2026-09-23') && /1 día: 23\/09\/2026/.test(previa), previa.slice(0, 500));
+  // Hoy: la vista previa lo bloquea y Confirmar queda deshabilitado
+  await p.evaluate(() => { _ventasCambiarDia(fechaISOLocal(new Date())); });
+  await p.waitForTimeout(100);
+  chk('★ Elegir HOY deshabilita "Confirmar" y explica por qué',
+      await p.evaluate(() => document.getElementById('ventasBtnConfirmar').disabled) &&
+      /venta de hoy/.test(await p.evaluate(() => document.getElementById('tabContent').innerText)), '');
 
   // Encimado con una fecha ya cargada
   await p.evaluate(() => {
-    _ventasImportPendiente.periodo = { inicio: '2026-09-21', fin: '2026-09-27' };
+    _ventasImportPendiente.periodo = { inicio: '2026-09-23', fin: '2026-09-23' };
     _ventasImportPendiente.existentes = { semanaId: '2026-09-21', estado: 'ok', periodos: [{ inicio: '2026-09-23', fin: '2026-09-23' }] };
     renderTab();
   });
@@ -172,16 +194,9 @@ const PUERTO = process.env.PUERTO || '8080';
       /La fecha 23\/09\/2026 ya se encuentra en el sistema\. No se puede cargar\./.test(previa) &&
       await p.evaluate(() => document.getElementById('ventasBtnConfirmar').disabled), previa.slice(0, 500));
 
-  // Cruce de semana
-  await p.evaluate(() => { _ventasImportPendiente.periodo = { inicio: '2026-09-26', fin: '2026-09-29' }; renderTab(); });
-  await p.waitForTimeout(100);
-  chk('Un rango que cruza de semana deshabilita "Confirmar" y explica por qué',
-      await p.evaluate(() => document.getElementById('ventasBtnConfirmar').disabled) &&
-      /cruza de semana/.test(await p.evaluate(() => document.getElementById('tabContent').innerText)), '');
-
   // Sin poder verificar contra el servidor
   await p.evaluate(() => {
-    _ventasImportPendiente.periodo = { inicio: '2026-09-21', fin: '2026-09-27' };
+    _ventasImportPendiente.periodo = { inicio: '2026-09-21', fin: '2026-09-21' };
     _ventasImportPendiente.existentes = { semanaId: '2026-09-21', estado: 'error', periodos: [], mensaje: 'No se pudo comprobar en el servidor qué fechas ya están cargadas' };
     renderTab();
   });

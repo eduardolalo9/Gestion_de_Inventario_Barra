@@ -54,7 +54,7 @@ chk('Las notificaciones (showNotification) conservan su emoji — texto plano, n
 // ═══ 2 · ICONOS DEL KIT ═════════════════════════════════════════════════════
 // v5.28 — el estado vacío rediseñado usa fa-chart-line (sustituye a file-chart-column);
 // se suman los íconos de KPIs, flechas de periodo y Exportar.
-['location-dot', 'calendar-days', 'hourglass', 'circle-exclamation', 'triangle-exclamation', 'circle-info', 'circle-check', 'lock',
+['calendar-check', 'calendar-days', 'hourglass', 'circle-exclamation', 'triangle-exclamation', 'circle-info', 'circle-check', 'lock',
  'chart-line', 'ticket', 'receipt', 'chevron-left', 'chevron-right', 'download', 'file-arrow-up', 'arrows-rotate']
     .forEach(function (ic) {
         chk('fa-' + ic + ' se usa en Ventas y está definido en el kit (utilidades.css)',

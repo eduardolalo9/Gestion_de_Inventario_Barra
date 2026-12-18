@@ -69,9 +69,11 @@ chk('Ventas: crear exige sales.import y un periodo válido (id = inicio_fin, den
     /allow create: if hasPerm\('sales\.import'\)[\s\S]{0,200}?_periodoVentasValido\(periodoId, request\.resource\.data\)/.test(reglas) &&
     /periodoId == d\.fechaInicio \+ '_' \+ d\.fechaFin/.test(reglas) &&
     /duration\.value\(6, 'd'\)/.test(reglas) && /d\.lineas\.size\(\) <= 3000/.test(reglas));
-chk('★ 10B · Ventas: update y delete NO — una fecha cargada no se reescribe ni se borra',
-    /match \/ventas\/\{periodoId\} \{[\s\S]{0,500}?allow update, delete: if false;/.test(reglas) &&
-    !/match \/ventas\/\{periodoId\} \{[\s\S]{0,500}?allow create, update/.test(reglas));
+chk('★ 10B · Ventas: update NO; delete solo la excepción v5.85 (un día, admin + sales.import, con copia en la papelera)',
+    /match \/ventas\/\{periodoId\} \{[\s\S]{0,500}?allow update: if false;/.test(reglas) &&
+    !/match \/ventas\/\{periodoId\} \{[\s\S]{0,500}?allow create, update/.test(reglas) &&
+    !/allow update, delete: if false;[\s\S]{0,40}RECONTEO/.test(reglas) &&
+    /allow delete: if isAdminUser\(\)\s*&& hasPerm\('sales\.import'\)[\s\S]{0,500}resource\.data\.fechaFin == resource\.data\.fechaInicio/.test(reglas));
 
 // ═══ 3 · Parser ═════════════════════════════════════════════════════════════
 chk('★ Agrupa por SKU SUMANDO las cantidades — el caso real de las variantes promo (2x1)',
@@ -99,10 +101,11 @@ chk('semanaVentasPorDefecto() propone la semana del inventario abierto, con la s
     /function semanaVentasPorDefecto/.test(ventas) &&
     /_inventarioActivo\.fechaRecuento/.test(ventas) &&
     /return semanaId\(new Date\(\)\);/.test(ventas));
-chk('★ 10B · La vista previa pide fecha de inicio y fecha fin',
-    /id="ventasFechaInicio"/.test(ventas) && /id="ventasFechaFin"/.test(ventas) && /_ventasCambiarPeriodo/.test(ventas));
-chk('★ 10B · Un solo día: fin vacío = inicio, y hay botón "Un solo día"',
-    /fin: fin \|\| inicio \|\| ''/.test(ventas) && /function _ventasUnSoloDia/.test(ventas));
+chk('★ v5.85 · La vista previa pide UNA fecha (un solo día): ya no hay "Fecha fin" ni botón "Un solo día"',
+    /id="ventasFechaDia"/.test(ventas) && /_ventasCambiarDia/.test(ventas) &&
+    !/id="ventasFechaFin"/.test(ventas) && !/id="ventasFechaInicio"/.test(ventas) && !/_ventasUnSoloDia/.test(ventas) && !/_ventasCambiarPeriodo/.test(ventas));
+chk('★ v5.85 · El día propuesto es ayer y el campo no deja elegir hoy ni el futuro (max = ayer)',
+    /return \{ inicio: ayer, fin: ayer \};/.test(ventas) && /max="' \+ ayer \+ '"/.test(ventas) && /dia >= hoy/.test(ventas));
 chk('La vista previa dice a qué semana pertenece el periodo',
     /Pertenece a la <b>' \+ escapeHtml\(etiquetaSemana\(v\.inicio\)\)/.test(ventas));
 chk('★ 10B · Fecha ya cargada: "La fecha … ya se encuentra en el sistema. No se puede cargar."',

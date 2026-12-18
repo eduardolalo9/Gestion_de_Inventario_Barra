@@ -53,6 +53,7 @@ const PRUEBAS = [
     'prueba-recetario1.js',          // RECETARIO-1 — bill of materials, costeo, publicar/suscribir
     'prueba-recetario2.js',          // RECETARIO-2 — importador de recetas desde Excel
     'prueba-fase10.js',              // FASE 10 — ventas del POS: permisos, reglas, parser
+    'prueba-v585-ventas-dia.js',     // v5.85 — ventas por día: un solo día, ver día, eliminar con papelera, versión (estática)
     'prueba-fase11a.js',             // FASE 11A — costeo por unidad y consumo teórico
     'prueba-consumo-conversion.js',  // v5.26 — hallazgo #2: el consumo convierte ml/oz igual que el costeo
     'prueba-huella-catalogo-grande.js', // v5.26 — hallazgo #6: la huella con >100 productos ya no queda ciega a precio/mínimo/proveedor/PV/conversión

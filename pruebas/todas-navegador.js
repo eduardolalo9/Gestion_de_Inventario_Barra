@@ -41,6 +41,7 @@ const PRUEBAS = [
     'prueba-recetario1-navegador.js',   // RECETARIO-1 — pestaña, editor, costeo y permisos
     'prueba-recetario2-navegador.js',   // RECETARIO-2 — importador: parseo, vista previa, merge por PV/nombre
     'prueba-fase10-navegador.js',       // FASE 10 — ventas del POS: parseo, semana, vista previa, permisos
+    'prueba-v585-ventas-dia-navegador.js', // v5.85 — ventas por día: importar un día, ver día, eliminar con papelera y restaurar
     'prueba-fase11a-navegador.js',      // FASE 11A — costeo por unidad, consumo teórico y enchufe en existencia
     'prueba-fase10b-ui-navegador.js',   // FASE 10B — Inventario Físico para el pulgar: medidas, separación y contraste
     'prueba-fisico-vs-sistema-navegador.js', // FASE 11B — botón por permiso, tabla, búsqueda y chip de filtro

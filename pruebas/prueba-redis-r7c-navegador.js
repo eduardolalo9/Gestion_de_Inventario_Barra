@@ -87,10 +87,10 @@ const PUERTO = process.env.PUERTO || '8080';
 
   // ══ B · VISTA PREVIA DE LA IMPORTACIÓN ═══════════════════════════════════
   await p.evaluate(() => {
-    const hoy = fechaISOLocal(new Date());
+    const hoy = _ventasAyerISO();   // v5.85: la importación es de un día cerrado (ayer); hoy se bloquea
     ventasImportView = 'vista_previa';
     const periodo = { inicio: hoy, fin: hoy };
-    const v = validarPeriodoVentas(periodo.inicio, periodo.fin, []);
+    const v = validarDiaVentas(periodo.inicio, []);
     _ventasImportPendiente = {
       hoja: 'Detalle', archivo: 'ventas.xlsx', totalUnidades: 22, filasIgnoradas: 2, excedeTope: false,
       periodo, existentes: { estado: 'ok', periodos: [], semanaId: v.semanaId },

@@ -4,6 +4,8 @@
 // tabla de escritorio, Exportar en el ⋮ y pesos con 2 decimales. Esta prueba fija además que los
 // CÁLCULOS, el orden, la selección, la generación del pedido y las EXPORTACIONES son el mismo código
 // que en v5.60: huella SHA-256 del texto de cada función (37 funciones).
+// v5.85: 8 funciones de la vista (_vsClave, _vsDatos, _vsCargar, ventasMoverPeriodo, ventasVerSemanaActiva, ventasVerSemanaAnterior,
+// ventasVerMes, ventasExportarExcel) se re-huellaron porque ahora conocen «Ver un día» (_vs.dia); sus cálculos no cambiaron.
 // La medición real en Chromium es prueba-v561-modulos-navegador.js.
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
@@ -29,9 +31,9 @@ const HUELLAS_V560 = {
     pedidoSugeridoResumen: '576e1cb9c7d3987c', _psFilasBase: '8b235289161b29d7', _psInicializarSeleccion: '80f6b49abbeddc92', _psFiltradas: 'b9f42a66310f550f', pedidoSugeridoExportNombre: 'e006991c168aabfa',
     pedidoSugeridoExportFilas: '880737d796fc1745', pedidoSugeridoExportLibro: '7b31fdaca28f4ccb', _psPuedeExportar: '4718a64f89c004e8', exportarPedidoSugeridoExcel: '19b1bc30dc7b7b57',
     pedidoSugeridoGenerar: '96d187f6e001967e', _psEstado: '145c6f119d90e7f2' },
-  'js/93-ventas.js': { ventasResumen: 'd9dcca464c30acac', ventasTopProductos: 'f8a6e49adf400640', ventasRangoMes: 'ac18faaafc63e14b', ventasEtiquetaCorta: '6fd31506757802b8', _vsDatos: '084d4b588b8824fc',
-    _vsCargar: '0f20b8f59abf3c5b', ventasMoverPeriodo: 'bdf11b38f7b652ef', ventasVerSemanaActiva: 'c69172856a0191b7', ventasVerSemanaAnterior: 'c863daf7b5bc0d89', ventasVerMes: 'cac5bbd5a314cdab',
-    ventasExportarExcel: '433ef068d7c29a7e', _vsSemanaVista: 'a0b0576ddd367624', _vsEsActiva: '0e8e8fa0b5e2e292', _vsClave: 'dbf3c144b7eadebc' },
+  'js/93-ventas.js': { ventasResumen: 'd9dcca464c30acac', ventasTopProductos: 'f8a6e49adf400640', ventasRangoMes: 'ac18faaafc63e14b', ventasEtiquetaCorta: '6fd31506757802b8', _vsDatos: 'ad97a3ed353ebe68',
+    _vsCargar: '3e0c22ca147d0fed', ventasMoverPeriodo: '233f486540e38fb8', ventasVerSemanaActiva: 'f5e805c1d534f998', ventasVerSemanaAnterior: 'b15ea1cc5c70c56f', ventasVerMes: 'f0e069d7308a8ff8',
+    ventasExportarExcel: '450cce190e4b135e', _vsSemanaVista: 'a0b0576ddd367624', _vsEsActiva: '0e8e8fa0b5e2e292', _vsClave: '0147671fe88972ae' },
   'js/94-control-negativos.js': { controlNegativosCalcular: 'e94f4a6bb406d8a0', controlNegativosEtiqueta: '82c5fa2e03452eae', _cnPuede: '2fedbe896ff996c3', _cnDatos: '8c4094350b7aed97',
     controlNegativosConteo: '057dac9c9ebf7dfd', controlNegativosVerRecetas: '1331e64afc27e21e', controlNegativosCapturarCompra: 'efb2b53a0d0cc95c', controlNegativosExportarExcel: '2312ecc2f6824468' }
 };

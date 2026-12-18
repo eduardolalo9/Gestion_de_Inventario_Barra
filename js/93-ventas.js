@@ -1458,7 +1458,7 @@
             var per = d.periodos && d.periodos[0];
             var menu = '';
             if (puede && d.doc && per && !per.legado && per.inicio === per.fin) {
-                menu = '<div class="rec-menu vs-menu" data-vs-menu-wrap>'
+                menu = '<div class="rec-menu" data-vs-menu-wrap>'
                      + '<button type="button" class="rec-menu__btn" data-vs-menu aria-haspopup="menu" aria-expanded="' + (_vs.menu ? 'true' : 'false') + '"'
                      + ' aria-label="Opciones de la venta del ' + escapeHtml(_ventasFmtFecha(_vs.dia)) + '" title="Opciones"><i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i></button>'
                      + '<div class="rec-menu__lista" role="menu"' + (_vs.menu ? '' : ' hidden') + '>'
@@ -1534,7 +1534,7 @@
                     showNotification('🛑 La venta es demasiado grande para guardarla en la papelera. No se eliminó nada.'); return;
                 }
                 var res = ventasResumen(Array.isArray(data.lineas) ? data.lineas : []);
-                showConfirm('🗑️ ELIMINAR LA VENTA IMPORTADA\n\nDía: ' + _ventasFmtFecha(dia) + (data.archivo ? ' · ' + data.archivo : '') + '\n'
+                showConfirm('ELIMINAR LA VENTA IMPORTADA\n\nDía: ' + _ventasFmtFecha(dia) + (data.archivo ? ' · ' + data.archivo : '') + '\n'
                     + (Array.isArray(data.lineas) ? data.lineas.length : 0) + ' SKU · ' + _vsNum(res.articulos) + ' artículos\n\n'
                     + 'El inventario de ese día ya está contabilizado (corte del ' + _ventasFmtFecha(ancla) + '): el Total NO cambia. '
                     + 'Dejará de contar para el consumo teórico de la semana.\n\n'
