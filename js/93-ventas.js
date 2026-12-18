@@ -1525,13 +1525,13 @@
                 var ctx = _ventasContextoEliminar(per);
                 ctx.anclaFecha = ancla;
                 var v = ventaEliminarPermitida(ctx);
-                if (!v.ok) { showNotification('🛑 ' + v.motivo); return; }
+                if (!v.ok) { showNotification('⚠️ ' + v.motivo); return; }
                 var reg = (typeof papeleraRegistroVenta === 'function')
                     ? papeleraRegistroVenta(id, data, { uidActor: (typeof currentUserUid !== 'undefined') ? currentUserUid : null })
                     : null;
-                if (!reg) { showNotification('🛑 La papelera no está disponible. No se eliminó nada.'); return; }
+                if (!reg) { showNotification('⚠️ La papelera no está disponible. No se eliminó nada.'); return; }
                 if (JSON.stringify(reg.data).length > (typeof PAPELERA_MAX_BYTES !== 'undefined' ? PAPELERA_MAX_BYTES : 700000)) {
-                    showNotification('🛑 La venta es demasiado grande para guardarla en la papelera. No se eliminó nada.'); return;
+                    showNotification('⚠️ La venta es demasiado grande para guardarla en la papelera. No se eliminó nada.'); return;
                 }
                 var res = ventasResumen(Array.isArray(data.lineas) ? data.lineas : []);
                 showConfirm('ELIMINAR LA VENTA IMPORTADA\n\nDía: ' + _ventasFmtFecha(dia) + (data.archivo ? ' · ' + data.archivo : '') + '\n'
@@ -1550,7 +1550,7 @@
                         } catch (e) {
                             console.error('[Ventas] Error eliminando la venta:', e);
                             var denegado = e && (e.code === 'permission-denied' || /permission/i.test(e.message || ''));
-                            showNotification(denegado ? '🛑 El servidor rechazó la eliminación (faltan las reglas nuevas: despliega firestore.rules). No se borró nada.'
+                            showNotification(denegado ? '⚠️ El servidor rechazó la eliminación (faltan las reglas nuevas: despliega firestore.rules). No se borró nada.'
                                                       : '❌ No se pudo eliminar la venta: ' + (e && e.message ? e.message : 'error') + '. No se borró nada.');
                             return;
                         }
