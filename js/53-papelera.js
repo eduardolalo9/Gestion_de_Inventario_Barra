@@ -27,7 +27,8 @@
             producto: { titulo: 'Producto eliminado',                icono: 'fa-box' },
             catalogo: { titulo: 'Catálogo completo eliminado',       icono: 'fa-boxes-stacked' },
             reporte:  { titulo: 'Reporte publicado eliminado',       icono: 'fa-file-chart-column' },
-            corte:    { titulo: 'Corte de existencias eliminado',    icono: 'fa-warehouse' }   // v5.36
+            corte:    { titulo: 'Corte de existencias eliminado',    icono: 'fa-warehouse' },   // v5.36
+            venta:    { titulo: 'Venta importada eliminada',        icono: 'fa-chart-line' }   // v5.85
         };
         var PAPELERA_MAX_BYTES = 700000;               // margen bajo el límite de 1 MiB por documento
         var PAPELERA_DIAS_PURGA = 30;
@@ -168,6 +169,34 @@
                                archivo: (data.origen && data.origen.archivo) || null,
                                productos: data.totalProductos || (data.saldos ? Object.keys(data.saldos).length : 0),
                                neto: (typeof res.neto === 'number') ? res.neto : null },
+                    borradoPor: opts.uidActor || null,
+                    borradoEn: ts
+                }
+            };
+        }
+
+        /**
+         * v5.85 — Registro de papelera para una venta importada (un día) que se
+         * elimina. Guarda el documento COMPLETO tal como estaba en
+         * ventas/{inicio}_{fin}, para poder volver a crearlo idéntico. El id lleva
+         * la hora: restaurar y volver a eliminar no choca con el registro anterior.
+         */
+        function papeleraRegistroVenta(ventaId, data, opts) {
+            opts = opts || {};
+            var ts = opts.ts || Date.now();
+            data = data || {};
+            var lineas = Array.isArray(data.lineas) ? data.lineas : [];
+            var unidades = lineas.reduce(function(a, l) { return a + (Number(l && l.cantidad) || 0); }, 0);
+            return {
+                id: 'venta_' + ventaId + '_' + ts,
+                data: {
+                    origen: 'venta', grupo: 'venta_' + ventaId + '_' + ts, parte: 1, partes: 1,
+                    rutaOriginal: 'ventas/' + ventaId,
+                    ventaId: String(ventaId),
+                    contenido: data,
+                    resumen: { titulo: 'Venta del ' + (data.fechaInicio || ventaId), fecha: data.fechaInicio || null,
+                               archivo: data.archivo || null, productos: lineas.length,
+                               unidades: Math.round(unidades * 1000) / 1000 },
                     borradoPor: opts.uidActor || null,
                     borradoEn: ts
                 }
@@ -357,6 +386,42 @@
         }
 
         /**
+         * v5.85 — Venta importada: se vuelve a crear ventas/{id} idéntica SOLO si ese
+         * id no existe y ninguna otra venta cargada cubre ese día (nunca duplica
+         * ni pisa). Las reglas exigen sales.import y un periodo válido; si faltan,
+         * el servidor lo rechaza y la papelera conserva el registro.
+         */
+        async function _papRestaurarVenta(g) {
+            var p = g.partes[0];
+            var id = p.ventaId || String(p.rutaOriginal || '').split('/')[1];
+            var c = p.contenido;
+            if (!id || !c || !Array.isArray(c.lineas) || !c.fechaInicio || !c.fechaFin || !c.semanaId) {
+                throw new Error('El registro de la venta está incompleto: no se restaura.');
+            }
+            var col = _db.collection('inventarioApp').doc(FIRESTORE_DOC_ID).collection('ventas');
+            var s = await col.doc(id).get({ source: 'server' });
+            if (s.exists) return { restaurados: 0, omitidos: 1 };
+            var docs = await col.where('semanaId', '==', c.semanaId).get({ source: 'server' });
+            var ocupado = false;
+            docs.forEach(function(d) {
+                var q = (typeof _ventasPeriodoDeDoc === 'function') ? _ventasPeriodoDeDoc(d.id, d.data() || {}) : null;
+                if (q && q.inicio <= c.fechaFin && c.fechaInicio <= q.fin) ocupado = true;
+            });
+            if (ocupado) throw new Error('Ese día ya tiene otra venta cargada: no se restaura para no duplicarla.');
+            await col.doc(id).set(c);
+            if (typeof _registrarEnSyncQueue === 'function') {
+                _registrarEnSyncQueue({ tipo: 'restauracion_venta', detalle: 'Venta importada ' + id + ' restaurada de la papelera', ventaId: id, uid: _papUid() });
+            }
+            if (typeof cargarVentasSemana === 'function' && typeof ventasSemanaId !== 'undefined' && ventasSemanaId === c.semanaId) {
+                await cargarVentasSemana(ventasSemanaId);
+            }
+            if (typeof existenciaInvalidarInicial === 'function') existenciaInvalidarInicial();
+            if (typeof existenciaCargarInicial === 'function') existenciaCargarInicial(function() { if (typeof renderTab === 'function') renderTab(); });
+            if (typeof consumoTeoricoInvalidar === 'function') consumoTeoricoInvalidar();
+            return { restaurados: 1, omitidos: 0 };
+        }
+
+        /**
          * Conteos: entran al inventario ABIERTO, en el documento de la persona,
          * sin pisar nada de lo que ya contó en él. Transacción: lo que se lee
          * es lo que se compara.
@@ -416,6 +481,9 @@
             if (g.origen === 'corte') {
                 return o.titulo + ' — ' + (rs.titulo || p.corteId || '') + (rs.archivo ? ' · ' + rs.archivo : '') + ' · ' + (rs.productos || 0) + ' producto(s)';
             }
+            if (g.origen === 'venta') {
+                return o.titulo + ' — ' + (rs.titulo || p.ventaId || '') + (rs.archivo ? ' · ' + rs.archivo : '') + ' · ' + (rs.productos || 0) + ' SKU';
+            }
             return o.titulo + ' — ' + (rs.titulo || p.reporteId || '');
         }
 
@@ -429,6 +497,7 @@
                 ? 'Las capturas vuelven al INVENTARIO ABIERTO, en el conteo de esa persona. Lo que ya contó en este inventario NO se pisa.'
                 : (g.origen === 'reporte' ? 'El reporte se vuelve a publicar si no existe.'
                    : g.origen === 'corte' ? 'El corte vuelve a registrarse tal cual estaba (si ese id no existe) y el Total se recalcula desde él si es el más reciente.'
+                   : g.origen === 'venta' ? 'La venta vuelve a cargarse tal cual estaba, solo si ese día no tiene ya otra venta. Cuenta de nuevo para el consumo teórico de su semana.'
                    : 'Vuelven al catálogo los productos que no existan ya (los que existen no se tocan) y se publica el catálogo.');
             showConfirm('♻️ RESTAURAR DESDE LA PAPELERA\n\n' + _papTextoGrupo(g) + '\nBorrado el ' + _papFecha(g.borradoEn) + '\n\n' + detalle + '\n\n¿Restaurar?', async function() {
                 _papelera.accion = grupo; renderTab();
@@ -437,6 +506,7 @@
                     if (g.origen === 'conteos') r = await _papRestaurarConteos(g);
                     else if (g.origen === 'reporte') r = await _papRestaurarReporte(g);
                     else if (g.origen === 'corte') r = await _papRestaurarCorte(g);
+                    else if (g.origen === 'venta') r = await _papRestaurarVenta(g);
                     else r = await _papRestaurarProductos(g);
                     if (r.restaurados) await _papMarcarRestaurado(g);
                     showNotification(r.restaurados
@@ -581,6 +651,9 @@
             if (g.origen === 'corte') {
                 return String(rs.titulo || p.corteId || '') + (rs.archivo ? ' · ' + rs.archivo : '') + ' · ' + (rs.productos || 0) + ' producto(s)';
             }
+            if (g.origen === 'venta') {
+                return String(rs.titulo || p.ventaId || '') + (rs.archivo ? ' · ' + rs.archivo : '') + ' · ' + (rs.productos || 0) + ' SKU · ' + (rs.unidades || 0) + ' artículos';
+            }
             return String(rs.titulo || p.reporteId || '');
         }
 
@@ -591,6 +664,7 @@
         window.papeleraRegistrosProductos   = papeleraRegistrosProductos;
         window.papeleraRegistroReporte      = papeleraRegistroReporte;
         window.papeleraRegistroCorte        = papeleraRegistroCorte;
+        window.papeleraRegistroVenta        = papeleraRegistroVenta;
         window.papeleraFusionConteos        = papeleraFusionConteos;
         window.papeleraAgrupar              = papeleraAgrupar;
         window.papeleraVencidos             = papeleraVencidos;
