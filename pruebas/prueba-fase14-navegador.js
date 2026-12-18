@@ -171,9 +171,19 @@ const PUERTO = process.env.PUERTO || '8080';
     ventasImportView = 'vista_previa'; renderTab();
   }, esc);
   await p.waitForTimeout(150);
-  const cruza = await p.evaluate(() => ({ txt: document.getElementById('tabContent').innerText, dis: document.getElementById('ventasBtnConfirmar').disabled }));
-  chk('★ Un periodo que cruza la fecha del corte se bloquea (o lo bloquea la regla de semana)',
-      cruza.dis && (/cruza la fecha del último corte/.test(cruza.txt) || /cruza de semana/.test(cruza.txt)), cruza.txt.slice(0, 500));
+  // v5.85 — la importación es de UN día: la vista previa ya no puede armar un rango que cruce el corte.
+  // La regla de rango (validarPeriodoVentas) sigue bloqueando el cruce y se conserva para los periodos viejos.
+  const cruza = await p.evaluate((esc) => {
+    const d = parseFechaLocal(esc.corte); const antes = fechaISOLocal(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1));
+    const despues = fechaISOLocal(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1));
+    const rango = validarPeriodoVentas(antes, despues, [], '2099-01-01', esc.corte);
+    _ventasCambiarDia(antes); renderTab();
+    return { rangoBloqueado: !rango.ok && /cruza la fecha del último corte/.test(rango.errores.join(' ')) || /cruza de semana/.test(rango.errores.join(' ')),
+             finIgualInicio: _ventasImportPendiente.periodo.fin === _ventasImportPendiente.periodo.inicio,
+             sinCampoFin: !document.getElementById('ventasFechaFin') };
+  }, esc);
+  chk('★ Un RANGO que cruza la fecha del corte se bloquea (regla de rango) y la importación ya es de un solo día (no puede cruzarlo)',
+      cruza.rangoBloqueado && cruza.finIgualInicio && cruza.sinCampoFin, JSON.stringify(cruza));
 
   // ── 6 · Conteo: un recuento de mitad de semana se contabiliza como ancla ─
   // El día pasado más reciente que no sea domingo ni fin de mes (mitad de semana).

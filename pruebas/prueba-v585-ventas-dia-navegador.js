@@ -243,6 +243,14 @@ const base = (id) => 'inventarioApp/' + 'BASE' + '/ventas/' + id;
       await p.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
       chk(tag + 'Escape cierra el menú', await p.evaluate(() => document.querySelector('[data-vs-menu-wrap] .rec-menu__lista').hidden === true));
 
+      // Clic real en «Eliminar venta» del menú (cableado de la interfaz → ventasEliminarDia → confirmación)
+      await p.evaluate(() => { __ancla = '2026-12-16'; window.__confirmar = null; });
+      await p.click('[data-vs-menu]');
+      await p.click('[data-vs-accion="eliminar"]');
+      await esperar(() => !!window.__confirmar);
+      chk(tag + '★ El clic real en ⋯ → «Eliminar venta» pide confirmación (y cierra el menú)', await p.evaluate(() => !!window.__confirmar && /ELIMINAR LA VENTA IMPORTADA/.test(window.__confirmar.m) && document.querySelector('[data-vs-menu-wrap] .rec-menu__lista').hidden === true));
+      await p.evaluate(() => { window.__confirmar = null; window.__notas = []; __fs.log.commits = 0; });
+
       // Sin permiso: ni menú ni eliminación
       await p.evaluate(() => { _authzState.permissions = new Set(['sales.read', 'sales.import']); renderTab(); });
       chk(tag + 'un usuario con sales.import pero NO administrador no ve el menú', await p.evaluate(() => !document.querySelector('[data-vs-menu]')));
