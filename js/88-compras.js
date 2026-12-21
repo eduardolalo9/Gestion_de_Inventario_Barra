@@ -2241,7 +2241,7 @@
             var hechos = c.archivos.length - nuevos.length;
             var visibles = c.archivos.map(function(a, i) { return { a: a, i: i }; }).filter(function(x) { return c.verHechos || !x.a.hecho; });
             html += '<div style="margin:10px 0;font-size:.84rem;color:var(--txt-secondary)">' + nuevos.length + ' archivo(s) nuevo(s)'
-                  + (hechos ? ' · ' + hechos + ' ya importado(s) <label style="margin-left:6px;cursor:pointer"><input type="checkbox" onchange="comprasCarpetaVerHechos(this.checked)"'
+                  + (hechos ? ' · ' + hechos + ' ya importado(s) <label style="display:inline-flex;align-items:center;gap:6px;margin-left:10px;cursor:pointer"><input type="checkbox" onchange="comprasCarpetaVerHechos(this.checked)"'
                       + (c.verHechos ? ' checked' : '') + '> mostrarlos</label>' : '') + '</div>';
             if (!visibles.length) {
                 html += '<div class="sbx-vacio cp-vacio" role="note"><div class="sbx-vacio__titulo">No hay archivos nuevos en la carpeta</div>'
@@ -2249,14 +2249,18 @@
             }
             visibles.forEach(function(x) {
                 var a = x.a;
-                html += '<div style="display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border-mid);border-radius:12px;'
-                      + 'padding:10px 12px;margin-bottom:8px' + (a.hecho ? ';opacity:.6' : '') + '">'
-                      + '<input type="checkbox" aria-label="Elegir ' + escapeHtml(a.nombre) + '"' + (a.sel ? ' checked' : '')
+                var fecha = new Date(a.mtime).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
+                html += '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:var(--surface);'
+                      + 'border:1px solid var(--border-mid);border-radius:12px;padding:12px 14px;margin-bottom:8px' + (a.hecho ? ';opacity:.65' : '') + '">'
+                      + '<input type="checkbox" style="flex:0 0 20px;width:20px;height:20px;margin:0;accent-color:var(--accent)" aria-label="Elegir ' + escapeHtml(a.nombre) + '"' + (a.sel ? ' checked' : '')
                       + ' onchange="comprasCarpetaAlternar(' + x.i + ', this.checked)">'
-                      + '<div style="flex:1;min-width:0"><div style="font-weight:600;font-size:.88rem;overflow-wrap:anywhere">' + escapeHtml(a.nombre) + '</div>'
-                      + '<div style="color:var(--txt-secondary);font-size:.76rem">' + escapeHtml(new Date(a.mtime).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }))
-                      + ' · ' + Math.max(1, Math.round(a.size / 1024)) + ' KB' + (a.hecho ? ' · <b>ya importado</b>' : '') + '</div></div>'
-                      + '<button type="button" class="bt bt--secundario" onclick="comprasCarpetaPrevisualizar(' + x.i + ')">Previsualizar</button></div>';
+                      + '<div style="flex:1 1 180px;min-width:0"><div style="font-weight:600;font-size:.9rem;line-height:1.3;overflow-wrap:anywhere">' + escapeHtml(a.nombre) + '</div>'
+                      + '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:4px;color:var(--txt-secondary);font-size:.76rem">'
+                      + '<span>' + escapeHtml(fecha) + '</span><span>' + Math.max(1, Math.round(a.size / 1024)) + ' KB</span>'
+                      + '<span style="padding:1px 8px;border-radius:999px;font-weight:700;font-size:.7rem;'
+                      + (a.hecho ? 'background:var(--border-mid);color:var(--txt-secondary)' : 'background:var(--ok-dim);color:var(--ok)') + '">' + (a.hecho ? 'Ya importado' : 'Nuevo') + '</span></div></div>'
+                      + '<button type="button" class="bt bt--secundario" style="flex:0 0 auto;width:auto;min-height:40px;padding:0 14px;white-space:nowrap" onclick="comprasCarpetaPrevisualizar(' + x.i + ')">'
+                      + '<i class="fa-solid fa-eye" aria-hidden="true"></i> Previsualizar</button></div>';
             });
             var nSel = c.archivos.filter(function(a) { return a.sel; }).length;
             html += '<div class="pg-fija" style="margin-top:16px"><div style="display:flex;gap:8px">'
