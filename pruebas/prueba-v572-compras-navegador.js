@@ -52,6 +52,7 @@ const PUERTO = process.env.PUERTO || '8080';
     const t0 = tarj[0].getBoundingClientRect();
     return {
       acc: [...document.querySelectorAll('.cp-acciones .bt')].map(b => Math.round(b.getBoundingClientRect().height)),
+      carpeta: _comprasCarpetaSoportada(),
       perCerrado: !!per && !per.open, sumAlto: sum && Math.round(sum.getBoundingClientRect().height), perTxt: (document.getElementById('cp-per-txt') || {}).textContent,
       menu: !!document.getElementById('cpMenuBtn'),
       kpisViejos: document.querySelectorAll('#cp-resumen .kpi').length,
@@ -65,7 +66,8 @@ const PUERTO = process.env.PUERTO || '8080';
       desborde: document.documentElement.scrollWidth > window.innerWidth
     };
   });
-  chk('Acciones «Captura manual» e «Importar archivo» visibles, de 44–46 px', a.acc.length === 2 && a.acc.every(h => h >= 44 && h <= 46), JSON.stringify(a.acc));
+  // v5.86: si el navegador lee carpetas, hay una tercera acción («Carpeta de informes»); el resto no cambia.
+  chk('Acciones «Captura manual», «Importar archivo» (y «Carpeta de informes» si hay soporte) visibles, de 44–46 px', a.acc.length === (a.carpeta ? 3 : 2) && a.acc.every(h => h >= 44 && h <= 46), JSON.stringify([a.acc, a.carpeta]));
   chk('★ Periodo y fechas en un desplegable de ≥ 44 px, cerrado sin rango y con el texto del periodo', a.perCerrado && a.sumAlto >= 44 && /Semana en curso y anterior/.test(a.perTxt), JSON.stringify(a));
   chk('Sin rango no hay ⋮ de exportar (decisión v5.65 intacta)', !a.menu);
   chk('★ Resumen en franja: Total $13,712.00 destacado; 2 entradas · 2 proveedores · 3 líneas; 1 cancelada que no suma (ya no hay 4 recuadros)',
