@@ -31,11 +31,12 @@ const mu = extraer(ui, 'muestreoAplicarConteoUsuario');
 chk('★ Desde la Lista de reconteo: solo si es admin, tras subir y sin pendientes', /syncMyAuditoriaToFirestore\(\)\.then\([\s\S]*?isAdmin\(\)[\s\S]*?_auditSyncPending[\s\S]*?_muestreoPublicarCorreccion/.test(mu));
 chk('Quitar de la lista y vaciarla retiran también lo publicado',
     /new FP\('muestreo', 'corregidos', id\), FV\.delete\(\)/.test(extraer(ui, 'fvsMuestreoQuitar')) && /'muestreo\.corregidos', \{\}/.test(ui));
-const vista = extraer(ui, 'renderMuestreoConteo');
-chk('★ La Lista de reconteo muestra «Tu conteo» y «Administración: X» (también en el aria-label)',
-    /'Tu conteo · '/.test(vista) && /'Administración: '/.test(vista) && /\(corr \? ' · ' \+ escapeHtml\(txtCorr\) : ''\)/.test(vista));
+const vista = extraer(ui, '_mcTarjetaHtml');
+// v5.88 — la tarjeta muestra el total del equipo, «tú: X» (tu conteo) y la corrección de administración.
+chk('★ La Lista de reconteo muestra «tú: X» y «Admin: X» (v5.88: total del equipo + tu conteo)',
+    /tú: /.test(vista) && /Admin: /.test(vista) && /mu__corr/.test(vista));
 const ua = (/match \/userAuditoria\/\{uid\} \{([\s\S]*?)allow delete/.exec(reglas) || [])[1] || '';
-chk('★ Conteo ciego intacto: leer conteos ajenos sigue siendo solo dueño, admin o inventory.viewAll (un bartender no)',
+chk('★ Reglas intactas: leer conteos ajenos sigue siendo solo dueño, admin o inventory.viewAll (el equipo ve el total publicado, no los conteos)',
     /allow read: if request\.auth != null\s*&& \(request\.auth\.uid == uid \|\| isAdminUser\(\) \|\| hasPerm\('inventory\.viewAll'\)\)/.test(ua));
 
 C.forEach(c => console.log('  ' + (c.ok ? '✅' : '❌') + ' ' + c.n + (c.ok ? '' : '  ←  ' + c.d)));

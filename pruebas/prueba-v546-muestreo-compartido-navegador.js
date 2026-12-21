@@ -102,7 +102,7 @@ async function abrir(nav, rol, antesDeMontar) {
   const vista = await p.evaluate(() => { const t = document.getElementById('tabContent').innerText;
     return { items: Array.from(document.querySelectorAll('.fvs-mu__item .fvs-mu__nom')).map(x => x.textContent), tit: document.querySelector('.pg-cab__tit').textContent,
              ciego: !/Sistema|Físico|Neto|\$/.test(t), propio: document.querySelector('[data-mc-pid="A"][data-mc-area="almacen"] .fvs-t__val').textContent,
-             revisado: /Revisado/.test(document.querySelector('.fvs-mu__item').innerText), adminCtl: document.querySelectorAll('[data-fvs-accion="mu-quitar"], [data-fvs-accion="mu-revisado"]').length,
+             revisado: /Verificado/.test(document.querySelector('.fvs-mu__item').innerText)   /* v5.88: la lista del equipo dice «Verificado» */, adminCtl: document.querySelectorAll('[data-fvs-accion="mu-quitar"], [data-fvs-accion="mu-revisado"]').length,
              volver: !!document.querySelector('.pg-cab .mc-cab__volver') }; });
   chk('★ La lista muestra los 2 productos con su encabezado y Volver', vista.tit === 'Lista de reconteo' && vista.items.join('|') === 'TEQUILA FALTANTE|VODKA SIN CONTAR' && vista.volver, JSON.stringify(vista));
   chk('★ Conteo ciego: el usuario ve SOLO su conteo (5, no el 6 consolidado) y nada de Sistema/Físico/dinero', vista.ciego && vista.propio === '5', JSON.stringify(vista));

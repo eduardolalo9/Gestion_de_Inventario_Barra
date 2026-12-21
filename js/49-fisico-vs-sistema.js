@@ -485,3 +485,37 @@
             if (total < min) return 'bajo';
             return null;
         }
+
+        // ══════════════════════════════════════════════════════════════════
+        //  v5.88 — TOTAL POR ALMACÉN PARA LA LISTA DE RECONTEO (capa pura)
+        //  SOLO ADMINISTRACIÓN lo ve, en vivo, desde el conteo consolidado que su
+        //  dispositivo ya recibe (auditoriaConteo). NO se publica ni se escribe en
+        //  ningún lado: el equipo sigue viendo solo su propio conteo.
+        // ══════════════════════════════════════════════════════════════════
+
+        /**
+         * muestreoTotalesCalcular(ids, consolidado, areas)
+         *   ids         productos de la lista de reconteo
+         *   consolidado auditoriaConteo: { pid: { area: { enteras, abiertas, _usuarios } } }
+         *   areas       lista de almacenes (AREAS_CONTEO)
+         * Devuelve { pid: { area: { enteras, abiertas: [], n } } }. Un almacén
+         * sin conteo NO aparece (no es un cero): igual que en el resto de la app.
+         */
+        function muestreoTotalesCalcular(ids, consolidado, areas) {
+            var out = {};
+            (ids || []).forEach(function(id) {
+                var reg = consolidado ? consolidado[String(id)] : null;
+                if (!reg) return;
+                (areas || []).forEach(function(area) {
+                    var d = reg[area];
+                    if (!d) return;
+                    var enteras = Number(d.enteras) || 0;
+                    var abiertas = Array.isArray(d.abiertas) ? d.abiertas.map(Number) : [];
+                    var tiene = enteras > 0 || abiertas.some(function(v) { return v > 0; });
+                    if (!tiene) return;
+                    if (!out[String(id)]) out[String(id)] = {};
+                    out[String(id)][area] = { enteras: enteras, abiertas: abiertas, n: Number(d._usuarios) || 0 };
+                });
+            });
+            return out;
+        }
