@@ -57,7 +57,7 @@ function montar(db, uid, admin) {
         AREAS_CONTEO: ['almacen', 'barra1', 'barra2'],
         areasAuditoria: { almacen: 'Almacén', barra1: 'Barra Restaurante', barra2: 'Barra Bar' },
         products: [{ id: 'P1', name: 'TEQUILA', unit: 'PZA', group: 'Tequila' }, { id: 'P2', name: 'GINEBRA', unit: 'PZA', group: 'Ginebra' }],
-        myAuditoriaConteo: {},
+        myAuditoriaConteo: {}, _mcVista: { grupo: null, rev: 'todos' },
         isAdmin: () => admin, hasPermission: () => true, tieneConversion: () => false,
         inventarioAbierto: (inv) => !!inv && inv.estado === 'SINCRONIZADO',
         UI: { cabecera: (t) => '<header>' + t + '</header>' },
@@ -69,7 +69,8 @@ function montar(db, uid, admin) {
     const nombres = ['_fvsMuestreoEnNube', '_fvsMuestreoLocalLeer', '_fvsMuestreo', '_fvsMuestreoMigrarLocal', '_fvsMuestreoPuedeEditar',
                      '_fvsMuestreoRef', '_fvsMuestreoCambiar', 'fvsMuestreoQuitar', '_muestreoPublicarCorreccion',
                      '_fvsAreasLista', '_fvsEtiquetaArea', '_fvsUsaBotella', '_fvsFmtCant', '_fvsDesglose',
-                     '_muestreoConteoIds', '_muestreoConteoPuede', '_muestreoMiRegistro', '_muestreoTotal', 'renderMuestreoConteo'];
+                     '_muestreoConteoIds', '_muestreoConteoPuede', '_muestreoMiRegistro', '_muestreoTotal',
+                     '_mcProd', '_mcPublicado', '_mcIdsFiltrados', '_mcTotalesHtml', '_mcFiltrosHtml', '_mcTarjetaHtml', 'renderMuestreoConteo'];
     const codigo = nombres.map(n => extraerFuncion(ui, n)).join('\n') +
         '\n; return { _muestreoPublicarCorreccion, fvsMuestreoQuitar, renderMuestreoConteo };';
     const api = new Function('deps', 'with (deps) {\n' + codigo + '\n}')(deps);
@@ -112,10 +113,10 @@ async function main() {
         bart.deps.myAuditoriaConteo = { P1: { barra1: { enteras: 5, abiertas: [], _ts: 1 } } };
         const html = bart.renderMuestreoConteo();
         chk('★ B2 · La Lista de reconteo del bartender muestra su conteo (5) y «Administración: 7»',
-            /Tu conteo/.test(html) && />5</.test(html) && /Administración: 7/.test(html), html.replace(/\s+/g, ' ').slice(0, 600));
+            /tu conteo/.test(html) && />5</.test(html) && /Admin: 7/.test(html), html.replace(/\s+/g, ' ').slice(0, 600));
         chk('B2 · …también en el nombre accesible del botón (lector de pantalla)', /aria-label="[^"]*· Administración: 7"/.test(html));
-        chk('B2 · Un área sin corrección no muestra «Administración»', (html.match(/Administración:/g) || []).length === 2,   // texto visible + aria-label, solo barra1
-            'apariciones: ' + (html.match(/Administración:/g) || []).length);
+        chk('B2 · Un área sin corrección no muestra «Administración»', (html.match(/Admin: /g) || []).length === 1 && (html.match(/Administración: /g) || []).length === 1,   // texto visible + aria-label, solo barra1
+            'apariciones: ' + (html.match(/Admin: /g) || []).length + '/' + (html.match(/Administración: /g) || []).length);
 
         // ── B3 ──
         const fuera = admin._muestreoPublicarCorreccion('P2', 'barra1', { enteras: 3, abiertas: [] });

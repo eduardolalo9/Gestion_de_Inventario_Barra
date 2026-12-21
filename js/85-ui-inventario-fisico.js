@@ -1263,7 +1263,8 @@
                 var tuyo = (pub && reg) ? '<span class="fvs-t__det">tú: ' + escapeHtml(_fvsFmtCant(p, _muestreoTotal(p, reg))) + '</span>' : '';
                 h += '<div class="fvs-mu__area"><span class="fvs-mu__aetq">' + escapeHtml(_fvsEtiquetaArea(area)) + '</span>'
                    + '<button type="button" class="fvs-t__celda" data-mc-accion="contar" data-mc-pid="' + escapeHtml(String(id)) + '" data-mc-area="' + escapeHtml(area) + '"'
-                   + ' aria-label="Contar de nuevo ' + escapeHtml((p && p.name) || id) + ' en ' + escapeHtml(_fvsEtiquetaArea(area)) + '">'
+                   + ' aria-label="Contar de nuevo ' + escapeHtml((p && p.name) || id) + ' en ' + escapeHtml(_fvsEtiquetaArea(area))
+                   + (corr ? ' · Administración: ' + escapeHtml(_fvsFmtCant(p, _muestreoTotal(p, corr))) : '') + '">'
                    + '<span class="fvs-t__val num">' + (valor === null ? '—' : _fvsFmtCant(p, valor)) + '</span>'
                    + '<span class="fvs-t__det">' + escapeHtml(det) + '</span>' + tuyo
                    + (corr ? '<span class="fvs-t__det fvs-mu__corr">Admin: ' + escapeHtml(_fvsFmtCant(p, _muestreoTotal(p, corr))) + '</span>' : '')
