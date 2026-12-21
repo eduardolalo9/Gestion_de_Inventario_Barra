@@ -942,21 +942,29 @@
         //  RENDER DE LA PESTAÑA
         // ══════════════════════════════════════════════════════════════════════
 
-        /** Tira de los 7 días de la semana: cuáles tienen ventas cargadas. */
-        function _ventasTiraSemana(semana, cubiertos) {
+        /**
+         * Tira de los 7 días de la semana: cuáles tienen ventas cargadas.
+         * v5.88 — un día CON venta es un botón: tocarlo muestra la venta de ese día
+         * (con su menú ⋯ para eliminarla); tocarlo otra vez vuelve a la semana.
+         */
+        function _ventasTiraSemana(semana, cubiertos, diaSel) {
             var l = parseFechaLocal(semana);
             if (!l) return '';
             var letras = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
             var set = {};
             (cubiertos || []).forEach(function(f) { set[f] = true; });
-            var html = '<div class="vt-dias" role="list" aria-label="Días con ventas cargadas">';
+            var html = '<div class="vt-dias" role="group" aria-label="Días con ventas cargadas">';
             for (var i = 0; i < 7; i++) {
                 var f = fechaISOLocal(new Date(l.getFullYear(), l.getMonth(), l.getDate() + i));
                 var ok = !!set[f];
-                html += '<div role="listitem" class="vt-dia' + (ok ? ' vt-dia--ok' : '') + '" title="' + _ventasFmtFecha(f)
-                      + (ok ? ' · cargado' : ' · sin ventas') + '" aria-label="' + _ventasFmtFecha(f) + (ok ? ', cargado' : ', sin ventas') + '">'
-                      + letras[i] + '<br>' + parseFechaLocal(f).getDate()
-                      + (ok ? '<br><i class="fa-solid fa-circle-check" aria-hidden="true"></i>' : '') + '</div>';
+                var sel = ok && diaSel === f;
+                var destino = sel ? '' : f;
+                var cont = letras[i] + '<br>' + parseFechaLocal(f).getDate() + (ok ? '<br><i class="fa-solid fa-circle-check" aria-hidden="true"></i>' : '');
+                var etq = _ventasFmtFecha(f) + (ok ? ', cargado' : ', sin ventas');
+                html += ok
+                    ? '<button type="button" class="vt-dia vt-dia--ok" title="' + _ventasFmtFecha(f) + ' · ver la venta" aria-label="' + etq + '. Ver la venta de este día"'
+                      + ' aria-pressed="' + sel + '" onclick="ventasVerDia(\'' + jsArg(destino) + '\')">' + cont + '</button>'
+                    : '<div class="vt-dia" title="' + _ventasFmtFecha(f) + ' · sin ventas" aria-label="' + etq + '">' + cont + '</div>';
             }
             return html + '</div>';
         }
@@ -1127,6 +1135,7 @@
                     estado: 'ok', ts: Date.now(), dia: dia,
                     lineas: r.doc ? (Array.isArray(r.doc.data.lineas) ? r.doc.data.lineas : []) : [],
                     periodos: r.doc ? [_ventasPeriodoDeDoc(r.doc.id, r.doc.data)] : [],
+                    semanaPeriodos: docs.map(function(x) { return _ventasPeriodoDeDoc(x.id, x.data); }),
                     doc: r.doc, cubiertoPor: r.cubiertoPor
                 };
             }).catch(function(e) {
@@ -1383,17 +1392,6 @@
         //    (mismo batch) y restaurable 30 días.
         // ══════════════════════════════════════════════════════════════════════
 
-        /** Selector «Ver un día» (solo en la vista Semana). */
-        function _vsSelectorDia() {
-            if (_vs.vista === 'mes') return '';
-            return '<div class="vs-sel">'
-                 + '<label class="vt-campo">Ver la venta de un día'
-                 + '<input type="date" id="ventasVerDiaInput" value="' + escapeHtml(_vs.dia || '') + '" max="' + fechaISOLocal(new Date()) + '" '
-                 + 'onchange="ventasVerDia(this.value)"></label>'
-                 + (_vs.dia ? '<button type="button" class="vs-link" onclick="ventasVerDia(\'\')">Ver semana completa</button>' : '')
-                 + '</div>';
-        }
-
         function ventasVerDia(iso) {
             _vs.menu = false;
             if (!iso) { _vs.dia = null; renderTab(); return; }
@@ -1409,9 +1407,10 @@
 
         /**
          * ventaEliminarPermitida(c) — la regla de la eliminación, PURA (sin red ni pantalla).
-         * c: { esAdmin, puedeImportar, enLinea, inicio, fin, legado, semanaActiva, semanaHoy, anclaFecha }
-         * Devuelve { ok, motivo }. El servidor solo exige una parte (ver firestore.rules);
-         * el resto —semana activa y corte contabilizado— lo comprueba ESTA función en la app.
+         * v5.88: ya NO se exige un corte contabilizado; basta estar en la SEMANA ACTIVA.
+         * c: { esAdmin, puedeImportar, enLinea, inicio, fin, legado, semanaActiva, semanaHoy }
+         * Devuelve { ok, motivo }. El servidor exige admin + sales.import + un solo día + no más de
+         * 8 días de antigüedad (ver firestore.rules); la semana activa exacta la comprueba la app.
          */
         function ventaEliminarPermitida(c) {
             c = c || {};
@@ -1421,12 +1420,7 @@
             if (!c.enLinea) return no('Sin conexión: conéctate a internet para eliminar la venta.');
             var sem = semanaId(c.inicio);
             if (!sem || !c.semanaActiva || sem !== c.semanaActiva || c.semanaActiva !== c.semanaHoy) {
-                return no('Solo se puede eliminar una venta dentro de la semana activa.');
-            }
-            if (!c.anclaFecha) return no('Primero debe contabilizarse el inventario: no hay un corte contabilizado vigente.');
-            if (c.anclaFecha < c.inicio) {
-                return no('El inventario del ' + _ventasFmtFecha(c.inicio) + ' todavía no está contabilizado (último corte: ' + _ventasFmtFecha(c.anclaFecha)
-                        + '). Contabilízalo y vuelve a intentar.');
+                return no('Solo se puede eliminar una venta de la semana activa. La venta del ' + _ventasFmtFecha(c.inicio) + ' es de una semana anterior.');
             }
             return { ok: true, motivo: null };
         }
@@ -1437,19 +1431,21 @@
                 puedeImportar: hasPermission('sales.import'),
                 enLinea: (typeof navigator === 'undefined') || navigator.onLine !== false,
                 inicio: per && per.inicio, fin: per && per.fin, legado: !!(per && per.legado),
-                semanaActiva: ventasSemanaId, semanaHoy: semanaId(new Date()),
-                anclaFecha: (typeof ventaTurnoAnclaFecha === 'function') ? ventaTurnoAnclaFecha() : null
+                semanaActiva: ventasSemanaId, semanaHoy: semanaId(new Date())
             };
         }
 
-        /** Corte vigente RELEÍDO del servidor (el que usa el Total). null si no hay o no se pudo leer. */
-        function _ventasAnclaFresca() {
-            return new Promise(function(resolve) {
-                if (typeof existenciaInvalidarInicial !== 'function' || typeof existenciaCargarInicial !== 'function') { resolve(null); return; }
-                var t = setTimeout(function() { resolve(null); }, 10000);
-                existenciaInvalidarInicial();
-                existenciaCargarInicial(function() { clearTimeout(t); resolve(ventaTurnoAnclaFecha()); });
-            });
+        /** Tarjeta «Días cargados» (sin lista de periodos): cada día con venta se puede tocar. */
+        function _vsTarjetaDias(periodos, avisoParcial) {
+            var cubiertos = ventasCoberturaSemana(periodos || []);
+            var h = '<div class="vs-dias">'
+                  + '<div class="vs-dias__cab"><span>Días cargados</span><b class="num">' + cubiertos.length + ' de 7</b></div>'
+                  + _ventasTiraSemana(_vsSemanaVista(), cubiertos, _vs.dia);
+            if (avisoParcial && cubiertos.length < 7) {
+                h += '<div class="vt-msg vt-msg--aviso"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Faltan ' + (7 - cubiertos.length) + ' día(s) de esta semana: '
+                   + 'el consumo teórico de abajo es parcial.</div>';
+            }
+            return h + '</div>';
         }
 
         /** Banner de la venta del día + menú ⋯ (solo administración con sales.import). */
@@ -1469,7 +1465,8 @@
             var archivo = d.doc && d.doc.data && d.doc.data.archivo;
             return '<div class="vs-aviso" role="status"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i>'
                  + '<span class="flex-1">Venta del <b>' + escapeHtml(_ventasFmtFecha(_vs.dia)) + '</b>'
-                 + (archivo ? ' · ' + escapeHtml(String(archivo)) : '') + '</span>' + menu + '</div>';
+                 + (archivo ? ' · ' + escapeHtml(String(archivo)) : '') + '</span>'
+                 + '<button type="button" class="vs-link" onclick="ventasVerDia(\'\')">Ver semana completa</button>' + menu + '</div>';
         }
 
         function _vsMenuPintar() {
@@ -1521,10 +1518,7 @@
                 }
                 var data = snap.data() || {};
                 var per = _ventasPeriodoDeDoc(id, data);
-                var ancla = await _ventasAnclaFresca();
-                var ctx = _ventasContextoEliminar(per);
-                ctx.anclaFecha = ancla;
-                var v = ventaEliminarPermitida(ctx);
+                var v = ventaEliminarPermitida(_ventasContextoEliminar(per));
                 if (!v.ok) { showNotification('⚠️ ' + v.motivo); return; }
                 var reg = (typeof papeleraRegistroVenta === 'function')
                     ? papeleraRegistroVenta(id, data, { uidActor: (typeof currentUserUid !== 'undefined') ? currentUserUid : null })
@@ -1534,10 +1528,14 @@
                     showNotification('⚠️ La venta es demasiado grande para guardarla en la papelera. No se eliminó nada.'); return;
                 }
                 var res = ventasResumen(Array.isArray(data.lineas) ? data.lineas : []);
+                // El Total: si el día ya está dentro de un corte, la venta no lo movía; si no, volverá a subir.
+                var ancla = (typeof ventaTurnoAnclaFecha === 'function') ? ventaTurnoAnclaFecha() : null;
+                var efecto = (ancla && ancla >= dia)
+                    ? 'Ese día ya está dentro del último corte (' + _ventasFmtFecha(ancla) + '): el Total NO cambia. '
+                    : 'Ese día es posterior al último corte' + (ancla ? ' (' + _ventasFmtFecha(ancla) + ')' : '') + ': el Total de los insumos vuelve a subir lo que esta venta había descontado. ';
                 showConfirm('ELIMINAR LA VENTA IMPORTADA\n\nDía: ' + _ventasFmtFecha(dia) + (data.archivo ? ' · ' + data.archivo : '') + '\n'
                     + (Array.isArray(data.lineas) ? data.lineas.length : 0) + ' SKU · ' + _vsNum(res.articulos) + ' artículos\n\n'
-                    + 'El inventario de ese día ya está contabilizado (corte del ' + _ventasFmtFecha(ancla) + '): el Total NO cambia. '
-                    + 'Dejará de contar para el consumo teórico de la semana.\n\n'
+                    + efecto + 'Dejará de contar para el consumo teórico de la semana.\n\n'
                     + 'Se guarda una copia completa en la Papelera: se puede restaurar durante 30 días.\n\n¿Eliminar?',
                     async function() {
                         try {
@@ -1610,7 +1608,6 @@
                   + '<i class="fa-solid fa-download" aria-hidden="true"></i> Exportar</button>'
                   + '</div>';
             html += _vsPeriodoPills();
-            html += _vsSelectorDia();
             html += BusquedaUI.barra('ventas', { placeholder: 'Buscar por producto o SKU', etiqueta: 'Buscar en las ventas' });
             // v5.40 — acceso al Control de negativos, con cuántos insumos están por debajo de cero.
             if (typeof controlNegativosAbrir === 'function' && hasPermission('purchases.read')) {
@@ -1628,7 +1625,7 @@
                       + ' <button type="button" class="vs-link" onclick="ventasVerSemanaActiva()">Ir a la semana activa</button></div>';
             }
 
-            if (_vs.dia && d.estado === 'ok') html += _vsBannerDia(d);
+            if (_vs.dia && d.estado === 'ok') html += _vsTarjetaDias(d.semanaPeriodos, false) + _vsBannerDia(d);
 
             if (d.estado === 'cargando') {
                 html += '<div class="vs-vacio" role="status" aria-live="polite"><i class="fa-solid fa-arrows-rotate fa-spin" aria-hidden="true"></i>'
@@ -1672,23 +1669,11 @@
 
             html += _vsKpis(d);
 
-            // Días cargados (semana): la misma tira de siempre.
+            // Días cargados (semana): la tira de siempre; cada día con venta se puede tocar (v5.88). Sin lista de periodos.
             if (!esMes && !_vs.dia && d.periodos && d.periodos.length) {
-                var semanaVista = _vsSemanaVista();
-                var cubiertos = ventasCoberturaSemana(d.periodos);
-                html += '<div class="vs-dias">'
-                      + '<div class="vs-dias__cab"><span>Días cargados</span><b class="num">' + cubiertos.length + ' de 7</b></div>'
-                      + _ventasTiraSemana(semanaVista, cubiertos)
-                      + '<div class="vs-periodos" aria-label="Periodos cargados"><span class="vs-periodos__t">Periodos</span>'
-                      + d.periodos.map(function(x) { return '<span class="vs-periodos__chip">' + escapeHtml(_ventasTextoRango(x.inicio, x.fin)) + '</span>'; }).join('') + '</div>';
-                if (cubiertos.length < 7 && d.activa) {
-                    html += '<div class="vt-msg vt-msg--aviso"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Faltan ' + (7 - cubiertos.length) + ' día(s) de esta semana: '
-                          + 'el consumo teórico de abajo es parcial.</div>';
-                }
-                html += '</div>';
+                html += _vsTarjetaDias(d.periodos, !!d.activa);
             } else if (esMes && !_vs.dia) {
-                html += '<div class="vs-dias"><div class="vs-dias__cab"><span>Días con ventas en el mes</span><b class="num">' + ventasCoberturaSemana(d.periodos).length + '</b></div>'
-                      + '<div class="vt-ayuda">' + d.periodos.length + ' periodo' + (d.periodos.length === 1 ? '' : 's') + ' importado' + (d.periodos.length === 1 ? '' : 's') + '</div></div>';
+                html += '<div class="vs-dias"><div class="vs-dias__cab"><span>Días con ventas en el mes</span><b class="num">' + ventasCoberturaSemana(d.periodos).length + '</b></div></div>';
             }
 
             html += BusquedaUI.region('ventas', _renderVentasResultados().html);

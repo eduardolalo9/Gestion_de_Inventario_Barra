@@ -2047,8 +2047,8 @@ async function main() {
     // ══════════════════════════════════════════════════════════════════
     //  v5.85 — ELIMINAR LA VENTA IMPORTADA DE UN DÍA (⋯ → Eliminar venta)
     //  El servidor exige: admin + sales.import, documento de UN día con id
-    //  D_D, día de hace ≤ 8 días. NO exige (lo comprueba la app): corte
-    //  contabilizado ≥ día ni que la papelera vaya en el mismo batch.
+    //  D_D, día de hace ≤ 8 días. NO exige (lo comprueba la app): la semana
+    //  activa exacta ni que la papelera vaya en el mismo batch. (v5.88: ya no se exige contabilizar.)
     //  Fechas RELATIVAS a hoy: la regla usa request.time (reloj real).
     // ══════════════════════════════════════════════════════════════════
     const _iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');

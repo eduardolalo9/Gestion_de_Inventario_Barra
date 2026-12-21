@@ -1039,9 +1039,9 @@
                    // un solo día con id AAAA-MM-DD_AAAA-MM-DD (nunca los de varios días ni los
                    // anteriores a 10B, que no tienen fechas) y que ese día no sea de hace más de 8 días
                    // (una semana en curso nunca tiene un día más viejo; el margen cubre la zona horaria).
-                   // NO lo puede exigir el servidor (las reglas no consultan rangos): que exista un
-                   // corte contabilizado con fecha ≥ el día de la venta, ni que la copia en la papelera
-                   // vaya en el mismo batch. Eso lo comprueba la app (lectura fresca + batch atómico).
+                   // NO lo puede exigir el servidor: la semana activa exacta ni que la copia en la
+                   // papelera vaya en el mismo batch. Eso lo comprueba la app (lectura fresca + batch
+                   // atómico). Desde v5.88 ya no se exige contabilizar el inventario para eliminar.
                    allow delete: if isAdminUser()
                                  && hasPerm('sales.import')
                                  && _fechaVentas(resource.data.fechaInicio)
