@@ -859,6 +859,10 @@
                 h += '<option value="' + o.v + '"' + (o.v === ord ? ' selected' : '') + '>' + escapeHtml(o.t) + '</option>';
             });
             h += '</select></label>';
+            if (sel && _fvsMuestreoPuedeEditar()) {
+                h += '<button type="button" class="fvs-ctl__btn fvs-ctl__btn--on" data-fvs-accion="grupo-muestreo"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i>'
+                   + '<span>Agregar grupo a reconteo</span></button>';
+            }
             return h + '</div>';   // v5.73 — Exportar pasó al ⋮ del encabezado
         }
 
@@ -1027,6 +1031,18 @@
             return true;
         }
 
+        /** v5.88 — Comparativo: agrega a la lista de reconteo todo el grupo que está filtrado. */
+        function fvsGrupoAMuestreo() {
+            var datos = fisicoVsSistemaCalcular();
+            if (!datos || !_fvsVista.grupo) return;
+            var ids = fisicoVsSistemaFiltrarGrupo(datos.filas, _fvsVista.grupo).map(function(f) { return f.id; });
+            var k = fvsMuestreoAgregar(ids);
+            showNotification(k ? k + ' producto' + (k === 1 ? '' : 's') + ' del grupo ' + _fvsVista.grupo + ' en la lista de reconteo'
+                               : 'Todo el grupo ' + _fvsVista.grupo + ' ya está en la lista de reconteo');
+            _fvsVista.tab = 'muestreo';
+            renderTab();
+        }
+
         /** Agrega ids a la lista (sin repetir, solo productos del catálogo). → cuántos entraron. */
         function fvsMuestreoAgregar(ids, silencioso) {
             var m = _fvsMuestreo(), nuevos = [];
@@ -1150,42 +1166,148 @@
             return Math.round(t * 1000) / 1000;
         }
 
+        // ══════════════════════════════════════════════════════════════════
+        //  v5.88 — LISTA DE RECONTEO: FILTROS Y TOTAL POR ALMACÉN
+        //  Decisión de Eduardo (21-dic-2026): SOLO ADMINISTRACIÓN ve el total de
+        //  todo el equipo por almacén, y lo ve en vivo (se recalcula cuando llega
+        //  un conteo nuevo de cualquier usuario). El equipo sigue en conteo ciego
+        //  (v5.46 / v5.69): cada quien ve solo su propio conteo, sin Sistema ni
+        //  diferencias. Nada del total se publica ni se escribe en Firestore.
+        //  Los totales por almacén suman productos contados y valor en pesos,
+        //  NO unidades: botellas y piezas no se pueden sumar entre sí.
+        // ══════════════════════════════════════════════════════════════════
+        var _mcVista = { grupo: null, rev: 'todos' };   // filtros de esta pantalla (solo memoria)
+
+        function _mcProd(id) {
+            return products.find(function(x) { return String(x.id) === String(id); }) || null;
+        }
+
+        /** Total de todo el equipo en un almacén. Solo existe para administración (m.totales vacío para el equipo). */
+        function _mcPublicado(pid, area, m) {
+            var t = m.totales && m.totales[pid];
+            return (t && t[area]) || null;
+        }
+
+        function _mcIdsFiltrados(ids, m) {
+            return ids.filter(function(id) {
+                var p = _mcProd(id), g = (p && p.group) || 'General';
+                if (_mcVista.grupo && g !== _mcVista.grupo) return false;
+                if (_mcVista.rev === 'pendientes' && m.revisados[id]) return false;
+                if (_mcVista.rev === 'revisados' && !m.revisados[id]) return false;
+                return true;
+            });
+        }
+
+        /** Resumen por almacén (solo administración) sobre TODA la lista, no solo lo filtrado: productos contados y valor en pesos. */
+        function _mcTotalesHtml(ids, m, areasL) {
+            var h = '<div class="fvs-mu__areas">';
+            areasL.forEach(function(area) {
+                var n = 0, valor = 0;
+                ids.forEach(function(id) {
+                    var p = _mcProd(id), pub = _mcPublicado(id, area, m);
+                    if (!p || !pub) return;
+                    n++;
+                    var precio = precioProducto(p);
+                    valor += _muestreoTotal(p, pub) * (typeof precio === 'number' ? precio : 0);
+                });
+                h += '<div class="fvs-mu__area"><span class="fvs-mu__aetq">' + escapeHtml(_fvsEtiquetaArea(area)) + '</span>'
+                   + '<span class="fvs-t__val num">' + n + ' <small>contado' + (n === 1 ? '' : 's') + '</small></span>'
+                   + '<span class="fvs-t__det num">' + (n ? _fvsMoneda(Math.round(valor * 100) / 100) : 'sin total') + '</span></div>';
+            });
+            return h + '</div>';
+        }
+
+        function _mcFiltrosHtml(ids, m) {
+            var grupos = {};
+            ids.forEach(function(id) { var p = _mcProd(id), g = (p && p.group) || 'General'; grupos[g] = (grupos[g] || 0) + 1; });
+            var nombres = Object.keys(grupos).sort(function(a, b) { return a.localeCompare(b, 'es'); });
+            if (_mcVista.grupo && !grupos[_mcVista.grupo]) _mcVista.grupo = null;
+            var gsel = _mcVista.grupo, rsel = _mcVista.rev;
+            var nRev = ids.filter(function(id) { return m.revisados[id]; }).length;
+            var h = '<div class="fvs-ctl fvs-mu__filtros" role="group" aria-label="Filtrar la lista de reconteo">';
+            h += '<label class="fvs-ctl__btn fvs-ctl__grupo' + (gsel ? ' fvs-ctl__btn--on' : '') + '">'
+               + '<i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i>'
+               + '<span class="fvs-ctl__txt">Grupo<span class="fvs-ctl__val">' + escapeHtml(gsel || 'Todos') + '</span></span>'
+               + '<i class="fa-solid fa-chevron-down fvs-ctl__flecha" aria-hidden="true"></i>'
+               + '<select class="fvs-ctl__sel" aria-label="Grupo" data-mc-grupo>'
+               + '<option value=""' + (gsel ? '' : ' selected') + '>Todos los grupos (' + ids.length + ')</option>';
+            nombres.forEach(function(g) {
+                h += '<option value="' + escapeHtml(g) + '"' + (g === gsel ? ' selected' : '') + '>' + escapeHtml(g) + ' (' + grupos[g] + ')</option>';
+            });
+            h += '</select></label>';
+            [['todos', 'Todos', 'fa-clipboard-list', ids.length],
+             ['pendientes', 'Por verificar', 'fa-hourglass', ids.length - nRev],
+             ['revisados', 'Verificados', 'fa-check', nRev]].forEach(function(r) {
+                h += '<button type="button" class="fvs-ctl__btn' + (rsel === r[0] ? ' fvs-ctl__btn--on' : '') + '" data-mc-accion="mc-rev" data-mc-rev="' + r[0] + '"'
+                   + ' aria-pressed="' + (rsel === r[0] ? 'true' : 'false') + '"><i class="fa-solid ' + r[2] + '" aria-hidden="true"></i>'
+                   + '<span>' + r[1] + ' <b class="num">' + r[3] + '</b></span></button>';
+            });
+            return h + '</div>';
+        }
+
+        function _mcTarjetaHtml(id, m, areasL, esAdmin) {
+            var p = _mcProd(id);
+            var verificado = !!m.revisados[id];
+            var h = '<article class="fvs-mu__item' + (verificado ? ' fvs-mu__item--hecho' : '') + '">';
+            h += '<div class="fvs-mu__cab"><div class="fvs-mu__nomw"><span class="fvs-mu__nom">' + escapeHtml((p && p.name) || id) + '</span>'
+               + '<span class="fvs-mu__sub">' + escapeHtml(String(id)) + (p && p.unit ? ' · ' + escapeHtml(p.unit) : '') + ' · ' + escapeHtml((p && p.group) || 'General') + '</span></div>'
+               + (verificado ? '<span class="fvs-badge fvs-badge--ok"><i class="fa-solid fa-check" aria-hidden="true"></i> Verificado</span>' : '') + '</div>';
+            h += '<div class="fvs-mu__areas">';
+            areasL.forEach(function(area) {
+                var reg = _muestreoMiRegistro(id, area);
+                var pub = esAdmin ? _mcPublicado(id, area, m) : null;   // el equipo NO ve el conteo de otros
+                var corr = (m.corregidos && m.corregidos[id]) ? m.corregidos[id][area] : null;
+                var valor = pub ? _muestreoTotal(p, pub) : (reg ? _muestreoTotal(p, reg) : null);
+                var det = pub ? pub.n + ' persona' + (pub.n === 1 ? '' : 's')
+                    : (reg ? 'tu conteo' : 'sin contar');
+                var tuyo = (pub && reg) ? '<span class="fvs-t__det">tú: ' + escapeHtml(_fvsFmtCant(p, _muestreoTotal(p, reg))) + '</span>' : '';
+                h += '<div class="fvs-mu__area"><span class="fvs-mu__aetq">' + escapeHtml(_fvsEtiquetaArea(area)) + '</span>'
+                   + '<button type="button" class="fvs-t__celda" data-mc-accion="contar" data-mc-pid="' + escapeHtml(String(id)) + '" data-mc-area="' + escapeHtml(area) + '"'
+                   + ' aria-label="Contar de nuevo ' + escapeHtml((p && p.name) || id) + ' en ' + escapeHtml(_fvsEtiquetaArea(area))
+                   + (corr ? ' · Administración: ' + escapeHtml(_fvsFmtCant(p, _muestreoTotal(p, corr))) : '') + '">'
+                   + '<span class="fvs-t__val num">' + (valor === null ? '—' : _fvsFmtCant(p, valor)) + '</span>'
+                   + '<span class="fvs-t__det">' + escapeHtml(det) + '</span>' + tuyo
+                   + (corr ? '<span class="fvs-t__det fvs-mu__corr">Admin: ' + escapeHtml(_fvsFmtCant(p, _muestreoTotal(p, corr))) + '</span>' : '')
+                   + '<i class="fa-solid fa-pen fvs-t__lapiz" aria-hidden="true"></i></button></div>';
+            });
+            return h + '</div></article>';
+        }
+
         function renderMuestreoConteo() {
             var ids = _muestreoConteoIds();
             var areasL = _fvsAreasLista();
             var m = _fvsMuestreo();
+            var esAdmin = (typeof isAdmin === 'function') && isAdmin();
             var h = '<div class="audit-screen">'
-                  + UI.cabecera('Lista de reconteo', 'Administración pidió volver a contar estos productos. Tu corrección se guarda como tu conteo.',
+                  + UI.cabecera('Lista de reconteo', esAdmin
+                      ? 'Total de todo el equipo por almacén, en vivo. Toca una celda para corregir la cantidad.'
+                      : 'Administración pidió volver a contar estos productos. Cada quien ve solo su conteo.',
                                 { volver: 'auditoriaVolverASeleccion()', volverEtiqueta: 'Volver a Conteo' });
             if (!_muestreoConteoPuede()) return h + '<p class="fvs-mu__vacio">No tienes permiso para contar.</p></div>';
             if (!ids.length) return h + '<p class="fvs-mu__vacio">No hay productos por volver a contar.</p></div>';
+            var hecho = ids.filter(function(id) { return m.revisados[id]; }).length;
             h += '<div class="fvs-mu">';
-            ids.forEach(function(id) {
-                var p = products.find(function(x) { return String(x.id) === id; });
-                var hecho = !!m.revisados[id];
-                h += '<article class="fvs-mu__item' + (hecho ? ' fvs-mu__item--hecho' : '') + '">';
-                h += '<div class="fvs-mu__cab"><div class="fvs-mu__nomw"><span class="fvs-mu__nom">' + escapeHtml(p.name || id) + '</span>'
-                   + '<span class="fvs-mu__sub">' + escapeHtml(id) + (p.unit ? ' · ' + escapeHtml(p.unit) : '') + ' · ' + escapeHtml(p.group || 'General') + '</span></div>'
-                   + (hecho ? '<span class="fvs-badge fvs-badge--ok"><i class="fa-solid fa-check" aria-hidden="true"></i> Revisado</span>' : '') + '</div>';
-                h += '<div class="fvs-mu__areas">';
-                areasL.forEach(function(area) {
-                    var reg = _muestreoMiRegistro(id, area), tot = _muestreoTotal(p, reg);
-                    // v5.69 — lo que administración dejó como bueno (solo si corrigió este producto/área).
-                    var corr = (m.corregidos && m.corregidos[id]) ? m.corregidos[id][area] : null;
-                    var totCorr = corr ? _muestreoTotal(p, corr) : null;
-                    var txtCorr = corr ? 'Administración: ' + _fvsFmtCant(p, totCorr) : '';
-                    h += '<div class="fvs-mu__area"><span class="fvs-mu__aetq">' + escapeHtml(_fvsEtiquetaArea(area)) + '</span>'
-                       + '<button type="button" class="fvs-t__celda" data-mc-accion="contar" data-mc-pid="' + escapeHtml(id) + '" data-mc-area="' + escapeHtml(area) + '"'
-                       + ' aria-label="Volver a contar ' + escapeHtml(p.name || id) + ' en ' + escapeHtml(_fvsEtiquetaArea(area))
-                       + (corr ? ' · ' + escapeHtml(txtCorr) : '') + '">'
-                       + '<span class="fvs-t__val num">' + (tot === null ? '—' : _fvsFmtCant(p, tot)) + '</span>'
-                       + '<span class="fvs-t__det">' + (reg ? 'Tu conteo · ' + escapeHtml(_fvsDesglose(p, reg)) : 'sin contar') + '</span>'
-                       + (corr ? '<span class="fvs-t__det fvs-mu__corr">' + escapeHtml(txtCorr) + '</span>' : '')
-                       + '<i class="fa-solid fa-pen fvs-t__lapiz" aria-hidden="true"></i></button></div>';
-                });
-                h += '</div></article>';
-            });
+            h += '<div class="fvs-mu__barra"><span class="fvs-mu__prog"><b class="num">' + hecho + '</b> de <b class="num">' + ids.length + '</b> verificados'
+               + (esAdmin ? ' · en vivo' : '') + '</span></div>';
+            // Total de TODOS los usuarios: se calcula aquí, en el aparato de administración, con el conteo
+            // consolidado que ya recibe (auditoriaConteo). No se publica; el equipo recibe {}.
+            m.totales = (esAdmin && typeof muestreoTotalesCalcular === 'function' && typeof auditoriaConteo !== 'undefined')
+                ? muestreoTotalesCalcular(ids, auditoriaConteo, areasL) : {};
+            if (esAdmin) h += _mcTotalesHtml(ids, m, areasL);
+            h += _mcFiltrosHtml(ids, m);
+            var visibles = _mcIdsFiltrados(ids, m);
+            if (!visibles.length) {
+                h += '<p class="fvs-mu__vacio">Ningún producto coincide con el filtro.</p>';
+            } else {
+                visibles.forEach(function(id) { h += _mcTarjetaHtml(id, m, areasL, esAdmin); });
+            }
             return h + '</div></div>';
+        }
+
+        function mcFiltrar(clave, valor) {
+            if (clave === 'grupo') _mcVista.grupo = (valor === undefined || valor === null || valor === '') ? null : String(valor);
+            else if (clave === 'rev') _mcVista.rev = (valor === 'pendientes' || valor === 'revisados') ? valor : 'todos';
+            renderTab();
         }
 
         /** Abre el modal de conteo de siempre para volver a contar un producto de la lista. */
@@ -1231,9 +1353,15 @@
 
         if (typeof document !== 'undefined' && document.addEventListener) {
             document.addEventListener('click', function(e) {
-                var el = e.target && e.target.closest ? e.target.closest('[data-mc-accion="contar"]') : null;
+                var el = e.target && e.target.closest ? e.target.closest('[data-mc-accion]') : null;
                 if (!el || el.disabled) return;
-                muestreoContar(el.getAttribute('data-mc-pid'), el.getAttribute('data-mc-area'));
+                var acc = el.getAttribute('data-mc-accion');
+                if (acc === 'contar') muestreoContar(el.getAttribute('data-mc-pid'), el.getAttribute('data-mc-area'));
+                else if (acc === 'mc-rev') mcFiltrar('rev', el.getAttribute('data-mc-rev'));
+            });
+            document.addEventListener('change', function(e) {
+                var t = e.target;
+                if (t && t.matches && t.matches('select[data-mc-grupo]')) mcFiltrar('grupo', t.value);
             });
         }
 
@@ -1556,6 +1684,7 @@
                     BusquedaUI.refrescar('fvs');
                 }
                 else if (acc === 'sel-muestreo') fvsSelAMuestreo();
+                else if (acc === 'grupo-muestreo') fvsGrupoAMuestreo();
                 else if (acc === 'sel-limpiar') { _fvsVista.sel = {}; document.querySelectorAll('#sbx-res-fvs input[data-fvs-sel]').forEach(function(c) { c.checked = false; }); _fvsPintarSel(); }
                 else if (acc === 'mu-revisado') fvsMuestreoRevisado(pid);
                 else if (acc === 'mu-quitar') fvsMuestreoQuitar(pid);
