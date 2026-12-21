@@ -1704,7 +1704,7 @@
         /** Grupos que SÍ se guardarían ahora mismo. */
         function _comprasGruposImportables(parsed) {
             return (parsed && parsed.grupos ? parsed.grupos : []).filter(function(g) {
-                return !g.fechaInvalida && !(g.duplicado && g.duplicado.bloquea);
+                return !g.fechaInvalida && !g.excluida && !(g.duplicado && g.duplicado.bloquea);
             });
         }
 
@@ -1758,6 +1758,7 @@
                       + '<div style="margin-bottom:14px">'
                       + '<div style="color:var(--txt-secondary);font-size:.86rem;line-height:1.5">'
                       + parsed.grupos.length + ' entrada(s) para la barra'
+                      + (parsed.archivosOrigen && parsed.archivosOrigen.length > 1 ? ' en ' + parsed.archivosOrigen.length + ' archivos' : '')
                       + (parsed.fueraDeAlcance ? ' · ' + parsed.fueraDeAlcance + ' fila(s) de otro almacén (descartadas)' : '')
                       + (totalIncidencias ? ' · <b style="color:var(--warn)">' + totalIncidencias + ' incidencia(s)</b>' : '')
                       + '</div></div>';
@@ -1823,8 +1824,15 @@
                 var diferencias = _diferenciasDeCosto(g);
                 var d = g.duplicado;
                 var bloq = !!(d && d.bloquea);
-                html += '<div class="cp-prev' + (bloq ? ' cp-prev--bloqueada' : '') + '" style="background:var(--surface);border:1px solid var(--border-mid);'
-                      + 'border-radius:12px;padding:14px 16px;margin-bottom:10px">'
+                html += '<div class="cp-prev' + (bloq ? ' cp-prev--bloqueada' : '') + (g.excluida ? ' cp-prev--excluida' : '') + '" style="background:var(--surface);border:1px solid var(--border-mid);'
+                      + 'border-radius:12px;padding:14px 16px;margin-bottom:10px' + (g.excluida ? ';opacity:.55' : '') + '">'
+                      + (!bloq && !g.fechaInvalida
+                          ? '<label class="cp-prev__sel" style="display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:.84rem;cursor:pointer">'
+                            + '<input type="checkbox" data-compra-id="' + escapeHtml(g.compraId) + '"' + (g.excluida ? '' : ' checked')
+                            + ' onchange="comprasAlternarIncluirEntrada(this.getAttribute(\'data-compra-id\'), this.checked)"> '
+                            + (g.excluida ? 'No se importará (marca para incluirla)' : 'Se importará') + '</label>' : '')
+                      + (g.archivo ? '<div style="color:var(--txt-secondary);font-size:.76rem;margin-bottom:4px"><i class="fa-solid fa-file-excel" aria-hidden="true"></i> '
+                          + escapeHtml(g.archivo) + '</div>' : '')
                       + '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline">'
                       + '<span style="font-weight:700">' + escapeHtml(g.proveedorNombre)
                       + (g.proveedorCodigo ? ' <span style="color:var(--txt-secondary);font-weight:400;font-size:.82rem">('
@@ -1979,59 +1987,282 @@
         }
 
         function handleFileImportCompras(event) {
-            const file = event.target.files[0];
-            if (!file) return;
+            const files = Array.prototype.slice.call(event.target.files || []);
+            if (!files.length) return;
             if (!hasPermission('purchases.import')) {
                 showNotification('⚠️ No tienes permiso para importar compras');
                 event.target.value = '';
                 return;
             }
-            if (typeof XLSX === 'undefined') {
-                showNotification('⏳ Cargando librería Excel… intenta en unos segundos');
-                event.target.value = '';
+            event.target.value = '';
+            comprasPrevisualizarArchivos(files, false);
+        }
+
+        // ══════════════════════════════════════════════════════════════════════
+        //  v5.86 — VARIOS ARCHIVOS A LA VEZ + CARPETA DE INFORMES
+        //  (pedido de Eduardo, 20-dic-2026): cada documento descargado del portal
+        //  se puede previsualizar e importar desde una carpeta. Es el MISMO flujo
+        //  de siempre (_parsearExcelCompras → fecha del documento → verificación
+        //  de duplicados → confirmar): solo cambia que entran varios archivos y
+        //  cada entrada se puede desmarcar.
+        // ══════════════════════════════════════════════════════════════════════
+
+        /** Lee un File de Excel y devuelve sus filas (hoja 1). Lanza Error con texto para la persona. */
+        async function _comprasFilasDeArchivo(file) {
+            let data;
+            try { data = new Uint8Array(await file.arrayBuffer()); }
+            catch (e) { showNotification('❌ Error leyendo el archivo'); throw new Error('no se pudo leer'); }
+            const wb = XLSX.read(data, { type: 'array' });
+            if (!wb.SheetNames || !wb.SheetNames.length) throw new Error('no contiene hojas válidas');
+            const sheet = wb.Sheets[wb.SheetNames[0]];
+            if (!sheet) throw new Error('la primera hoja está vacía');
+            const filas = XLSX.utils.sheet_to_json(sheet);
+            if (!filas || !filas.length) throw new Error('no contiene datos');
+            return filas;
+        }
+
+        /**
+         * Capa pura: junta los resultados de _parsearExcelCompras de varios archivos.
+         * `partes` = [{ nombre, clave, parsed }]. Cada entrada recuerda su archivo.
+         * Una entrada que aparece en dos archivos queda como «repetida» en la
+         * verificación de duplicados (regla 'archivo' de v5.27).
+         */
+        function comprasFusionarParseos(partes) {
+            var out = { grupos: [], fueraDeAlcance: 0, filasIgnoradas: 0, totalFilas: 0, archivosOrigen: [] };
+            (partes || []).forEach(function(p) {
+                var q = p.parsed || { grupos: [] };
+                (q.grupos || []).forEach(function(g) { g.archivo = p.nombre; g.archivoClave = p.clave || p.nombre; out.grupos.push(g); });
+                out.fueraDeAlcance += q.fueraDeAlcance || 0;
+                out.filasIgnoradas += q.filasIgnoradas || 0;
+                out.totalFilas += q.totalFilas || 0;
+                out.archivosOrigen.push({ nombre: p.nombre, clave: p.clave || p.nombre, entradas: (q.grupos || []).map(function(g) { return g.compraId; }) });
+            });
+            return out;
+        }
+
+        /** Lee uno o varios archivos y abre la vista previa de todas sus entradas. */
+        async function comprasPrevisualizarArchivos(files, desdeCarpeta) {
+            if (typeof XLSX === 'undefined') { showNotification('⏳ Cargando librería Excel… intenta en unos segundos'); return; }
+            showNotification('⏳ Leyendo ' + (files.length === 1 ? files[0].name : files.length + ' archivos') + '…');
+            const partes = [], errores = [];
+            for (const f of files) {
+                try {
+                    const filas = await _comprasFilasDeArchivo(f);
+                    partes.push({ nombre: f.name, clave: _comprasClaveArchivo(f), parsed: _parsearExcelCompras(filas) });
+                } catch (err) {
+                    console.error('[Compras] Error leyendo ' + f.name + ':', err);
+                    errores.push(f.name + ' (' + (err && err.message ? err.message : 'no se pudo leer') + ')');
+                }
+            }
+            if (!partes.length) {
+                showNotification('❌ No se pudo leer: ' + errores.join(', ') + ' — revisa que sea la exportación de "Entrada de mercancía"');
                 return;
             }
-            showNotification('⏳ Leyendo ' + file.name + '…');
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                try {
-                    const data = new Uint8Array(e.target.result);
-                    const workbook = XLSX.read(data, { type: 'array' });
-                    if (!workbook.SheetNames || workbook.SheetNames.length === 0) {
-                        showNotification('El archivo no contiene hojas válidas'); return;
-                    }
-                    const sheet = workbook.Sheets[workbook.SheetNames[0]];
-                    if (!sheet) { showNotification('La primera hoja del archivo está vacía o es inválida'); return; }
-                    const filas = XLSX.utils.sheet_to_json(sheet);
-                    if (!filas || filas.length === 0) { showNotification('El archivo no contiene datos'); return; }
+            if (errores.length) showNotification('⚠️ No se leyó: ' + errores.join(', '));
+            const parsed = comprasFusionarParseos(partes);
+            parsed.desdeCarpeta = !!desdeCarpeta;
+            // v5.65 — la fecha de ingreso se llena SOLA con la fecha del documento.
+            comprasAplicarFechaDocumento(parsed);
+            _comprasClasificacionInicial(parsed);   // v5.74
+            parsed.verificando = true;
+            _comprasImportPendiente = parsed;
+            comprasImportView = 'vista_previa';
+            renderTab();
+            comprasVerificarDuplicados(parsed).then(function() {
+                if (_comprasImportPendiente === parsed) renderTab();
+            }).catch(function(err) {
+                console.warn('[Compras] Verificación de duplicados falló:', err);
+                parsed.verificando = false;
+                parsed.verificacionCompleta = false;
+                if (_comprasImportPendiente === parsed) renderTab();
+            });
+        }
 
-                    const parsed = _parsearExcelCompras(filas);
-                    // v5.65 — la fecha de ingreso se llena SOLA con la fecha del
-                    // documento de cada entrada (antes, v5.27, empezaba vacía); la
-                    // persona la puede cambiar. Antes de dejar confirmar se
-                    // verifica qué entradas ya están ingresadas.
-                    comprasAplicarFechaDocumento(parsed);
-                    _comprasClasificacionInicial(parsed);   // v5.74 — líneas fuera del catálogo: Gasto u Otros (se elige en el paso 2)
-                    parsed.verificando = true;
-                    _comprasImportPendiente = parsed;
-                    comprasImportView = 'vista_previa';
-                    renderTab();
-                    comprasVerificarDuplicados(parsed).then(function() {
-                        if (_comprasImportPendiente === parsed) renderTab();
-                    }).catch(function(err) {
-                        console.warn('[Compras] Verificación de duplicados falló:', err);
-                        parsed.verificando = false;
-                        parsed.verificacionCompleta = false;
-                        if (_comprasImportPendiente === parsed) renderTab();
-                    });
-                } catch (err) {
-                    console.error('[Compras] Error leyendo el Excel:', err);
-                    showNotification('❌ No se pudo leer el archivo — revisa que sea la exportación de "Entrada de mercancía"');
+        /** Incluir / quitar una entrada de lo que se va a importar (v5.86). */
+        function comprasAlternarIncluirEntrada(compraId, incluir) {
+            if (!_comprasImportPendiente) return;
+            var g = _comprasImportPendiente.grupos.find(function(x) { return x.compraId === compraId; });
+            if (!g) return;
+            g.excluida = !incluir;
+            renderTab();
+        }
+
+        // ── Carpeta de informes (File System Access API: Chrome/Edge de escritorio) ──
+        var _comprasCarpeta = null;   // { nombre, dir, archivos:[{file,nombre,clave,hecho,sel}], verHechos, error }
+        var _COMPRAS_HECHOS_LS = 'bi_compras_carpeta_hechos';
+
+        function _comprasClaveArchivo(f) { return [f.name, f.size, f.lastModified].join('|'); }
+
+        function _comprasHechosLeer() {
+            try { var v = JSON.parse(localStorage.getItem(_COMPRAS_HECHOS_LS) || '{}'); return v && typeof v === 'object' ? v : {}; }
+            catch (e) { return {}; }
+        }
+        function _comprasHechosGuardar(h) {
+            try {
+                var ks = Object.keys(h);
+                if (ks.length > 300) ks.sort(function(a, b) { return h[a] - h[b]; }).slice(0, ks.length - 300).forEach(function(k) { delete h[k]; });
+                localStorage.setItem(_COMPRAS_HECHOS_LS, JSON.stringify(h));
+            } catch (e) { /* sin espacio: solo se pierde el recordatorio, no datos */ }
+        }
+
+        /** Tras guardar: un archivo queda «hecho» si TODAS sus entradas se guardaron o ya estaban ingresadas. */
+        function _comprasCarpetaMarcarHechos(parsed) {
+            if (!parsed || !parsed.desdeCarpeta || !parsed.archivosOrigen) return;
+            var h = _comprasHechosLeer(), ahora = Date.now(), cambio = false;
+            parsed.archivosOrigen.forEach(function(a) {
+                var ok = a.entradas.every(function(id) {
+                    var g = parsed.grupos.find(function(x) { return x.compraId === id && x.archivoClave === a.clave; })
+                         || parsed.grupos.find(function(x) { return x.compraId === id; });
+                    if (!g) return true;
+                    return !!g.guardada || !!(g.duplicado && (g.duplicado.tipo === 'activa'));
+                });
+                if (ok) { h[a.clave] = ahora; cambio = true; }
+            });
+            if (cambio) _comprasHechosGuardar(h);
+            if (_comprasCarpeta) (_comprasCarpeta.archivos || []).forEach(function(x) { if (h[x.clave]) { x.hecho = true; x.sel = false; } });
+        }
+
+        function _comprasCarpetaSoportada() { return typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function'; }
+
+        // El permiso de la carpeta se guarda en su propia base: no toca BarInventoryDB.
+        function _comprasCarpetaIDB() {
+            return new Promise(function(res, rej) {
+                var r = indexedDB.open('BarInventoryCarpetas', 1);
+                r.onupgradeneeded = function() { r.result.createObjectStore('handles'); };
+                r.onsuccess = function() { res(r.result); };
+                r.onerror = function() { rej(r.error); };
+            });
+        }
+        async function _comprasCarpetaHandleLeer() {
+            try {
+                var db = await _comprasCarpetaIDB();
+                return await new Promise(function(res) {
+                    var q = db.transaction('handles').objectStore('handles').get('comprasInformes');
+                    q.onsuccess = function() { res(q.result || null); };
+                    q.onerror = function() { res(null); };
+                });
+            } catch (e) { return null; }
+        }
+        async function _comprasCarpetaHandleGuardar(dir) {
+            try {
+                var db = await _comprasCarpetaIDB();
+                await new Promise(function(res) {
+                    var t = db.transaction('handles', 'readwrite');
+                    t.objectStore('handles').put(dir, 'comprasInformes');
+                    t.oncomplete = res; t.onerror = res;
+                });
+            } catch (e) { /* sin recordar: se vuelve a elegir la carpeta */ }
+        }
+
+        /** Capa pura: ¿este nombre es un Excel de entrada que vale la pena listar? */
+        function comprasEsArchivoExcelCarpeta(nombre) {
+            var n = String(nombre || '');
+            return /\.xlsx?$/i.test(n) && n.charAt(0) !== '~' && n.charAt(0) !== '.';
+        }
+
+        async function comprasAbrirCarpeta(cambiar) {
+            if (!hasPermission('purchases.import')) { showNotification('⚠️ No tienes permiso para importar compras'); return; }
+            if (!_comprasCarpetaSoportada()) {
+                showNotification('Este navegador no puede leer carpetas: usa «Importar archivo» y elige varios a la vez');
+                return;
+            }
+            try {
+                var dir = cambiar ? null : await _comprasCarpetaHandleLeer();
+                if (dir) {
+                    var perm = await dir.queryPermission({ mode: 'read' });
+                    if (perm !== 'granted') perm = await dir.requestPermission({ mode: 'read' });
+                    if (perm !== 'granted') dir = null;
                 }
-            };
-            reader.onerror = function() { showNotification('❌ Error leyendo el archivo'); };
-            reader.readAsArrayBuffer(file);
-            event.target.value = '';
+                if (!dir) {
+                    dir = await window.showDirectoryPicker({ id: 'compras-informes', mode: 'read' });
+                    await _comprasCarpetaHandleGuardar(dir);
+                }
+                _comprasCarpeta = { nombre: dir.name, dir: dir, archivos: [], verHechos: false, error: '' };
+                comprasImportView = 'carpeta';
+                renderTab();
+                await comprasCarpetaActualizar();
+            } catch (err) {
+                if (err && err.name === 'AbortError') return;   // la persona cerró el selector
+                console.warn('[Compras] Carpeta:', err);
+                showNotification('❌ No se pudo abrir la carpeta');
+            }
+        }
+
+        async function comprasCarpetaActualizar() {
+            var c = _comprasCarpeta;
+            if (!c || !c.dir) return;
+            try {
+                var hechos = _comprasHechosLeer(), lista = [];
+                for await (const entrada of c.dir.values()) {
+                    if (entrada.kind !== 'file' || !comprasEsArchivoExcelCarpeta(entrada.name)) continue;
+                    var f = await entrada.getFile();
+                    var clave = _comprasClaveArchivo(f);
+                    var hecho = !!hechos[clave];
+                    lista.push({ file: f, nombre: f.name, clave: clave, mtime: f.lastModified, size: f.size, hecho: hecho, sel: !hecho });
+                }
+                lista.sort(function(a, b) { return b.mtime - a.mtime || (a.nombre < b.nombre ? -1 : 1); });
+                c.archivos = lista;
+                c.error = '';
+            } catch (err) {
+                console.warn('[Compras] Leyendo la carpeta:', err);
+                c.error = 'No se pudo leer la carpeta. Elige «Cambiar carpeta» o vuelve a dar permiso.';
+            }
+            if (comprasImportView === 'carpeta') renderTab();
+        }
+
+        function comprasCarpetaAlternar(i, v) {
+            var a = _comprasCarpeta && _comprasCarpeta.archivos[i];
+            if (a) { a.sel = !!v; renderTab(); }
+        }
+        function comprasCarpetaVerHechos(v) { if (_comprasCarpeta) { _comprasCarpeta.verHechos = !!v; renderTab(); } }
+        function comprasCarpetaSalir() { _comprasCarpeta = null; comprasImportView = 'lista'; renderTab(); }
+
+        function comprasCarpetaPrevisualizar(i) {
+            var c = _comprasCarpeta;
+            if (!c) return;
+            var files = (i === undefined || i === null)
+                ? c.archivos.filter(function(a) { return a.sel; }).map(function(a) { return a.file; })
+                : (c.archivos[i] ? [c.archivos[i].file] : []);
+            if (!files.length) { showNotification('Marca al menos un archivo'); return; }
+            comprasPrevisualizarArchivos(files, true);
+        }
+
+        function renderComprasCarpeta() {
+            var c = _comprasCarpeta;
+            var html = UI.cabecera('Carpeta de informes', 'Elige qué documentos del portal revisar e importar. No se guarda nada hasta confirmar.',
+                                   { volver: 'comprasCarpetaSalir()', volverEtiqueta: 'Volver a Compras' });
+            html += '<div style="color:var(--txt-secondary);font-size:.84rem;margin-bottom:10px"><i class="fa-solid fa-folder-open" aria-hidden="true"></i> '
+                  + escapeHtml(c.nombre) + '</div>'
+                  + '<div class="pg-acc cp-acciones" role="group" aria-label="Carpeta">'
+                  + '<button type="button" class="bt bt--secundario" onclick="comprasCarpetaActualizar()"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Actualizar</button>'
+                  + '<button type="button" class="bt bt--secundario" onclick="comprasAbrirCarpeta(true)"><i class="fa-solid fa-folder-open" aria-hidden="true"></i> Cambiar carpeta</button></div>';
+            if (c.error) html += '<div class="cp-aviso cp-aviso--warn" role="alert">' + escapeHtml(c.error) + '</div>';
+            var nuevos = c.archivos.filter(function(a) { return !a.hecho; });
+            var hechos = c.archivos.length - nuevos.length;
+            var visibles = c.archivos.map(function(a, i) { return { a: a, i: i }; }).filter(function(x) { return c.verHechos || !x.a.hecho; });
+            html += '<div style="margin:10px 0;font-size:.84rem;color:var(--txt-secondary)">' + nuevos.length + ' archivo(s) nuevo(s)'
+                  + (hechos ? ' · ' + hechos + ' ya importado(s) <label style="margin-left:6px;cursor:pointer"><input type="checkbox" onchange="comprasCarpetaVerHechos(this.checked)"'
+                      + (c.verHechos ? ' checked' : '') + '> mostrarlos</label>' : '') + '</div>';
+            if (!visibles.length) {
+                html += '<div class="sbx-vacio cp-vacio" role="note"><div class="sbx-vacio__titulo">No hay archivos nuevos en la carpeta</div>'
+                      + '<div class="sbx-vacio__sub">Descarga los Excel del portal en esta carpeta y toca «Actualizar».</div></div>';
+            }
+            visibles.forEach(function(x) {
+                var a = x.a;
+                html += '<div style="display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border-mid);border-radius:12px;'
+                      + 'padding:10px 12px;margin-bottom:8px' + (a.hecho ? ';opacity:.6' : '') + '">'
+                      + '<input type="checkbox" aria-label="Elegir ' + escapeHtml(a.nombre) + '"' + (a.sel ? ' checked' : '')
+                      + ' onchange="comprasCarpetaAlternar(' + x.i + ', this.checked)">'
+                      + '<div style="flex:1;min-width:0"><div style="font-weight:600;font-size:.88rem;overflow-wrap:anywhere">' + escapeHtml(a.nombre) + '</div>'
+                      + '<div style="color:var(--txt-secondary);font-size:.76rem">' + escapeHtml(new Date(a.mtime).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }))
+                      + ' · ' + Math.max(1, Math.round(a.size / 1024)) + ' KB' + (a.hecho ? ' · <b>ya importado</b>' : '') + '</div></div>'
+                      + '<button type="button" class="bt bt--secundario" onclick="comprasCarpetaPrevisualizar(' + x.i + ')">Previsualizar</button></div>';
+            });
+            var nSel = c.archivos.filter(function(a) { return a.sel; }).length;
+            html += '<div class="pg-fija" style="margin-top:16px"><div style="display:flex;gap:8px">'
+                  + '<button type="button" class="bt bt--primario" style="flex:1;min-height:48px"' + (nSel ? '' : ' disabled aria-disabled="true"')
+                  + ' onclick="comprasCarpetaPrevisualizar()">Previsualizar seleccionados' + (nSel ? ' (' + nSel + ')' : '') + '</button></div></div>';
+            return html;
         }
 
         var _comprasManual = null;         // estado del formulario de captura manual
@@ -2077,6 +2308,7 @@
                                     grupos: parsed.grupos, fechaIngreso: parsed.fechaIngreso,
                                     fechaIngresoModo: parsed.fechaIngresoModo || 'manual' };
                 for (const g of parsed.grupos) {
+                    if (g.excluida) continue;   // v5.86 — la persona la desmarcó en la vista previa
                     if (g.fechaInvalida) {
                         resultado.fallidas.push({ compraId: g.compraId, folio: g.folio, motivo: 'sin fecha válida — no se pudo asignar semana' });
                         continue;
@@ -2094,12 +2326,14 @@
                         origen: 'excel', creadoPor: currentUserUid || null, creadoEn: Date.now()
                     };
                     const res = await guardarCompra(compra);
+                    if (res.ok) g.guardada = true;
                     if (res.ok && res.motivo === 'creada')            resultado.creadas++;
                     else if (res.ok && res.motivo === 'reingresada')  resultado.reingresadas++;
                     else if (res.ok && res.motivo === 'ya_existia')   resultado.yaExistian++;
                     else resultado.fallidas.push({ compraId: g.compraId, folio: g.folio, motivo: res.motivo || 'error desconocido' });
                 }
 
+                _comprasCarpetaMarcarHechos(parsed);   // v5.86 — los archivos de la carpeta ya importados dejan de ofrecerse
                 _comprasGuardarMemoriaClase(parsed);   // v5.74 — la próxima vez, ese código nace con la misma clase
                 _comprasImportPendiente = null;
                 _comprasImportResultado = resultado;
@@ -2116,8 +2350,9 @@
         }
 
         function cancelarImportacionCompras() {
+            var deCarpeta = !!(_comprasImportPendiente && _comprasImportPendiente.desdeCarpeta && _comprasCarpeta);
             _comprasImportPendiente = null;
-            comprasImportView = 'lista';
+            comprasImportView = deCarpeta ? 'carpeta' : 'lista';
             renderTab();
         }
 
@@ -2448,6 +2683,9 @@
 
             if (typeof comprasImportView === 'undefined') comprasImportView = 'lista';
 
+            if (comprasImportView === 'carpeta' && _comprasCarpeta) {
+                return '<div style="padding:4px 0 8px">' + renderComprasCarpeta() + '</div>';
+            }
             if (comprasImportView === 'vista_previa' && _comprasImportPendiente) {
                 return '<div style="padding:4px 0 8px">' + renderVistaPreviaCompras(_comprasImportPendiente) + '</div>';
             }
@@ -2480,6 +2718,10 @@
             if (hasPermission('purchases.import')) {
                 html += '<button type="button" class="bt bt--secundario" onclick="comprasImportarExcel()">'
                       + '<i class="fa-solid fa-file-excel" aria-hidden="true"></i> Importar archivo</button>';
+                if (_comprasCarpetaSoportada()) {
+                    html += '<button type="button" class="bt bt--secundario" onclick="comprasAbrirCarpeta()">'
+                          + '<i class="fa-solid fa-folder-open" aria-hidden="true"></i> Carpeta de informes</button>';
+                }
             }
             html += '</div>';
 
