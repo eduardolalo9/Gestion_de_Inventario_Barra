@@ -23,9 +23,11 @@ name: Publicar reglas de Firestore
 #  SECRETO: el mismo FIREBASE_SERVICE_ACCOUNT que ya usa el respaldo semanal
 #  (respaldo.yml). La cuenta necesita DOS roles en Google Cloud → IAM:
 #    · «Administrador de reglas de Firebase» (roles/firebaserules.admin)
-#    · «Consumidor de Service Usage» (roles/serviceusage.serviceUsageConsumer):
+#    · «Administrador de Service Usage» (roles/serviceusage.serviceUsageAdmin),
+#      que es el que tiene hoy la cuenta. Basta con el más acotado
+#      «Consumidor de Service Usage» (roles/serviceusage.serviceUsageConsumer):
 #      firebase deploy primero comprueba que la API de Firestore esté
-#      habilitada; sin este rol falla con
+#      habilitada; sin ninguno de los dos falla con
 #      "HTTP Error: 403, Permission denied to get service [firestore.googleapis.com]"
 #      (así fallaron las ejecuciones del 5 y 18-dic-2026).
 #  Si falta alguno, el modo «verificar» falla con un error de permisos y no se
