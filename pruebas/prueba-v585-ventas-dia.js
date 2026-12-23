@@ -1,4 +1,4 @@
-// v5.85 — Ventas por día (estática): lo que NO necesita navegador ni emulador.
+// v5.85/v5.88 — Ventas por día (estática): lo que NO necesita navegador ni emulador.
 //   node pruebas/prueba-v585-ventas-dia.js
 // El comportamiento real está en prueba-v585-ventas-dia-navegador.js y las reglas en run-rules-tests.js (VEN-11…16).
 'use strict';
@@ -27,9 +27,14 @@ chk('El prellenado por nombre solo acepta UN día (un rango distinto no se inter
 chk('★ NO se creó el permiso sales.delete ni ningún permiso de ventas nuevo', !/sales\.delete/.test(rolesJs + ventas + reglas + pap));
 chk('★ Eliminar usa un batch con la copia en la papelera y el borrado juntos',
     /batch\.set\(base\.collection\('papelera'\)\.doc\(reg\.id\), reg\.data\);\s*batch\.delete\(base\.collection\('ventas'\)\.doc\(id\)\);\s*await batch\.commit\(\);/.test(ventas));
-chk('Antes de borrar se relee el documento del SERVIDOR y el corte vigente (no la memoria)', /ref\.get\(\{ source: 'server' \}\)/.test(ventas) && /_ventasAnclaFresca\(\)/.test(ventas));
+chk('Antes de borrar se relee el documento del SERVIDOR (no la memoria)', /ref\.get\(\{ source: 'server' \}\)/.test(ventas));
+const fnPermitida = (ventas.match(/function ventaEliminarPermitida[\s\S]*?\n        }\n/) || [''])[0];
+chk('★ v5.88: eliminar NO exige contabilizar: la regla no mira ningún corte (solo semana activa)', fnPermitida.length > 100 && !/ancla/i.test(fnPermitida) && /semanaActiva/.test(fnPermitida) && !/_ventasAnclaFresca/.test(ventas));
+chk('★ v5.88: la confirmación dice si el Total cambia (día dentro del corte) o vuelve a subir (día posterior)', /el Total NO cambia/.test(ventas) && /vuelve a subir/.test(ventas));
+chk('★ v5.88: se quitó «Ver la venta de un día» (selector) y la lista de «Periodos»', !/ventasVerDiaInput|_vsSelectorDia|Ver la venta de un día/.test(ventas) && !/vs-periodos/.test(ventas));
+chk('★ v5.88: los días con venta de «Días cargados» son botones que abren la venta de ese día', /<button type="button" class="vt-dia vt-dia--ok"/.test(ventas) && /onclick="ventasVerDia\(/.test(ventas) && /function _vsTarjetaDias/.test(ventas));
 chk('Se crea una copia de respaldo nombrada antes de eliminar', /_crearBackupNombrado\('pre_eliminar_venta_'/.test(ventas));
-chk('La regla de la app se aplica DESPUÉS de releer (ventaEliminarPermitida con la ancla fresca)', /ctx\.anclaFecha = ancla;\s*var v = ventaEliminarPermitida\(ctx\);/.test(ventas));
+chk('La regla de la app se aplica DESPUÉS de releer el documento', /ventaEliminarPermitida\(_ventasContextoEliminar\(per\)\)/.test(ventas));
 chk('Eliminar no toca stockByArea, conteos ni cortes', !/stockByArea|userAuditoria|anclasExistencia/.test((ventas.match(/async function ventasEliminarDia[\s\S]*?\n        }\n/) || [''])[0]));
 chk('La Papelera conoce el origen «venta» (guardar, restaurar y textos)', /venta:\s+\{ titulo: 'Venta importada eliminada'/.test(pap) && /function papeleraRegistroVenta/.test(pap) && /_papRestaurarVenta\(g\)/.test(pap) && /window\.papeleraRegistroVenta/.test(pap));
 
@@ -54,7 +59,7 @@ chk('sw.js precalienta js/93-ventas.js con APP_VERSION (la app recibe el cambio 
 
 // ── Presupuesto de CSS ──
 const css = fs.readdirSync(path.join(RAIZ, 'css')).filter(f => f.endsWith('.css')).reduce((a, f) => a + fs.statSync(path.join(RAIZ, 'css', f)).size, 0);
-chk('★ El CSS no creció (presupuesto 403,154 B; era 402,838 B)', css <= 402838, css);
+chk('★ El CSS no creció (presupuesto 403,154 B; v5.85: 402,838 B)', css <= 402838, css);
 
 // ── Registro en los runners ──
 chk('Las pruebas v5.85 están registradas en todas-locales.js y todas-navegador.js', /prueba-v585-ventas-dia\.js/.test(locales) && /prueba-v585-ventas-dia-navegador\.js/.test(nav));

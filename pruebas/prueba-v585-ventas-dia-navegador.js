@@ -153,20 +153,20 @@ const base = (id) => 'inventarioApp/' + 'BASE' + '/ventas/' + id;
 
       // ═══ PUNTO 3 · la regla de eliminación, función pura (todas las ramas) ═══
       const casos = await p.evaluate(({ LUNES, AYER }) => {
-        const ok = { esAdmin: true, puedeImportar: true, enLinea: true, inicio: AYER, fin: AYER, legado: false, semanaActiva: LUNES, semanaHoy: LUNES, anclaFecha: AYER };
+        const ok = { esAdmin: true, puedeImportar: true, enLinea: true, inicio: AYER, fin: AYER, legado: false, semanaActiva: LUNES, semanaHoy: LUNES };
         const v = (o) => ventaEliminarPermitida(Object.assign({}, ok, o));
         return {
-          base: v({}), mas: v({ anclaFecha: '2026-12-16' }),
+          base: v({}), mas: v({ inicio: '2026-12-14', fin: '2026-12-14' }),
           noAdmin: v({ esAdmin: false }), sinImportar: v({ puedeImportar: false }),
           legado: v({ legado: true }), varios: v({ fin: '2026-12-16' }), offline: v({ enLinea: false }),
-          otraSemana: v({ inicio: '2026-12-09', fin: '2026-12-09', anclaFecha: '2026-12-16' }),
+          otraSemana: v({ inicio: '2026-12-09', fin: '2026-12-09' }),
           activaVieja: v({ semanaHoy: '2026-12-21' }), sinActiva: v({ semanaActiva: null }),
-          sinAncla: v({ anclaFecha: null }), anterior: v({ anclaFecha: '2026-12-14' })
+          sinCortes: v({})
         };
       }, { LUNES, AYER });
-      chk(tag + '★ ventaEliminarPermitida: corte = día y corte > día SÍ permiten', casos.base.ok && casos.mas.ok, JSON.stringify([casos.base, casos.mas]));
-      chk(tag + '★ …y todo lo demás NO: no admin, sin sales.import, legado, varios días, sin conexión, otra semana, semana activa vencida, sin corte, corte anterior',
-          [casos.noAdmin, casos.sinImportar, casos.legado, casos.varios, casos.offline, casos.otraSemana, casos.activaVieja, casos.sinActiva, casos.sinAncla, casos.anterior].every(c => c.ok === false && c.motivo),
+      chk(tag + '★ ventaEliminarPermitida: un día de la semana activa SÍ se permite (no se pide ningún corte contabilizado)', casos.base.ok && casos.mas.ok && casos.sinCortes.ok, JSON.stringify([casos.base, casos.mas, casos.sinCortes]));
+      chk(tag + '★ …y todo lo demás NO: no admin, sin sales.import, legado, varios días, sin conexión, semana anterior, semana activa vencida, sin semana activa',
+          [casos.noAdmin, casos.sinImportar, casos.legado, casos.varios, casos.offline, casos.otraSemana, casos.activaVieja, casos.sinActiva].every(c => c.ok === false && c.motivo),
           JSON.stringify(casos));
 
       // ═══ PUNTOS 2 y 3 · ver el día y eliminar ═════════════════════════════
@@ -197,15 +197,33 @@ const base = (id) => 'inventarioApp/' + 'BASE' + '/ventas/' + id;
       const txt = () => p.evaluate(() => document.getElementById('tabContent').innerText);
       await sembrar();
 
-      // — selector de día —
-      chk(tag + '★ Punto 2 · hay un selector «Ver la venta de un día» en la vista Semana', await p.evaluate(() => !!document.getElementById('ventasVerDiaInput')));
+      // — tarjetas de «Días cargados» (ya no hay selector «Ver la venta de un día») —
+      t = await txt();
+      chk(tag + '★ Ya NO existe el selector «Ver la venta de un día»', await p.evaluate(() => !document.getElementById('ventasVerDiaInput')) && !/Ver la venta de un día/.test(t), t.slice(0, 200));
+      chk(tag + '★ Ya NO se muestran los «Periodos» de cada día', await p.evaluate(() => !document.querySelector('.vs-periodos, .vs-periodos__chip')) && !/Periodos/.test(t), t.slice(0, 300));
+      const tiles = await p.evaluate(() => Array.from(document.querySelectorAll('.vt-dia')).map(e => ({ tag: e.tagName, ok: e.classList.contains('vt-dia--ok'), alto: Math.round(e.getBoundingClientRect().height) })));
+      chk(tag + '★ «Días cargados»: los 2 días con venta son botones (tarjetas tocables) y los otros 5 no', tiles.filter(x => x.ok && x.tag === 'BUTTON').length === 2 && tiles.filter(x => !x.ok && x.tag !== 'BUTTON').length === tiles.length - 2 && tiles.length === 7, JSON.stringify(tiles));
+      chk(tag + 'las tarjetas tocables miden ≥ 44 px de alto', tiles.filter(x => x.ok).every(x => x.alto >= 44), JSON.stringify(tiles));
+      await p.evaluate((d) => { const b = Array.from(document.querySelectorAll('button.vt-dia--ok')).find(x => x.getAttribute('onclick').indexOf(d) >= 0); b.click(); }, AYER);
+      await esperar(() => /Venta del/.test(document.getElementById('tabContent').innerText));
+      t = await txt();
+      chk(tag + '★ Tocar la tarjeta del martes 15 muestra SU venta: banner con el día y el archivo, 2 productos, 17 artículos', /Venta del\s*15\/12\/2026/.test(t) && /Ventas\.xlsx/.test(t) && /1800 Anejo Copa/.test(t) && /17 artículo/.test(t), t.slice(0, 500));
+      const sel = await p.evaluate(() => Array.from(document.querySelectorAll('button.vt-dia--ok')).map(x => x.getAttribute('aria-pressed')));
+      chk(tag + 'en la vista del día las tarjetas siguen ahí, solo la del día elegido queda marcada (aria-pressed)', sel.length === 2 && sel.filter(x => x === 'true').length === 1, JSON.stringify(sel));
+      chk(tag + 'en la vista de un día NO se mezcla el consumo teórico semanal', !/Consumo teórico/i.test(t) && /Días cargados/.test(t), t.slice(0, 300));
+      chk(tag + 'el banner ofrece «Ver semana completa» y no hay selector de fecha', /Ver semana completa/.test(t) && await p.evaluate(() => !document.getElementById('ventasVerDiaInput')));
+      chk(tag + 'ver un día lee de Firestore ventas/{día}_{día} (la semana en memoria no se toca)', await p.evaluate(() => ventas.length === 2 && ventasSemanaId === '2026-12-14' && __fs.log.lecturas.length >= 0));
+      await p.evaluate(() => { document.querySelector('button.vt-dia--ok[aria-pressed="true"]').click(); });
+      await esperar(() => /Consumo teórico/i.test(document.getElementById('tabContent').innerText));
+      chk(tag + '★ Tocar otra vez la tarjeta elegida vuelve a la semana completa', await p.evaluate(() => _vs.dia === null) && /Consumo teórico/i.test(await txt()));
       await p.evaluate((d) => ventasVerDia(d), AYER);
       await esperar(() => /Venta del/.test(document.getElementById('tabContent').innerText));
-      let t = await txt();
-      chk(tag + '★ Ver el martes 15 muestra SU venta: banner con el día y el archivo, 2 productos, 17 artículos', /Venta del\s*15\/12\/2026/.test(t) && /Ventas\.xlsx/.test(t) && /1800 Anejo Copa/.test(t) && /17 artículo/.test(t), t.slice(0, 500));
-      chk(tag + 'en la vista de un día NO se mezcla el consumo teórico semanal ni «Días cargados»', !/Días cargados/.test(t) && !/Consumo teórico/i.test(t), t.slice(0, 300));
-      chk(tag + 'el selector de fecha muestra el día y ofrece «Ver semana completa»', await p.evaluate(() => document.getElementById('ventasVerDiaInput').value) === AYER && /Ver semana completa/.test(t));
-      chk(tag + 'ver un día lee de Firestore ventas/{día}_{día} (la semana en memoria no se toca)', await p.evaluate(() => ventas.length === 2 && ventasSemanaId === '2026-12-14' && __fs.log.lecturas.length >= 0));
+      await p.evaluate(() => { Array.from(document.querySelectorAll('.vs-link')).find(x => /Ver semana completa/.test(x.innerText)).click(); });
+      await esperar(() => /Consumo teórico/i.test(document.getElementById('tabContent').innerText));
+      chk(tag + '«Ver semana completa» del banner también regresa a la semana', await p.evaluate(() => _vs.dia === null));
+      await p.evaluate((d) => ventasVerDia(d), AYER);
+      await esperar(() => /Venta del/.test(document.getElementById('tabContent').innerText));
+      t = await txt();
 
       // — otro día de la semana activa, sin venta —
       await p.evaluate(() => ventasVerDia('2026-12-13'));          // domingo de la semana anterior → otra semana, sin doc
@@ -263,16 +281,18 @@ const base = (id) => 'inventarioApp/' + 'BASE' + '/ventas/' + id;
         await p.evaluate(() => ventasEliminarDia());
         return p.evaluate(() => ({ notas: window.__notas.join(' | '), confirmar: !!window.__confirmar, commits: __fs.log.commits }));
       };
+      // SIN corte contabilizado (ya no se exige): sí se pide confirmación y el Total vuelve a subir
       let q = await intentar(null);
-      chk(tag + '★ Sin corte contabilizado vigente NO se puede eliminar («primero debe contabilizarse»)', !q.confirmar && q.commits === 0 && /contabilizarse/.test(q.notas), JSON.stringify(q));
+      chk(tag + '★ Sin corte contabilizado SÍ se puede eliminar (ya no se requiere contabilizar): pide confirmación', q.confirmar && q.commits === 0 && !/contabilizarse|todavía no está contabilizado/.test(q.notas), JSON.stringify(q));
+      chk(tag + 'sin corte la confirmación avisa que el Total de los insumos vuelve a subir', await p.evaluate(() => /vuelve a subir/.test(window.__confirmar.m) && !/Total NO cambia/.test(window.__confirmar.m)));
       q = await intentar('2026-12-14');
-      chk(tag + '★ Corte ANTERIOR al día de la venta (14 < 15) NO permite eliminar', !q.confirmar && q.commits === 0 && /todavía no está contabilizado/.test(q.notas), JSON.stringify(q));
+      chk(tag + '★ Con corte ANTERIOR al día (14 < 15) también se puede: pide confirmación y avisa que el Total vuelve a subir', q.confirmar && q.commits === 0 && await p.evaluate(() => /posterior al último corte/.test(window.__confirmar.m) && /vuelve a subir/.test(window.__confirmar.m)), JSON.stringify(q));
 
       // Otra semana (aunque el corte sea posterior): bloqueado
       await p.evaluate((d) => ventasVerDia(d), OTRA_SEMANA_DIA);
       await esperar(() => !!document.querySelector('[data-vs-menu]'));
       q = await intentar('2026-12-16');
-      chk(tag + '★ Una venta de OTRA semana no se elimina aunque haya corte posterior (solo semana activa)', !q.confirmar && q.commits === 0 && /semana activa/.test(q.notas), JSON.stringify(q));
+      chk(tag + '★ Una venta de una semana ANTERIOR no se elimina aunque esté contabilizada (solo semana activa)', !q.confirmar && q.commits === 0 && /semana activa/.test(q.notas), JSON.stringify(q));
 
       // Sin conexión
       await p.evaluate((d) => ventasVerDia(d), AYER);

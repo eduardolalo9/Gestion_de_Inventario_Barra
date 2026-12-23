@@ -746,6 +746,9 @@ table { border-collapse: collapse; }
 .vs-dias { padding: 10px 12px; margin-bottom: 10px; background: var(--card); border: 1px solid var(--border-mid); border-radius: 12px; }
 .vs-dias__cab { display: flex; justify-content: space-between; font-size: .75rem; color: var(--txt-secondary); margin-bottom: 6px; }
 .vs-dias__cab b { color: var(--txt-primary); font-family: var(--f-num); }
+button.vt-dia { font-family: inherit; cursor: pointer; min-height: 44px; }
+.vt-dias:has(button.vt-dia) { gap: 2px; }
+.vt-dia[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: -2px; }
 .vs-top { background: var(--card); border: 1px solid var(--border-mid); border-radius: 12px; padding: 4px 12px 6px; margin-bottom: 10px; }
 .vs-top__cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .vs-top__tit { margin: 0; font-family: var(--f-head); font-size: .875rem; font-weight: 800; color: var(--txt-primary); }
@@ -1066,7 +1069,7 @@ button.fvs-t__celda:hover, button.fvs-t__celda:focus-visible { border-color: var
 .an-hoja { max-width: 440px; }
 .an-etq { display: block; margin: 4px 0 6px; font-size: .78rem; font-weight: 700; color: var(--txt-secondary); }
 .an-campo { width: 100%; min-height: 84px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--border-mid); background: var(--surface); color: var(--txt-primary); font: inherit; font-size: .9rem; resize: vertical; }
-.an-campo:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.an-campo:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
 .an-error { margin: 6px 0 0; font-size: .78rem; font-weight: 600; color: var(--red-text); }
 .an-acc { display: flex; gap: 8px; margin-top: 12px; }
 .an-acc .bt { flex: 1; min-height: 46px; }

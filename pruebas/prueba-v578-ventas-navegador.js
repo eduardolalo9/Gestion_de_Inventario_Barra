@@ -34,7 +34,7 @@ const ARRANQUE = () => {
         czCard: !!(cz && cz.classList.contains('vs-dias')), btns, sw: document.documentElement.scrollWidth, vw: innerWidth,
         impAlto: f ? Math.round(f.querySelector('.vs-fila__imp').getBoundingClientRect().height) : 0 };
     });
-    chk(tag + 'Periodos: un chip por periodo cargado (2)', r.chips.length === 2, JSON.stringify(r.chips));
+    chk(tag + 'v5.88: ya no se muestran chips de «Periodos» (se quitaron)', r.chips.length === 0 && !/Periodos/.test(await p.evaluate(() => document.getElementById('tabContent').innerText)), JSON.stringify(r.chips));
     chk(tag + '% de la venta junto al importe (96,3 % del top)', /%$/.test(r.parte || ''), r.parte);
     chk(tag + 'ya no se escribe «de la venta» en cada fila', r.sinDeLaVenta);
     chk(tag + 'Cortesías usa la misma tarjeta que el resto', r.czCard);
