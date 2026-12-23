@@ -192,7 +192,12 @@ const sinDesborde = (p) => p.evaluate(() => document.documentElement.scrollWidth
 
   // Permisos
   await p.evaluate(() => { _authzState.permissions = new Set(['purchases.read', 'purchases.import']); renderTab(); }); await p.waitForTimeout(120);
-  chk('Solo con purchases.import: aparece «Importar archivo» y no «Captura manual»', await p.evaluate(() => { const t = [...document.querySelectorAll('.cp-acciones button')].map(b => b.textContent.trim()); return t.length === 1 && t[0] === 'Importar archivo'; }));
+  // v5.86: con purchases.import, si el navegador puede leer carpetas, se suma «Carpeta de informes» (mismo permiso).
+  chk('Solo con purchases.import: aparece «Importar archivo» (y «Carpeta de informes» si el navegador lee carpetas) y no «Captura manual»', await p.evaluate(() => {
+    const t = [...document.querySelectorAll('.cp-acciones button')].map(b => b.textContent.trim());
+    const esperado = _comprasCarpetaSoportada() ? ['Importar archivo', 'Carpeta de informes'] : ['Importar archivo'];
+    return JSON.stringify(t) === JSON.stringify(esperado);
+  }));
   await p.evaluate(() => { _authzState.permissions = new Set(['purchases.read', 'purchases.create']); renderTab(); }); await p.waitForTimeout(120);
   chk('Solo con purchases.create: aparece «Captura manual» y no «Importar archivo»', await p.evaluate(() => { const t = [...document.querySelectorAll('.cp-acciones button')].map(b => b.textContent.trim()); return t.length === 1 && t[0] === 'Captura manual'; }));
   chk('Sin errores de JavaScript en toda la sesión', errs.length === 0, errs.join(' | '));
