@@ -21,10 +21,17 @@ name: Publicar reglas de Firestore
 #  (run-rules-tests.js, ~197 casos). Si una falla, NO se publica.
 #
 #  SECRETO: el mismo FIREBASE_SERVICE_ACCOUNT que ya usa el respaldo semanal
-#  (respaldo.yml). La cuenta necesita el rol «Administrador de reglas de
-#  Firebase» (roles/firebaserules.admin) en Google Cloud → IAM. Si no lo
-#  tiene, el modo «verificar» falla con un error de permisos y no se toca
-#  nada: se agrega el rol y se vuelve a correr.
+#  (respaldo.yml). La cuenta necesita DOS roles en Google Cloud → IAM:
+#    · «Administrador de reglas de Firebase» (roles/firebaserules.admin)
+#    · «Administrador de Service Usage» (roles/serviceusage.serviceUsageAdmin),
+#      que es el que tiene hoy la cuenta. Basta con el más acotado
+#      «Consumidor de Service Usage» (roles/serviceusage.serviceUsageConsumer):
+#      firebase deploy primero comprueba que la API de Firestore esté
+#      habilitada; sin ninguno de los dos falla con
+#      "HTTP Error: 403, Permission denied to get service [firestore.googleapis.com]"
+#      (así fallaron las ejecuciones del 5 y 18-dic-2026).
+#  Si falta alguno, el modo «verificar» falla con un error de permisos y no se
+#  toca nada: se agrega el rol y se vuelve a correr.
 #
 #  La llave se escribe en un archivo temporal del runner solo durante el paso
 #  que la usa y se borra al terminar, pase lo que pase. Nunca se imprime.
