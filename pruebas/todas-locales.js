@@ -73,6 +73,7 @@ const PRUEBAS = [
     'prueba-paquete-textos-interfaz.js', // v5.26 — paquete de textos e interfaz: los 8 detalles menores (Pedidos, fechas de ancla, pie de login, Escape en 3 modales, discrepancia documentada, tokens de tema y permiso de exportación)
     'prueba-limpieza-codigo-muerto.js', // v5.26 — limpieza de código muerto: 4 funciones borradas (cero referencias reales), 4 conservadas (tenían prueba propia exigiéndolo) y la fuga de listener de Total publicado que esa verificación destapó
     'prueba-compras-carpeta.js',     // v5.86 — Compras: varios archivos, entradas desmarcables, carpeta de informes
+    'prueba-compras-puente.js',      // v5.89 — puente portal → Compras (sin archivo)
     'prueba-v527-compras-fvs.js',    // v5.27 — Compras: cancelar (marca), fecha de ingreso, duplicados, lista por día/proveedor/producto; FvS por grupo con corrección directa
     'prueba-v528-rediseno-modulos.js', // v5.28 — Inicio sin bloques retirados, barra de Productos y huella de Publicar, Pedido sugerido, Inventario en filas, Gestión de equipo y Ventas Semanales (navegar semanas no toca la semana activa)
     'prueba-v547-precio-vigente.js',   // v5.47 — precio vigente = costo de la última compra (capa pura + guarda de lecturas crudas)
