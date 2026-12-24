@@ -120,6 +120,7 @@ const WARM_URLS = [
     './js/85-ui-inventario-fisico.js?v=' + APP_VERSION,
     './js/87-reconteo.js?v=' + APP_VERSION,          // RECONTEO
     './js/88-compras.js?v=' + APP_VERSION,
+    './js/88b-compras-puente.js?v=' + APP_VERSION,  // v5.89 — puente portal → Compras
     './js/89-compras-detalle.js?v=' + APP_VERSION,  // v5.18
     './js/90-ciclo-admin.js?v=' + APP_VERSION,
     './js/91-recetario.js?v=' + APP_VERSION,         // RECETARIO-1

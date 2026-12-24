@@ -2327,7 +2327,8 @@
                         fechaIngreso: comprasFechaIngresoGrupo(parsed, g),
                         proveedorCodigo: g.proveedorCodigo, proveedorNombre: g.proveedorNombre,
                         importe: g.importe, lineas: g.lineas, totalLineas: g.totalLineas,
-                        origen: 'excel', creadoPor: currentUserUid || null, creadoEn: Date.now()
+                        origen: (g.origen === 'portal' ? 'portal' : 'excel'),   // v5.89 — puente del portal (88b)
+                        creadoPor: currentUserUid || null, creadoEn: Date.now()
                     };
                     const res = await guardarCompra(compra);
                     if (res.ok) g.guardada = true;
@@ -2899,7 +2900,7 @@
                   + '<div class="cp-tarjeta__meta">'
                   + 'Folio ' + escapeHtml(String(c.folio || '—'))
                   + (c.docSap ? ' · Doc SAP ' + escapeHtml(String(c.docSap)) : '')
-                  + ' · ' + (c.origen === 'manual' ? 'capturada a mano' : 'importada de Excel')
+                  + ' · ' + (c.origen === 'manual' ? 'capturada a mano' : (c.origen === 'portal' ? 'importada del portal' : 'importada de Excel'))
                   + (c.fecha && c.fecha !== _fechaIngresoDe(c) ? ' · documento SAP del ' + escapeHtml(_fechaLarga(c.fecha)) : '')
                   + '</div>'
                   + '<div class="cp-tarjeta__cifras">'

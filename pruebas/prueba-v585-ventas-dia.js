@@ -54,7 +54,7 @@ chk('Las pruebas de reglas VEN-11…VEN-16 existen', ['VEN-11', 'VEN-12', 'VEN-1
 const vSw = (/const APP_VERSION = '([\d.]+)'/.exec(sw) || [])[1];
 const vTodas = new Set((idx.match(/\?v=[\d.]+/g) || []));
 chk('★ La versión preparada es 5.85 o posterior en sw.js', parseFloat(vSw.split('.')[1]) >= 85, vSw);
-chk('★ TODOS los ?v= de index.html son los de sw.js (56 referencias) y ninguno es de otra versión', vTodas.size === 1 && vTodas.has('?v=' + vSw) && (idx.match(/\?v=[\d.]+/g) || []).length === 56, [...vTodas].join(','));
+chk('★ TODOS los ?v= de index.html son los de sw.js (57 referencias: +88b-compras-puente en v5.89) y ninguno es de otra versión', vTodas.size === 1 && vTodas.has('?v=' + vSw) && (idx.match(/\?v=[\d.]+/g) || []).length === 57, [...vTodas].join(','));
 chk('sw.js precalienta js/93-ventas.js con APP_VERSION (la app recibe el cambio al publicar)', /'\.\/js\/93-ventas\.js\?v=' \+ APP_VERSION/.test(sw) && /'\.\/js\/53-papelera\.js\?v=' \+ APP_VERSION/.test(sw));
 
 // ── Presupuesto de CSS ──
