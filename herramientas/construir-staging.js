@@ -98,7 +98,7 @@ html = require('./csp-hashes').aplicarCspEstricto(html);
 // El SDK de Firebase no se carga en staging: ninguna petición a Firebase, ni siquiera de código.
 {
     const sdk = html.split('\n').filter((l) => /src="https:\/\/www\.gstatic\.com\/firebasejs\//.test(l));
-    if (sdk.length !== 3) throw new Error('Se esperaban 3 etiquetas del SDK de Firebase y hay ' + sdk.length);
+    if (sdk.length !== 4) throw new Error('Se esperaban 4 etiquetas del SDK de Firebase (app, firestore, auth, app-check) y hay ' + sdk.length);
     html = html.split('\n').filter((l) => !/src="https:\/\/www\.gstatic\.com\/firebasejs\//.test(l)).join('\n');
 }
 
