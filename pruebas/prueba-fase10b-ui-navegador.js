@@ -31,6 +31,7 @@ const PUERTO = process.env.PUERTO || '8080';
     auditoriaStatus = { almacen: 'completada', barra1: 'pendiente', barra2: 'pendiente' };
     auditoriaView = 'selection'; activeTab = 'inventario';
     renderTab();
+    document.querySelector('.if-card--plegada [data-if-detalle]')?.click();
   }, estado);
 
   // Contraste WCAG calculado con los colores REALES que pinta el navegador.
@@ -126,8 +127,8 @@ const PUERTO = process.env.PUERTO || '8080';
   await montar('CERRADO'); await p.waitForTimeout(250);
   m = await p.evaluate(MEDIDAS);
   const aLoAncho = (b) => Math.round(b.h) >= 44 && b.w >= b.wp - 1;   // ocupa su contenedor (v5.30: alto redondeado)
-  chk('Con el inventario cerrado: "Contabilizar" y "Crear el siguiente" son botones grandes y apilados',
-      m.some(b => /Contabilizar/.test(b.t) && aLoAncho(b)) && m.some(b => /Crear el siguiente/.test(b.t) && aLoAncho(b)),
+  chk('Con el inventario cerrado: "Contabilizar" es un botón grande y «Nuevo inventario» (v5.89, fuera de la tarjeta) es táctil',
+      m.some(b => /Contabilizar/.test(b.t) && aLoAncho(b)) && m.some(b => /Nuevo inventario/.test(b.t) && Math.round(b.h) >= 44),
       JSON.stringify(m.map(b => [b.t, Math.round(b.h), Math.round(b.w), Math.round(b.wp)])));
   chk('Con el inventario cerrado no se ofrece "Cerrar Inventario Físico"',
       !m.some(b => /Cerrar Inventario Físico/.test(b.t)), '');

@@ -33,11 +33,12 @@ const PUERTO = process.env.PUERTO || '8080';
       _authzState.permissions = new Set(permisos);
       _inventarioActivo = inv; _inventarioActivoId = 'INV' + inv.numero;
       activeTab = 'inventario'; auditoriaView = 'selection'; renderTab();
+      document.querySelector('.if-card--plegada [data-if-detalle]')?.click();
       const t = document.getElementById('tabContent');
       return {
         txt:     t.innerText.replace(/\s+/g, ' '),
         contab:  !!t.querySelector('[data-inv-accion="contabilizar"]'),
-        crear:   [...t.querySelectorAll('button')].some(b => /Crear el siguiente inventario/.test(b.textContent)),
+        crear:   [...t.querySelectorAll('button')].some(b => /Nuevo inventario/.test(b.textContent)),
         cerrar:  [...t.querySelectorAll('button')].some(b => /Cerrar Inventario Físico/.test(b.textContent)),
         reconteo: !!t.querySelector('[data-rc-accion="iniciar"]')
       };

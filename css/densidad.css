@@ -951,3 +951,16 @@ html[data-theme="light"] #inventarioModal .inv-pie { background: var(--bg); }
 /* v5.83 · modales fijos: el relleno del fondo y la altura máxima salen de aquí (antes style="…" repetido en cada uno) */
 .modal-box.inv-modal { max-height: calc(100dvh - 80px); overflow-y: auto; }
 [role="dialog"].fixed.inset-0 { padding: 12px; }
+
+/* v5.89 · Conteo: tarjeta plegable, «Nuevo inventario» y filtros */
+.if-titulo{flex:1 1 auto;min-width:0;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0;border:0;background:0;color:var(--txt-primary);text-align:left;font:inherit;cursor:pointer}
+.if-titulo[aria-expanded="true"] i{transform:rotate(180deg)}
+.if-resumen{display:none;font-size:var(--d-fs-sm);color:var(--txt-secondary)}
+html body .if-card--plegada>:not(.if-cab):not(.pm-estado--cab):not(.if-resumen):not(.pm-paso--pendiente):not(.if-siempre){display:none!important}
+html body .if-card.if-card--plegada>.if-resumen{display:block;flex:0 0 auto}
+.if-pantalla .if-nuevo{align-self:flex-start;width:auto;min-height:44px;padding:0 16px}
+.if-filtros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px;background:var(--card);border:1px solid var(--border);border-radius:var(--d-radio)}
+.if-filtros p,.if-filtros__campo--ancho,.if-filtros button{grid-column:1/-1;margin:0;font-weight:700}
+.if-filtros__campo{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:var(--d-fs-sm);color:var(--txt-secondary)}
+.if-filtros select,.if-filtros input{width:100%;min-width:0;min-height:44px;padding:0 10px;font:inherit;font-size:16px;color:var(--txt-primary);background:var(--surface);border:1px solid var(--border-mid);border-radius:10px}
+.if-resultado{display:flex;flex-direction:column;gap:4px;width:100%;text-align:left;font:inherit;color:var(--txt-primary);cursor:pointer}
