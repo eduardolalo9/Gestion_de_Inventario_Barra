@@ -115,8 +115,10 @@
             return inv.inventoryId || (typeof _inventarioActivoId !== 'undefined' ? _inventarioActivoId : null);
         }
         function _ifMenuPuedeExportar(inv) {
-            var id = inv && !inventarioAbierto(inv) ? _ifIdDe(inv) : null;
-            return !!id && typeof conteoExportAplicable === 'function' && conteoExportAplicable({ inventoryId: id });
+            if (!inv || typeof conteoExportAplicable !== 'function') return false;
+            if (inventarioAbierto(inv)) return conteoExportAplicable();
+            var id = _ifIdDe(inv);
+            return !!id && conteoExportAplicable({ inventoryId: id });
         }
         function _ifMenuItem(accion, icono, texto, extra) {
             return '<button type="button" role="menuitem" class="rec-menu__item' + (extra || '') + '" data-if-accion="' + accion + '">'
@@ -126,7 +128,9 @@
             var accion = _ifMenuAccionDe(inv);
             var exportar = _ifMenuPuedeExportar(inv);
             if (!accion && !exportar) return '';
-            var items = exportar ? _ifMenuItem('descargar', 'fa-download', 'Descargar') + _ifMenuItem('compartir', 'fa-paper-plane', 'Compartir') : '';
+            // abierto: una sola opción que abre la hoja completa (PDF y Excel); cerrado: Descargar y Compartir por separado
+            var items = !exportar ? '' : (inventarioAbierto(inv) ? _ifMenuItem('exportar', 'fa-download', 'Exportar / Compartir')
+                : _ifMenuItem('descargar', 'fa-download', 'Descargar') + _ifMenuItem('compartir', 'fa-paper-plane', 'Compartir'));
             if (accion === 'restaurar') items += _ifMenuItem(accion, 'fa-rotate-left', 'Restaurar inventario');
             else if (accion) items += _ifMenuItem(accion, 'fa-ban', 'Anular inventario', ' rec-menu__item--peligro');
             return '<div class="rec-menu if-menu" data-if-menu-wrap>'
@@ -155,6 +159,8 @@
                 _ifMenuAbierto = false; _ifMenuPintar();
                 var inv = (typeof _inventarioActivo !== 'undefined') ? _inventarioActivo : null;
                 var id = (typeof _inventarioActivoId !== 'undefined') ? _inventarioActivoId : null;
+                var kebab = document.querySelector('[data-if-menu]'); if (kebab) kebab.focus();   // al cerrar la hoja el foco vuelve al ⋮
+                if (accion === 'exportar') { conteoExportAbrir(); return; }
                 if (!inv || !id) return;
                 if (accion === 'descargar' || accion === 'compartir') conteoExportAbrirInventario(id, inv.numero, accion);
                 else if (accion === 'anular_abierto') anularInventarioAbierto();
@@ -174,7 +180,8 @@
         function _ifDetalleAbierto(inv) {
             var id = String(_ifIdDe(inv) || inv.numero || '') + ':' + inv.estado + ':' + (inv.anulado === true);
             if (_ifDetalle.id !== id) _ifDetalle = { id: id, abierto: null };
-            return _ifDetalle.abierto === null ? !!inventarioAbierto(inv) : _ifDetalle.abierto;
+            // plegado por defecto; abierto solo si falta registrar la fecha de recuento (hay algo que hacer adentro)
+            return _ifDetalle.abierto === null ? (!!inventarioAbierto(inv) && !inv.fechaRecuento) : _ifDetalle.abierto;
         }
         document.addEventListener('click', function(e) {
             var b = e.target && e.target.closest ? e.target.closest('[data-if-detalle]') : null;
@@ -260,7 +267,11 @@
             // v5.90 — el avance sale del conteo cargado en la app: solo vale para el inventario ABIERTO. En uno que ya
             // no se cuenta puede no estar cargado y mostraría un número engañoso (0 / N), así que no se pinta.
             if (inventarioAbierto(inv)) {
-                html += '<span class="if-resumen">' + productosContados.size + ' / ' + products.length + ' contados</span>';
+                var _nAreas = AREAS_CONTEO.length || 1, _nCerr = auditoriaTotalAreasCompletadas();
+                var _pctA = Math.min(100, Math.round(_nCerr / _nAreas * 100));
+                html += '<div class="if-avance-areas if-siempre"><div class="if-avance__txt"><span>' + _nCerr + ' de ' + _nAreas + ' áreas completadas</span><span>' + _pctA + '%</span></div>'
+                     +  '<div class="pm-progreso" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + _pctA + '" aria-label="Áreas completadas">'
+                     +  '<div class="pm-progreso__barra" style="width:' + _pctA + '%;"></div></div></div>';
                 html += '<div class="if-avance">'
                      +  '<div class="if-avance__txt"><span>Artículos contados</span><span>' + productosContados.size + ' / ' + products.length + '</span></div>'
                      +  '<div class="pm-progreso" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + _pctCont + '" aria-label="Avance del conteo">'
@@ -491,12 +502,18 @@
             if (isNaN(d.getTime())) return '';
             return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
         }
-        function _ifFiltrosHtml() {
+        var _ifFiltrosVer = false;
+        function _ifFiltrosAbiertos() { return _ifFiltrosVer || _ifHayFiltro(); }
+        function _ifFiltrosBotonHtml() {
             if (!hasPermission('inventory.history')) return '';
+            return '<button type="button" class="bt bt--secundario if-filtros-btn" data-if-filtros-ver aria-expanded="' + (_ifFiltrosAbiertos() ? 'true' : 'false') + '">'
+                 + '<i class="fa-solid fa-sliders" aria-hidden="true"></i> Filtros</button>';
+        }
+        function _ifFiltrosHtml() {
+            if (!hasPermission('inventory.history') || !_ifFiltrosAbiertos()) return '';
             var opciones = [['todos', 'Todos los estados'], ['sincronizado', 'Sincronizado'], ['cerrado', 'Cerrado'], ['contabilizado', 'Contabilizado']];
             if (isAdmin()) opciones.push(['anulado', 'Anulado']);
             var h = '<section class="if-filtros" aria-label="Filtros de inventarios">'
-                  + '<p class="if-filtros__tit"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Filtros</p>'
                   + '<label class="if-filtros__campo if-filtros__campo--ancho"><span>Estado</span><select data-if-filtro="estado">';
             opciones.forEach(function(o) {
                 h += '<option value="' + o[0] + '"' + (_ifFiltro.estado === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
@@ -556,6 +573,12 @@
         document.addEventListener('click', function(e) {
             var t = e.target && e.target.closest ? e.target : null;
             if (!t) return;
+            if (t.closest('[data-if-filtros-ver]')) {
+                // cerrar el panel también quita el filtro: nunca queda uno aplicado sin verse
+                if (_ifFiltrosAbiertos()) { _ifFiltrosVer = false; _ifFiltro = { estado: 'todos', desde: '', hasta: '' }; }
+                else _ifFiltrosVer = true;
+                renderTab(); return;
+            }
             if (t.closest('[data-if-filtro-limpiar]')) { _ifFiltro = { estado: 'todos', desde: '', hasta: '' }; renderTab(); return; }
             var r = t.closest('[data-if-resultado]');
             if (!r) return;
@@ -2014,95 +2037,22 @@
                 : 'Cuenta los productos de tu área y finaliza.');
 
             // ── 1-3. Estado, datos y acciones del Inventario Físico ─────────
+            html += '<div class="if-barra">' + renderAuditUserPanel() + _ifFiltrosBotonHtml() + '</div>';
             html += _ifBotonNuevoHtml();
             html += _ifFiltrosHtml();
             html += _ifHayFiltro() ? _ifResultadosHtml() : _renderInventarioFisicoHeader();
             html += _muestreoConteoTarjetaHtml();
             // v5.54 — exportar / compartir el conteo activo en PDF o Excel (js/97-exportar-conteo.js)
-            if (typeof conteoExportBotonHtml === 'function') html += conteoExportBotonHtml();
-
-            // ── Avance de las áreas ─────────────────────────────────────────
-            // FASE 10B: aquí había un segundo "Nuevo Inventario Físico" (o un
-            // aviso "Cierra #N primero"). Era el mismo botón que ya ofrecen el
-            // encabezado (sin inventario) y "Siguiente paso" (inventario
-            // cerrado): dos botones iguales en una pantalla chica es justo lo
-            // que se pidió quitar. La guarda de ETAPA 15 sigue en
-            // abrirModalNuevoInventario() y en auditoriaResetear().
-            html += '<div class="if-card if-card--avance">';
-            // v5.28 — compacto: título chico; el texto de ayuda solo para quien
-            // cuenta (al administrador no le aporta nada).
-            html += '<div><p class="audit-header-title if-avance__titulo">Auditoría Física Ciega</p>';
-            html += '<p class="audit-header-sub if-avance__ayuda' + (isAdmin() ? ' if-sub--admin' : '') + '">' + (isAdmin()
-                ? 'Panel de administrador — puedes ver todos los conteos y gestionar la sesión.'
-                : 'Cuenta tu área y finaliza. Solo tú ves tu conteo; el admin lo revisa al final.') + '</p></div>';
-            html += '<div class="if-avance">';
-            html += '<div class="if-avance__txt"><span>' + totalCompletas + ' / ' + AREAS_CONTEO.length + ' áreas</span>'
-                  + '<span style="color:' + (todasCompletas ? 'var(--green)' : 'var(--accent)') + ';">' + porcentaje + '%</span></div>';
-            html += '<div class="audit-progress-bar"><div class="audit-progress-fill" style="width:' + porcentaje + '%;"></div></div>';
-            html += '</div>';
-            html += '</div>';
-
-            html += renderAuditUserPanel();
-
-            // ── Panel de usuarios (solo quien puede ver conteos ajenos) ───────
-            if (puedeVerConteosAjenos()) {
-                html += _renderAdminUsersPanel();
-            }
+            if (_ifHayFiltro() && typeof conteoExportBotonHtml === 'function') html += conteoExportBotonHtml();
 
             html += renderAuditComparePanel();
 
             // ── 4. Áreas ────────────────────────────────────────────────────
-            // La tarjeta entera es "entrar a contar". Reabrir y "Cerrar área
-            // para todos" salen de la tarjeta como botón propio: antes eran
-            // enlaces de 10 px DENTRO de la zona que entra al área.
+            // v5.90 — una fila por área. Tocar el nombre entra a contar; la flecha despliega quién contó; «Cerrar»
+            // (para todos) es un botón aparte, fuera de la zona que entra al área, y siempre pide confirmación.
             html += '<p class="if-seccion">Áreas</p>';
             html += '<div class="if-areas if-areas--compacto">';
-            AREAS_CONTEO.forEach(area => {
-                const isCompleta = statusRef[area] === 'completada';
-                const tieneUnlock = !isAdmin() && Object.keys(myAuditoriaUnlocks)
-                    .some(k => k.endsWith('__' + area) && !myAuditoriaUnlocks[k].used);
-                html += '<div class="if-area">';
-                html += '<div class="audit-area-card' + (isCompleta ? ' completada' : '') + '"'
-                      + ' onclick="auditoriaEntrarArea(\'' + jsArg(area) + '\')"'
-                      + ' data-activar-teclado'
-                      + ' role="button" tabindex="0" aria-label="Entrar a ' + escapeHtml(areasAuditoria[area]) + '">';
-                html += '<div class="audit-area-icon"><i class="' + areasAuditoriaFA[area] + '" style="font-size:1.05rem;color:' + (isCompleta ? 'var(--green)' : 'var(--accent)') + ';"></i></div>';
-                html += '<div class="audit-area-info">';
-                html += '<div class="audit-area-name">' + escapeHtml(areasAuditoria[area]) + '</div>';
-                html += '<div class="audit-area-status ' + (isCompleta ? 'completada' : 'pendiente') + '">';
-                html += isCompleta
-                    ? '<svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg> Completada'
-                    : '<span style="width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block;"></span> Pendiente';
-                html += '</div>';
-                var accionArea = '';
-                if (isCompleta) {
-                    // FASE 2B — auditoriaConteo es el agregado de TODAS las
-                    // personas; myAuditoriaConteo es el propio.
-                    const conteoRef = puedeVerConteosAjenos() ? auditoriaConteo : myAuditoriaConteo;
-                    const totalProductos = products.filter(p => conteoRef[p.id] && conteoRef[p.id][area] &&
-                        (conteoRef[p.id][area].enteras > 0 || (conteoRef[p.id][area].abiertas || []).some(a => a > 0))).length;
-                    html += '<div class="if-area__detalle">' + totalProductos + ' con cantidad';
-                    // D — según el permiso, no según isAdmin(): el mismo
-                    // criterio que aplica reabrirArea().
-                    if (hasPermission('inventory.reopenArea')) {
-                        accionArea = '<button type="button" class="bt bt--secundario" onclick="reabrirArea(\'' + jsArg(area) + '\')" aria-label="Reabrir ' + escapeHtml(areasAuditoria[area]) + '"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Reabrir</button>';
-                    } else if (tieneUnlock) {
-                        html += ' · <span style="color:var(--amber);font-weight:700;"><i class="fa-solid fa-unlock" aria-hidden="true"></i> Corrección habilitada</span>';
-                    } else {
-                        html += ' · <span style="color:var(--green);font-weight:700;"><i class="fa-solid fa-lock" aria-hidden="true"></i> Bloqueada</span>';
-                    }
-                    html += '</div>';
-                } else if (hasPermission('inventory.closeOther')) {
-                    // FASE 2A — cerrar el área para TODAS las personas es una
-                    // acción visible y propia, no un efecto de "finalizar".
-                    accionArea = '<button type="button" class="bt bt--secundario" onclick="auditoriaCerrarArea(\'' + jsArg(area) + '\')"><i class="fa-solid fa-lock" aria-hidden="true"></i> Cerrar área para todos</button>';
-                }
-                html += '</div>';
-                html += '<svg class="audit-area-arrow" width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 18l6-6-6-6"/></svg>';
-                html += '</div>';
-                html += accionArea;
-                html += '</div>';
-            });
+            AREAS_CONTEO.forEach(area => { html += _ifAreaHtml(area, statusRef); });
             html += '</div>';
 
             // ── Exportar (rol-específico) ────────────────────────────────────
@@ -2132,15 +2082,6 @@
                     html += '<p class="bt-nota">Exporta únicamente tu conteo personal de las ' + AREAS_CONTEO.length + ' áreas</p>';
                 }
                 html += '</div>';
-            } else {
-                const faltantes = AREAS_CONTEO
-                    .filter(a => statusRef[a] !== 'completada')
-                    .map(a => areasAuditoria[a]).join(', ');
-                // v5.28 — compacto: el mismo aviso en una tarjeta de una o dos líneas.
-                html += '<div class="if-card if-card--nota">';
-                html += '<p class="if-nota__txt"><i class="fa-solid fa-hourglass" aria-hidden="true"></i> El botón de exportación aparecerá cuando completes todas las áreas.</p>';
-                html += '<p class="if-nota__txt">Pendiente: <strong>' + faltantes + '</strong></p>';
-                html += '</div>';
             }
 
             // ── 5. Zona de peligro, al final ─────────────────────────────────
@@ -2163,27 +2104,13 @@
             return 'hace ' + Math.floor(diff / 3600) + ' h';
         }
 
-        /**
-         * Panel admin: tabla en TIEMPO REAL de todos los usuarios con sus conteos.
-         *
-         * Mejoras vs versión anterior:
-         *  • Muestra contador de productos contados incluso para áreas "Pendiente"
-         *    (el Firestore onSnapshot ya alimenta allUsersAuditoria en tiempo real)
-         *  • Dot verde pulsante "● EN VIVO" cuando hay usuarios contando
-         *  • Badge animado "CONTANDO…" con número de productos en curso
-         *  • Timestamp relativo ("hace 5 s") por usuario
-         *  • Borde verde en tarjetas de usuarios activos
-         *  • Total de botellas enteras + abiertas por área (no solo número de productos)
-         */
         // ═════════════════════════════════════════════════════════════
-        //  v5.56 — «CONTEOS POR USUARIO», COMPACTO
-        //  Pedido de Eduardo (21-nov-2026): «solo la información importante, más compacto». Antes cada persona ocupaba una
-        //  tarjeta con tres renglones por área (nombre, estado, «184 prods · 2843.555 ent · 5685.98 ab») y los botones de
-        //  cada área. Ahora cada persona es UN renglón: quién, cuántas áreas lleva (2/3), hace cuánto movió algo y una
-        //  píldora por área —✓ finalizada, ● contando, – sin iniciar— con cuántos productos lleva. Las acciones de
-        //  administración (Ver, Habilitar, Reabrir) siguen, pero solo se despliegan al tocar la flecha de esa persona.
+        //  v5.90 — ÁREAS COMPACTAS (pedido de Eduardo, 28-dic-2026)
+        //  Lo primero: área, cuántas personas contaron y hace cuánto se movió algo. Al desplegar: cada persona con su
+        //  estado, sus productos y las acciones de administración (Ver, Habilitar, Reabrir) de quien ya finalizó.
+        //  Reemplaza el panel «Conteos por usuario». Solo ve personas quien puede ver conteos ajenos.
         // ═════════════════════════════════════════════════════════════
-        var _ucAbierto = {};   // uid → true: persona con sus acciones desplegadas (sobrevive a los repintados en vivo)
+        var _ifAreaAbierta = {};   // área → true: desplegada (sobrevive a los repintados en vivo)
 
         function _ucProductos(u, area) {
             return Object.keys(u.conteo || {}).filter(function(pid) {
@@ -2196,81 +2123,91 @@
             if (u.status && u.status[area] === 'completada') return 'ok';
             return _ucProductos(u, area) > 0 ? 'cont' : 'nada';
         }
-        function _ucAbreviarArea(nombre) {
-            var n = String(nombre || '').replace(/^Barra\s+/i, 'B. ').replace(/Restaurante/i, 'Rest.');
-            return n.length > 14 ? n.slice(0, 13) + '.' : n;
-        }
         function _ucNombre(u) {
             var e = String(u.email || u.uid || '?');
             return e.indexOf('@') > 0 ? e.slice(0, e.indexOf('@')) : e;
         }
+        function _ifPlural(n, palabra) { return n + ' ' + palabra + (n === 1 ? '' : 's'); }
 
-        function _renderAdminUsersPanel() {
-            const users = Object.values(allUsersAuditoria);
-            if (users.length === 0) return '';
-            const AREAS = AREAS_CONTEO;
-            const hayAlguienContando = users.some(function(u) { return AREAS.some(function(a) { return _ucEstadoArea(u, a) === 'cont'; }); });
-
-            let html = '<div class="if-card if-card--usuarios">';
-            html += '<div class="uc-cab"><p class="uc-tit"><i class="fa-solid fa-users" aria-hidden="true"></i> Conteos por usuario <span class="uc-n">' + users.length + '</span></p>';
-            if (hayAlguienContando) html += '<span class="uc-vivo"><span class="audit-live-dot" aria-hidden="true"></span>EN VIVO</span>';
-            html += '</div>';
-
-            users.forEach(function(u) {
-                const estados = AREAS.map(function(a) { return _ucEstadoArea(u, a); });
-                const hechas = estados.filter(function(e) { return e === 'ok'; }).length;
-                const contando = estados.indexOf('cont') !== -1;
-                const relTime = u.updatedAt ? _adminRelTime(u.updatedAt) : '';
-                const abierto = !!_ucAbierto[u.uid] && hechas > 0;
-
-                html += '<div class="uc-fila' + (contando ? ' uc-fila--vivo' : '') + '">';
-                html += '<div class="uc-fila__cab"><span class="uc-nom" title="' + escapeHtml(u.email || '') + '"><i class="fa-solid fa-user" aria-hidden="true"></i> ' + escapeHtml(_ucNombre(u)) + '</span>'
-                      + (relTime ? '<span class="uc-hace">' + escapeHtml(relTime) + '</span>' : '')
-                      + '<span class="uc-prog' + (hechas === AREAS.length ? ' uc-prog--ok' : '') + '">' + hechas + '/' + AREAS.length + '</span>';
-                if (hechas > 0) {
-                    html += '<button type="button" class="uc-mas" data-uc-toggle="' + escapeHtml(String(u.uid)) + '" aria-expanded="' + (abierto ? 'true' : 'false') + '"'
-                          + ' aria-label="Acciones de ' + escapeHtml(_ucNombre(u)) + '"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>';
+        function _ifAreaUsuarioHtml(u, area) {
+            var e = _ucEstadoArea(u, area);
+            var hace = u.updatedAt ? _adminRelTime(u.updatedAt) : '';
+            var h = '<div class="if-usr"><div class="if-usr__txt"><b title="' + escapeHtml(u.email || '') + '">' + escapeHtml(_ucNombre(u)) + '</b>'
+                  + '<span>' + (e === 'ok' ? 'Finalizó' : '<span class="audit-counting-badge__punto" aria-hidden="true"></span> Contando') + ' · ' + _ifPlural(_ucProductos(u, area), 'producto')
+                  + (hace ? ' · ' + escapeHtml(hace) : '') + '</span></div>';
+            if (e === 'ok') {
+                h += '<div class="if-acc-usuario">'
+                   + '<button type="button" class="bt bt--secundario" onclick="adminVerConteoUsuario(\'' + jsArg(u.uid) + '\',\'' + jsArg(area) + '\')"><i class="fa-solid fa-eye" aria-hidden="true"></i> Ver</button>'
+                   + '<button type="button" class="bt bt--secundario" onclick="adminUnlockAreaUsuario(\'' + jsArg(u.uid) + '\',\'' + jsArg(area) + '\')"><i class="fa-solid fa-unlock" aria-hidden="true"></i> Habilitar</button>';
+                if (hasPermission('inventory.reopenArea') && _inventarioActivo && _inventarioActivo.estado === 'SINCRONIZADO') {
+                    h += '<button type="button" class="bt bt--secundario" onclick="reabrirAlmacenAdmin(\'' + jsArg(u.uid) + '\',\'' + jsArg(area) + '\')"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Reabrir</button>';
                 }
-                html += '</div>';
-                html += '<div class="uc-pildoras">';
-                AREAS.forEach(function(area, i) {
-                    var e = estados[i], n = _ucProductos(u, area);
-                    var nomC = _ucAbreviarArea(areasAuditoria[area]);
-                    // Icono: check real (fa-check) si finalizó, el punto que late de «CONTANDO» si está contando, un guion si no empezó.
-                    var ico = e === 'ok' ? '<i class="fa-solid fa-check" aria-hidden="true"></i>'
-                            : (e === 'cont' ? '<span class="audit-counting-badge__punto" aria-hidden="true"></span>' : '–');
-                    html += '<span class="uc-pil uc-pil--' + e + '" title="' + escapeHtml(areasAuditoria[area]) + ': '
-                          + (e === 'ok' ? 'finalizada' : (e === 'cont' ? 'contando' : 'sin iniciar')) + '">'
-                          + '<span class="uc-pil__ico" aria-hidden="true">' + ico + '</span>'
-                          + '<span class="uc-pil__nom">' + escapeHtml(nomC) + '</span>'
-                          + (n > 0 ? '<b class="uc-pil__n">' + n + '</b>' : '') + '</span>';
-                });
-                html += '</div>';
-
-                // Acciones de administración: solo de las áreas finalizadas, y solo desplegadas.
-                if (abierto) {
-                    AREAS.forEach(function(area, i) {
-                        if (estados[i] !== 'ok') return;
-                        html += '<div class="uc-acc"><span class="uc-acc__area">' + escapeHtml(areasAuditoria[area]) + '</span><div class="if-acc-usuario">'
-                              + '<button type="button" class="bt bt--secundario" onclick="adminVerConteoUsuario(\'' + jsArg(u.uid) + '\',\'' + jsArg(area) + '\')"><i class="fa-solid fa-eye" aria-hidden="true"></i> Ver</button>'
-                              + '<button type="button" class="bt bt--secundario" onclick="adminUnlockAreaUsuario(\'' + jsArg(u.uid) + '\',\'' + jsArg(area) + '\')"><i class="fa-solid fa-unlock" aria-hidden="true"></i> Habilitar</button>';
-                        if (hasPermission('inventory.reopenArea') && _inventarioActivo && _inventarioActivo.estado === 'SINCRONIZADO') {
-                            html += '<button type="button" class="bt bt--secundario" onclick="reabrirAlmacenAdmin(\'' + jsArg(u.uid) + '\',\'' + jsArg(area) + '\')"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Reabrir</button>';
-                        }
-                        html += '</div></div>';
-                    });
-                }
-                html += '</div>';
-            });
-            html += '</div>';
-            return html;
+                h += '</div>';
+            }
+            return h + '</div>';
         }
-        // Desplegar / plegar las acciones de una persona (sin repintar toda la pantalla de golpe: se repinta la pestaña).
+
+        function _ifAreaHtml(area, statusRef) {
+            var isCompleta = statusRef[area] === 'completada';
+            var tieneUnlock = !isAdmin() && Object.keys(myAuditoriaUnlocks)
+                .some(k => k.endsWith('__' + area) && !myAuditoriaUnlocks[k].used);
+            var verOtros = puedeVerConteosAjenos();
+            var personas = !verOtros ? [] : Object.values(allUsersAuditoria).filter(function(u) { return _ucEstadoArea(u, area) !== 'nada'; });
+            var ultimo = personas.reduce(function(m, u) { return Math.max(m, u.updatedAt || 0); }, 0);
+            var abierta = !!_ifAreaAbierta[area] && personas.length > 0;
+            var partes = [];
+            if (isCompleta) partes.push('Completada');
+            if (verOtros) {
+                if (personas.length) partes.push(_ifPlural(personas.length, 'usuario'));
+                else if (!isCompleta) partes.push('Sin conteo');
+                if (ultimo) partes.push(_adminRelTime(ultimo));
+            } else if (!isCompleta) {
+                partes.push('Pendiente');
+            }
+
+            var accionArea = '';
+            var detalle = '';
+            if (isCompleta) {
+                // FASE 2B — auditoriaConteo es el agregado de TODAS las personas; myAuditoriaConteo es el propio.
+                const conteoRef = verOtros ? auditoriaConteo : myAuditoriaConteo;
+                const totalProductos = products.filter(p => conteoRef[p.id] && conteoRef[p.id][area] &&
+                    (conteoRef[p.id][area].enteras > 0 || (conteoRef[p.id][area].abiertas || []).some(a => a > 0))).length;
+                detalle = totalProductos + ' con cantidad';
+                // D — según el permiso, no según isAdmin(): el mismo criterio que aplica reabrirArea().
+                if (hasPermission('inventory.reopenArea')) {
+                    accionArea = '<button type="button" class="bt bt--secundario if-area__accion" onclick="reabrirArea(\'' + jsArg(area) + '\')" aria-label="Reabrir ' + escapeHtml(areasAuditoria[area]) + '"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Reabrir</button>';
+                } else if (tieneUnlock) {
+                    detalle += ' · <span style="color:var(--amber);font-weight:700;"><i class="fa-solid fa-unlock" aria-hidden="true"></i> Corrección habilitada</span>';
+                } else {
+                    detalle += ' · <span style="color:var(--green);font-weight:700;"><i class="fa-solid fa-lock" aria-hidden="true"></i> Bloqueada</span>';
+                }
+            } else if (hasPermission('inventory.closeOther')) {
+                // FASE 2A — cerrar el área para TODAS las personas es una acción visible y propia.
+                accionArea = '<button type="button" class="bt bt--secundario if-area__accion if-area__cerrar" onclick="auditoriaCerrarArea(\'' + jsArg(area) + '\')" aria-label="Cerrar ' + escapeHtml(areasAuditoria[area]) + ' para todos" title="Cerrar para todos"><i class="fa-solid fa-lock" aria-hidden="true"></i> Cerrar</button>';
+            }
+
+            var h = '<div class="if-area"><div class="if-area__fila">';
+            h += '<div class="audit-area-card' + (isCompleta ? ' completada' : '') + '"'
+               + ' onclick="auditoriaEntrarArea(\'' + jsArg(area) + '\')"'
+               + ' data-activar-teclado role="button" tabindex="0" aria-label="Entrar a ' + escapeHtml(areasAuditoria[area]) + '">';
+            h += '<span class="if-area__punto' + (isCompleta ? ' if-area__punto--ok' : (personas.length ? ' if-area__punto--cont' : '')) + '" aria-hidden="true"></span>';
+            h += '<div class="audit-area-info"><div class="audit-area-name">' + escapeHtml(areasAuditoria[area]) + '</div>';
+            h += '<div class="audit-area-status ' + (isCompleta ? 'completada' : 'pendiente') + '">' + escapeHtml(partes.join(' · ')) + '</div>';
+            if (detalle) h += '<div class="if-area__detalle">' + detalle + '</div>';
+            h += '</div></div>';
+            if (personas.length) {
+                h += '<button type="button" class="if-area__mas" data-if-area="' + escapeHtml(String(area)) + '" aria-expanded="' + (abierta ? 'true' : 'false') + '"'
+                   + ' aria-label="Quién contó en ' + escapeHtml(areasAuditoria[area]) + '"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>';
+            }
+            h += accionArea + '</div>';
+            if (abierta) h += '<div class="if-area__usuarios">' + personas.map(function(u) { return _ifAreaUsuarioHtml(u, area); }).join('') + '</div>';
+            return h + '</div>';
+        }
         document.addEventListener('click', function(e) {
-            var b = e.target && e.target.closest ? e.target.closest('[data-uc-toggle]') : null;
+            var b = e.target && e.target.closest ? e.target.closest('[data-if-area]') : null;
             if (!b) return;
-            var uid = b.getAttribute('data-uc-toggle');
-            _ucAbierto[uid] = !_ucAbierto[uid];
+            var area = b.getAttribute('data-if-area');
+            _ifAreaAbierta[area] = !_ifAreaAbierta[area];
             renderTab();
         });
 

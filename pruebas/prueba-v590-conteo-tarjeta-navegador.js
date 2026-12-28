@@ -102,6 +102,8 @@ const MONTAR = () => {
   chk('Cerrado sin contabilizar: el aviso de siguiente paso se ve aun plegada', await visible('.if-card .pm-paso'));
   await foto('4-cerrado');
 
+  chk('Los filtros empiezan plegados detrás del botón «Filtros»', await p.locator('.if-filtros').count() === 0);
+  await p.locator('[data-if-filtros-ver]').click();
   await p.selectOption('[data-if-filtro="estado"]', 'contabilizado'); await p.waitForTimeout(300);
   let r = await p.locator('[data-if-resultado]').allInnerTexts();
   chk('Filtro Contabilizado: solo el #1007', r.length === 1 && /#1007/.test(r[0]), r.join('~'));
@@ -119,14 +121,14 @@ const MONTAR = () => {
 
   await p.evaluate(() => { window.__store.inv['inv-1010'] = Object.assign({}, window.__store.inv['inv-1008'], { inventoryId: 'inv-1010', numero: 1010, estado: 'SINCRONIZADO', fechaCierre: null }); });
   await ver('inv-1010'); await p.waitForTimeout(200);
-  chk('Abierto: empieza DESPLEGADO, con avance y sin botón «Nuevo inventario»', await p.locator('.if-nuevo').count() === 0 && await visible('.if-datos') && await visible('.if-avance'));
+  chk('Abierto: empieza PLEGADO, con el avance de áreas y sin botón «Nuevo inventario»', await p.locator('.if-nuevo').count() === 0 && !await visible('.if-datos') && await visible('.if-avance-areas'));
   await foto('6-abierto-desplegada');
   await p.locator('[data-if-detalle]').click();
-  chk('Abierto plegado a mano: muestra «N / M contados»', await visible('.if-resumen') && !await visible('.if-datos'));
+  chk('Abierto desplegado a mano: datos y artículos contados', await visible('.if-datos') && await visible('.if-avance'));
   await foto('7-abierto-plegada');
 
   await p.evaluate(() => { currentUserRole = 'bartender'; _authzState.permissions = new Set(['inventory.read']); }); await ver('inv-1008');
-  chk('Sin permisos: ni «Nuevo inventario», ni ⋮, ni filtros', await p.locator('.if-nuevo, [data-if-menu], .if-filtros').count() === 0);
+  chk('Sin permisos: ni «Nuevo inventario», ni ⋮, ni filtros', await p.locator('.if-nuevo, [data-if-menu], .if-filtros, [data-if-filtros-ver]').count() === 0);
   chk('Sin desborde horizontal a 390 px', await ancho() <= 390);
   await p.setViewportSize({ width: 320, height: 700 }); await p.evaluate(() => { currentUserRole = 'admin'; _authzState.permissions = new Set(['*']); renderTab(); });
   chk('Sin desborde horizontal a 320 px', await ancho() <= 320, String(await ancho()));

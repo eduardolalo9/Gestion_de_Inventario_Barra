@@ -97,13 +97,14 @@ const MONTAR = () => {
   chk('Tocar fuera del menú también lo cierra', !(await visible('[data-if-accion="anular_abierto"]')));
 
   // ═══ 2 · Quién ve el menú ═══
-  const sinMenu = async (prep, restaurar) => { await p.evaluate(prep); await p.evaluate(() => renderTab()); await p.waitForTimeout(120); const n = await p.locator('[data-if-menu]').count(); await p.evaluate(restaurar || (() => { currentUserRole = 'admin'; _authzState.permissions = new Set(['*']); _auditoriaSessionId = 'inv-open'; window.__ir('inv-open'); })); return n; };
-  chk('★ Sin ser administrador no hay menú', await sinMenu(() => { currentUserRole = 'user'; _authzState.permissions = new Set(['inventory.viewAll', 'inventory.export']); }) === 0);
-  chk('Sin el permiso de cerrar el inventario (inventory.closeGlobal) no hay menú en uno abierto', await sinMenu(() => { _authzState.permissions = new Set(['inventory.viewAll']); }) === 0);
+  // v5.90 — el ⋮ también lleva «Exportar / Compartir»: lo que se restringe es la opción de anular
+  const sinMenu = async (prep, restaurar) => { await p.evaluate(prep); await p.evaluate(() => renderTab()); await p.waitForTimeout(120); const n = await p.locator('[data-if-accion="anular_abierto"]').count(); await p.evaluate(restaurar || (() => { currentUserRole = 'admin'; _authzState.permissions = new Set(['*']); _auditoriaSessionId = 'inv-open'; window.__ir('inv-open'); })); return n; };
+  chk('★ Sin ser administrador el menú no ofrece anular', await sinMenu(() => { currentUserRole = 'user'; _authzState.permissions = new Set(['inventory.viewAll', 'inventory.export']); }) === 0);
+  chk('Sin el permiso de cerrar el inventario (inventory.closeGlobal) el menú no ofrece anular uno abierto', await sinMenu(() => { _authzState.permissions = new Set(['inventory.viewAll']); }) === 0);
   await p.evaluate(() => { window.__ir('inv-cont'); }); await p.locator('[data-if-menu]').click();
   chk('★ v5.90: el menú de un CONTABILIZADO solo descarga y comparte (no se anula: es el stock inicial)', (await p.locator('[data-if-accion]').allInnerTexts()).map(t => t.trim()).join('|') === 'Descargar|Compartir');
   await p.keyboard.press('Escape'); await p.evaluate(() => { window.__ir('inv-open'); });
-  chk('Un inventario abierto de una versión anterior (huérfano) no tiene menú: se cierra como abandonado', await sinMenu(() => { _auditoriaSessionId = 'otra-sesion'; }) === 0);
+  chk('Un inventario abierto de una versión anterior (huérfano) no ofrece anular: se cierra como abandonado', await sinMenu(() => { _auditoriaSessionId = 'otra-sesion'; }) === 0);
   chk('(preparación) con todo en orden el menú vuelve', await p.locator('[data-if-menu]').count() === 1);
 
   // ═══ 3 · Anular el inventario ABIERTO ═══
@@ -163,36 +164,26 @@ const MONTAR = () => {
   await p.evaluate(() => { window.__store.inv['inv-open'] = { inventoryId: 'inv-open', numero: 1008, estado: 'SINCRONIZADO', fechaCreacion: Date.now() - 86400000, creadoPorNombre: 'Eduardo', warehousesSnapshot: ['almacen', 'barra1', 'barra2'] }; window.__ir('inv-open'); });
   await p.waitForTimeout(300);
   await p.evaluate(() => document.getElementById('toast').classList.add('hidden'));
-  const panel = p.locator('.if-card--usuarios');
-  const pb = await panel.boundingBox();
-  chk('★ El panel con 3 personas es compacto: mide menos de 300 px (antes ≈ 600 px)', pb && pb.height < 300, JSON.stringify(pb));
-  chk('Cabe en 390 px sin desbordar', await p.evaluate(() => { const e = document.querySelector('.if-card--usuarios'); const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= 390 && document.documentElement.scrollWidth <= 390 && [...e.querySelectorAll('*')].every(x => x.getBoundingClientRect().right <= 391); }));
-  const filas = await panel.locator('.uc-fila').count();
-  chk('Una fila por persona (3) con su nombre corto (lo de antes de la @) y el correo completo al mantener pulsado', filas === 3 && (await panel.locator('.uc-nom').allInnerTexts()).map(t => t.trim()).join('|') === 'admin2|eduardo_lucio_96|bartender' && /@gmail\.com/.test(await panel.locator('.uc-nom').first().getAttribute('title')));
-  chk('Cada fila mide ≤ 80 px (una línea de nombre y una de píldoras)', await p.evaluate(() => [...document.querySelectorAll('.uc-fila')].every(f => f.getBoundingClientRect().height <= 80)));
-  chk('★ Muestra el avance (1/3) y una píldora por área con su estado: ✓ finalizada, punto que late = contando, – sin iniciar, y cuántos productos', await p.evaluate(() => {
-    const f = document.querySelectorAll('.uc-fila')[0];
-    const pil = [...f.querySelectorAll('.uc-pil')].map(e => e.className.replace('uc-pil uc-pil--', '') + ':' + (e.querySelector('.uc-pil__ico .fa-check') ? 'check' : (e.querySelector('.uc-pil__ico .audit-counting-badge__punto') ? 'punto' : e.querySelector('.uc-pil__ico').textContent)) + ' ' + e.querySelector('.uc-pil__nom').textContent + (e.querySelector('.uc-pil__n') ? ' ' + e.querySelector('.uc-pil__n').textContent : ''));
-    return /^1\/3$/.test(f.querySelector('.uc-prog').textContent.trim()) && pil.length === 3 && /^ok:check Almacén 2$/.test(pil[0]) && /^nada:– B\. Rest\.$/.test(pil[1]) && /^cont:punto B\. Bar 1$/.test(pil[2]);
-  }));
-  chk('★ Ya no muestra lo que sobraba: «Sin iniciar», «prods», «ent», «ab» ni la lista de áreas por persona', await p.evaluate(() => { const t = document.querySelector('.if-card--usuarios').innerText; return !/Sin iniciar|prods?\b| ent\b| ab\b|Finalizado|CONTANDO/.test(t); }));
-  chk('Muestra «EN VIVO» (hay quien está contando) y el «hace …» de cada persona', /EN VIVO/.test(await panel.innerText()) && (await panel.locator('.uc-hace').count()) === 3);
-  chk('Solo quien tiene un área finalizada tiene la flecha para desplegar acciones (1 de 3)', await panel.locator('[data-uc-toggle]').count() === 1);
-  chk('Las acciones (Ver / Habilitar / Reabrir) NO se ven hasta desplegar', await panel.locator('.uc-acc').count() === 0 && await panel.locator('text=Habilitar').count() === 0);
-  if (CAPTURAS) await panel.screenshot({ path: path.join(CAPTURAS, 'usuarios-compacto-390.png') });
+  const areas = p.locator('.if-areas--compacto .if-area');
+  const alm = areas.nth(0);
+  const flecha = alm.locator('[data-if-area]');
+  chk('★ Cada área es una fila compacta (≤ 90 px) dentro de 390 px', await p.evaluate(() => [...document.querySelectorAll('.if-areas--compacto .if-area__fila')].every(f => f.getBoundingClientRect().height <= 90) && document.documentElement.scrollWidth <= 390));
+  chk('La fila dice cuántas personas contaron y hace cuánto', /usuarios?/.test(await alm.innerText()) && /hace|justo ahora/.test(await alm.innerText()), await alm.innerText());
+  chk('Las personas y sus acciones NO se ven hasta desplegar', await p.locator('.if-usr').count() === 0 && await p.locator('.if-areas >> text=Habilitar').count() === 0);
+  await flecha.click(); await p.waitForTimeout(200);
+  const acc = alm.locator('.if-usr .if-acc-usuario');
+  chk('★ Al desplegar, quien finalizó tiene Ver y Habilitar (≥ 44 px)', await acc.count() === 1 && await acc.locator('.bt').count() >= 2 && await p.evaluate(() => [...document.querySelectorAll('.if-usr .bt')].every(b => b.getBoundingClientRect().height >= 44)));
+  chk('Cada persona con su nombre corto y sus productos', /admin2/.test(await alm.innerText()) && /2 productos/.test(await alm.innerText()), await alm.innerText());
+  if (CAPTURAS) await p.locator('.if-areas--compacto').screenshot({ path: path.join(CAPTURAS, 'areas-desplegada-390.png') });
   await p.evaluate(() => { window.__acc = []; window.adminVerConteoUsuario = (u, a) => window.__acc.push(['ver', u, a]); window.adminUnlockAreaUsuario = (u, a) => window.__acc.push(['unlock', u, a]); });
-  await panel.locator('[data-uc-toggle]').click(); await p.waitForTimeout(200);
-  chk('★ Al desplegar aparecen las acciones del área finalizada (Almacén): Ver y Habilitar, ≥ 44 px', await panel.locator('.uc-acc').count() === 1 && /Almacén/.test(await panel.locator('.uc-acc__area').innerText())
-      && await panel.locator('.uc-acc .bt').count() >= 2 && await p.evaluate(() => [...document.querySelectorAll('.uc-acc .bt')].every(b => b.getBoundingClientRect().height >= 44)));
-  if (CAPTURAS) await panel.screenshot({ path: path.join(CAPTURAS, 'usuarios-desplegado-390.png') });
-  await panel.locator('.uc-acc .bt', { hasText: 'Ver' }).click(); await panel.locator('.uc-acc .bt', { hasText: 'Habilitar' }).click(); await p.waitForTimeout(150);
-  chk('★ Los botones siguen funcionando: llaman a adminVerConteoUsuario y adminUnlockAreaUsuario con la persona y el área correctas', JSON.stringify(await p.evaluate(() => window.__acc)) === JSON.stringify([['ver', 'u1', 'almacen'], ['unlock', 'u1', 'almacen']]));
+  await acc.locator('.bt', { hasText: 'Ver' }).click(); await acc.locator('.bt', { hasText: 'Habilitar' }).click(); await p.waitForTimeout(150);
+  chk('★ Los botones llaman a adminVerConteoUsuario y adminUnlockAreaUsuario con la persona y el área correctas', JSON.stringify(await p.evaluate(() => window.__acc)) === JSON.stringify([['ver', 'u1', 'almacen'], ['unlock', 'u1', 'almacen']]), JSON.stringify(await p.evaluate(() => window.__acc)));
   await p.evaluate(() => renderTab()); await p.waitForTimeout(150);
-  chk('Un repintado en vivo mantiene desplegada a esa persona', await panel.locator('.uc-acc').count() === 1 && await panel.locator('[data-uc-toggle]').getAttribute('aria-expanded') === 'true');
-  await panel.locator('[data-uc-toggle]').click(); await p.waitForTimeout(150);
-  chk('Tocar la flecha otra vez las oculta', await panel.locator('.uc-acc').count() === 0);
+  chk('Un repintado en vivo mantiene el área desplegada', await p.locator('.if-usr').count() > 0 && await flecha.getAttribute('aria-expanded') === 'true');
+  await flecha.click(); await p.waitForTimeout(150);
+  chk('Tocar la flecha otra vez las oculta', await p.locator('.if-usr').count() === 0);
   await p.evaluate(() => { allUsersAuditoria = {}; renderTab(); }); await p.waitForTimeout(150);
-  chk('Sin personas contando el panel no aparece', await p.locator('.if-card--usuarios').count() === 0);
+  chk('Sin personas contando no hay flechas', await p.locator('[data-if-area]').count() === 0);
 
   chk('Sin errores de JavaScript en toda la prueba', errs.length === 0, errs.join(' | '));
   chk('Sin violaciones de CSP', viol.length === 0, viol.join(' | '));

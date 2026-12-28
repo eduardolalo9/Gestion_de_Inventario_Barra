@@ -59,7 +59,7 @@ chk('sw.js precalienta js/93-ventas.js con APP_VERSION (la app recibe el cambio 
 
 // ── Presupuesto de CSS ──
 const css = fs.readdirSync(path.join(RAIZ, 'css')).filter(f => f.endsWith('.css')).reduce((a, f) => a + fs.statSync(path.join(RAIZ, 'css', f)).size, 0);
-chk('★ Presupuesto de CSS 404,350 B (v5.85: 402,838 B; v5.90 añade la tarjeta plegable y los filtros de Conteo)', css <= 404350, css);
+chk('★ Presupuesto de CSS 407,242 B (v5.85: 402,838 B; v5.90 añade la tarjeta plegable y los filtros de Conteo)', css <= 407242, css);
 
 // ── Registro en los runners ──
 chk('Las pruebas v5.85 están registradas en todas-locales.js y todas-navegador.js', /prueba-v585-ventas-dia\.js/.test(locales) && /prueba-v585-ventas-dia-navegador\.js/.test(nav));

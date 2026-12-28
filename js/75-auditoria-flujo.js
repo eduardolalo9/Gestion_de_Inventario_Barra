@@ -155,7 +155,7 @@
                 return;
             }
             showConfirm(
-                '¿Cerrar el área ' + nombreArea + ' para TODAS las personas?\n\n' +
+                '¿Cerrar ' + nombreArea + ' para todos los usuarios?\n\n' +
                 'Nadie podrá seguir capturando en esta área hasta que se reabra. ' +
                 'Los conteos ya guardados no se modifican.\n\n¿Continuar?',
                 async function() {

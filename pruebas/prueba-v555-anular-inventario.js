@@ -54,7 +54,7 @@ chk('El motivo se escapa al pintarlo (escapeHtml) y el texto del número no se i
 
 // ═══ 4 · Pantalla ═══
 const c85 = sinComentarios(f85);
-chk('★ v5.90: «Descargar» y «Compartir» viven en el menú ⋮ de todo inventario que ya no está abierto (contabilizado, por contabilizar, cerrado y anulado)', /function _ifMenuPuedeExportar\(inv\)[\s\S]*?!inventarioAbierto\(inv\)[\s\S]*?conteoExportAplicable/.test(c85) && /_ifMenuItem\('descargar'/.test(c85) && /_ifMenuItem\('compartir'/.test(c85));
+chk('★ v5.90: «Descargar» y «Compartir» viven en el menú ⋮ del inventario, abierto o no (contabilizado, por contabilizar, cerrado y anulado)', /function _ifMenuPuedeExportar\(inv\)[\s\S]*?inventarioAbierto\(inv\)\) return conteoExportAplicable\(\)[\s\S]*?conteoExportAplicable\(\{/.test(c85) && /_ifMenuItem\('descargar'/.test(c85) && /_ifMenuItem\('compartir'/.test(c85));
 chk('«Anular inventario» (menú ⋮, v5.56) solo se ofrece a administración y, en un cerrado, con inventarioAnulable()', /function _ifMenuAccionDe\(inv\)[\s\S]*?isAdmin\(\)[\s\S]*?inventarioAnulable\(inv\)/.test(c85));
 chk('El Historial oculta los anulados y solo administración puede mostrarlos', /if \(!\(isAdmin\(\) && _historialMostrarAnulados\)\)/.test(c85) && /historialAlternarAnulados/.test(c85));
 chk('El detalle de un contabilizado no ofrece anular (la condición exige estado CERRADO)', /isAdmin\(\) && inventarioAnulable\(meta\)/.test(c85));

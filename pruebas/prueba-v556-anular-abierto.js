@@ -27,10 +27,10 @@ chk('Escape y tocar fuera lo cierran; el estado sobrevive a los repintados en vi
 chk('La tarjeta «Siguiente paso» ya no repite el botón «Anular inventario» (lo sustituye el menú)', !/btnAnular/.test(f85));
 
 // Panel compacto
-const fPan = f85.slice(f85.indexOf('function _renderAdminUsersPanel()'), f85.indexOf("e.target.closest('[data-uc-toggle]')"));
-chk('★ El panel sigue siendo una if-card (if-card--usuarios) y una fila por persona (uc-fila)', /<div class="if-card if-card--usuarios">/.test(fPan) && /class="uc-fila/.test(fPan));
+const fPan = f85.slice(f85.indexOf('var _ifAreaAbierta'), f85.indexOf("e.target.closest('[data-if-area]')"));
+chk('★ v5.90: las personas se ven dentro de su área (una fila por persona, if-usr)', /class="if-usr"/.test(fPan) && /class="if-area__usuarios"/.test(fPan));
 chk('★ Ya no pinta lo que sobraba: ni «Sin iniciar», ni «prods», ni totales «ent/ab», ni una fila por área', !/Sin iniciar|' prod'|' ent'|' ab'|audit-area-row|totalEnteras|totalAbiertas/.test(fPan.replace(/'sin iniciar'/g, '')));
-chk('★ Conserva las acciones de administración (Ver, Habilitar, Reabrir) con los mismos manejadores y permisos, solo al desplegar', /adminVerConteoUsuario/.test(fPan) && /adminUnlockAreaUsuario/.test(fPan) && /reabrirAlmacenAdmin/.test(fPan) && /hasPermission\('inventory\.reopenArea'\)/.test(fPan) && /if \(abierto\)/.test(fPan));
+chk('★ Conserva las acciones de administración (Ver, Habilitar, Reabrir) con los mismos manejadores y permisos, solo al desplegar', /adminVerConteoUsuario/.test(fPan) && /adminUnlockAreaUsuario/.test(fPan) && /reabrirAlmacenAdmin/.test(fPan) && /hasPermission\('inventory\.reopenArea'\)/.test(fPan) && /if \(abierta\)/.test(fPan));
 chk('Todo dato de la persona se escapa (escapeHtml) y los argumentos de los manejadores pasan por jsArg', /escapeHtml\(_ucNombre\(u\)\)/.test(fPan) && /escapeHtml\(u\.email \|\| ''\)/.test(fPan) && /jsArg\(u\.uid\)/.test(fPan) && /jsArg\(area\)/.test(fPan));
 chk('El CSS nuevo usa solo tokens (sin hex ni rgba) y define todas las clases uc-* e if-cab', (() => { const bloque = css.slice(css.indexOf('v5.56 — Menú')); const clases = [...new Set((fPan + f85.slice(f85.indexOf('var _tituloInv'), f85.indexOf('html += badge;')) ).match(/(?<![-\w])uc-[a-z_]+(--[a-z]+)?|(?<![-\w])if-cab\b/g) || [])]; return !/#[0-9a-fA-F]{3,6}\b|rgba\(/.test(bloque) && clases.every(c => new RegExp('\\.' + c.replace(/[-]/g, '\\-') + '\\b').test(bloque)); })());
 
