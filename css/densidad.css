@@ -996,3 +996,4 @@ html body .if-barra .audit-user-id-text,html body .if-barra .audit-user-label{di
 html body .if-barra .audit-rename-btn{flex:0 0 44px;width:44px;height:44px;min-height:44px;margin:0;padding:0;font-size:0}
 html body .if-barra .audit-rename-btn i{font-size:14px!important;margin:0!important}
 html body .if-barra .audit-user-info{flex:0 1 auto;min-width:0}
+html body .if-barra .audit-rename-txt{display:none}

@@ -30,7 +30,7 @@ const den = leer('css/densidad.css');
 chk('Escritorio: regla sticky del Conteo en densidad.css', /\.sbx--sticky\[data-sbx="conteo"\]\s*\{[^}]*position: sticky/.test(den));
 chk('estilos.css congelado (203,196 bytes)', fs.statSync(path.join(RAIZ, 'css/estilos.css')).size === 203196);
 const tot = fs.readdirSync(path.join(RAIZ, 'css')).filter(f => f.endsWith('.css')).reduce((n, f) => n + fs.statSync(path.join(RAIZ, 'css', f)).size, 0);
-chk('Presupuesto CSS ≤ 407,242 bytes (' + tot + ')', tot <= 407242);
+chk('Presupuesto CSS ≤ 407,294 bytes (' + tot + ')', tot <= 407294);
 
 const fallos = C.filter(c => !c.ok);
 C.forEach(c => console.log((c.ok ? '  ✅ ' : '  ❌ ') + c.n + (c.ok ? '' : '  ← ' + c.d)));

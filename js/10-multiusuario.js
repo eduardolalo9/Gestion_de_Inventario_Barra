@@ -472,7 +472,7 @@
             html += '</div>';
             html += '<button type="button" class="audit-rename-btn" onclick="toggleAuditRename()" aria-label="Cambiar nombre" title="Cambiar nombre">'
                   + '<i class="fa-solid fa-pen" style="font-size:.65rem;margin-right:4px;"></i>'
-                  + 'Cambiar nombre</button>';
+                  + '<span class="audit-rename-txt">Cambiar nombre</span></button>';
             html += '</div>'; // .audit-user-panel
             return html;
         }
