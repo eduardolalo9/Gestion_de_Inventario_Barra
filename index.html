@@ -1383,6 +1383,15 @@ function iniciarAppCheck(fb, entorno, claveSitio, doc) {
         </div>
     </div>
 
+    <!-- v5.90 — Pedidos: hoja de filtros (se pinta desde js/73: «Mostrar artículos sin sugerido» y grupos) -->
+    <div id="psFiltrosModal" class="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-[300] animate-fadeIn hidden" role="dialog" aria-modal="true" aria-labelledby="psFiltrosTitulo">
+        <div class="modal-box inv-modal animate-slideUp">
+            <div class="inv-modal__grabber" aria-hidden="true"></div>
+            <div class="inv-modal__cab"><div class="inv-modal__ident"><h2 class="inv-modal__titulo" id="psFiltrosTitulo">Filtros</h2></div><button type="button" class="inv-modal__cerrar" data-ps-accion="filtros-cerrar" aria-label="Cerrar filtros"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>
+            <div id="psFiltrosCuerpo"></div>
+        </div>
+    </div>
+
     <!-- Toast -->
     <div id="toast" class="fixed left-1/2 transform -translate-x-1/2 z-[400] hidden" style="bottom:calc(80px + 14px);" role="status" aria-live="polite" aria-atomic="true">
         <div class="bg-purple-600 text-white px-6 py-3 rounded-full shadow-xl flex items-center gap-2">

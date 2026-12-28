@@ -40,7 +40,7 @@ chk('Tokens de densidad: tarjeta 10 px de padding, gaps 6 px, cuerpo 13 px, barr
 chk('★ Lo que se pegaba sobre la barra de 80 px baja con ella (pie del pedido, avisos)', /\.ps-pie\s*\{ bottom: calc\(var\(--alto-barra\)/.test(dens) && /\.net-aviso\s*\{ bottom: calc\(var\(--alto-barra\)/.test(dens) && /#mainContent \{ padding-bottom: calc\(var\(--alto-barra\)/.test(dens));
 chk('★ Los chips se DIBUJAN de 30 px pero conservan 44 px de objetivo (::after; estilos.css apaga button::before)', /\.sbx-chip::after[^{]*\{[^}]*height: 30px/.test(dens) && /\.mc-pill \{ min-height: 44px;/.test(dens)
     // v5.61: los chips de orden de Pedido sugerido (.ps-orden__btn) se quitaron; su lugar es «Ordenar por ▾», un .mc-pill de 44 px.
-    && !/ps-orden__btn/.test(dens) && /class="mc-pill mc-pill--select ps-ordenar"/.test(leer('js/73-pedido-sugerido.js')));
+    && !/ps-orden__btn/.test(dens) && /<select id="psOrdenSel"/.test(leer('js/73-pedido-sugerido.js')) && /\.ps-ico \{[^}]*width: 44px; height: 44px/.test(dens));
 chk('★ Botones: piso de 44 px en toda la capa (ninguna regla de .bt baja de 44)', /\.bt \{ min-height: 44px;/.test(dens) && !/\.bt[^{]*\{[^}]*min-height:\s*(3\d|4[0-3])px/.test(dens));
 // Rediseño 2026-11 (D3-A, aprobado por Eduardo): las insignias pasan de 9 a 12 px. Se comprueba la regla
 // de las insignias, el valor real del token y que en la capa ya no quede ningún tamaño fijo de 9 o 10 px.
@@ -51,7 +51,7 @@ chk('Insignias de estado de 12 px (D3-A): la regla usa --d-fs-badge, el token va
 
 // ── Pedido Sugerido (tarjeta densa) ──
 const s73 = leer('js/73-pedido-sugerido.js');
-chk('★ Tarjeta del pedido: nombre a todo lo ancho (2 renglones), Stock/Mín apilados y Pedir editable', /ps-card__cifras/.test(s73) && /-webkit-line-clamp: 2/.test(dens) && /class="ps-input"/.test(s73));
+chk('★ Tarjeta del pedido: nombre a todo lo ancho (2 renglones), Stock/Mín apilados y Pedir editable', /ps-card__meta/.test(s73) && /-webkit-line-clamp: 2/.test(dens) && /class="ps-input"/.test(s73));
 chk('Estado mínimo: borde de color Y palabra (el color nunca va solo)', /ps-card--' \+ est\.clase/.test(s73) && /ps-estado ps-estado--' \+ est\.clase \+ '">' \+ est\.txt/.test(s73));
 
 // ── Tema predeterminado ──

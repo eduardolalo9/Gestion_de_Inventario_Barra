@@ -20,8 +20,9 @@
         // ══════════════════════════════════════════════════════════════════════
 
         var _ps = {
-            soloBajo:    true,       // filtro "Bajo stock" (predeterminado)
-            grupo:       '',         // '' = todos
+            sinSug:      true,       // v5.91 — «Mostrar artículos sin sugerido» (con y sin sugerido; apagado = solo lo que hay que pedir)
+            grupos:      [],         // v5.91 — grupos elegidos (varios); [] = todos
+            plegado:     false,      // v5.91 — sección «Stock suficiente» plegada (solo teléfono y tableta)
             orden:       { campo: 'nombre', dir: 1 },
             seleccion:   null,       // { pid: true } — null = aún no se inicializó en esta sesión
             cantidades:  {},         // { pid: n } — lo que la persona escribió
@@ -82,6 +83,7 @@
          * a la pantalla). Devuelve una fila por producto con mínimo definido:
          * { id, nombre, grupo, unidad, enStock, minimo, sugerido, precio, proveedor }.
          * `opciones.soloBajo` deja solo los que tienen sugerido > 0.
+         * `opciones.grupo` (uno) u `opciones.grupos` (varios; vacío = todos) filtran por grupo.
          */
         function pedidoSugeridoFilas(lista, opciones) {
             opciones = opciones || {};
@@ -89,6 +91,7 @@
             (lista || []).forEach(function(p) {
                 if (!p || typeof p.stockMinimo !== 'number' || p.stockMinimo <= 0) return;
                 if (opciones.grupo && (p.group || 'General') !== opciones.grupo) return;
+                if (opciones.grupos && opciones.grupos.length && opciones.grupos.indexOf(p.group || 'General') === -1) return;   // v5.91 — varios grupos
                 var conteo = opciones.fuente === 'conteo';   // v5.50: base = conteo total de las áreas
                 var stock = conteo ? pedidoSugeridoConteoTotal(p)
                                    : ((typeof existenciaMostrada === 'function') ? existenciaMostrada(p) : null);
@@ -144,8 +147,11 @@
         }
 
         function _psFilasBase() {
-            return pedidoSugeridoFilas(typeof products !== 'undefined' ? products : [], { soloBajo: _ps.soloBajo, grupo: _ps.grupo, fuente: _ps.fuente });
+            return pedidoSugeridoFilas(typeof products !== 'undefined' ? products : [], { soloBajo: !_ps.sinSug, grupos: _ps.grupos, fuente: _ps.fuente });
         }
+
+        /** v5.91 — ¿la fila tiene algo que pedir? (sugerido > 0). Sin sugerido = stock suficiente o sin conteo. */
+        function _psConSug(f) { return typeof f.sugerido === 'number' && f.sugerido > 0; }
 
         function _psInicializarSeleccion() {
             if (_ps.seleccion) return;
@@ -183,14 +189,14 @@
         function _psOrdenValor() { return _ps.orden.campo + ':' + (_ps.orden.dir === -1 ? -1 : 1); }
         function _psOrdenarHtml() {
             var v = _psOrdenValor();
-            return '<label class="mc-pill mc-pill--select ps-ordenar">'
-                 + '<i class="fa-solid fa-sort ps-ordenar__ico" aria-hidden="true"></i>'
+            return '<label class="ps-ico" title="Ordenar por">'
+                 + '<i class="fa-solid fa-sort" aria-hidden="true"></i>'
                  + '<select id="psOrdenSel" onchange="pedidoSugeridoOrden(this.value)" aria-label="Ordenar por">'
                  + PS_ORDENES.map(function(o) {
                        var val = o[0] + ':' + o[1];
                        return '<option value="' + val + '"' + (val === v ? ' selected' : '') + '>' + o[2] + '</option>';
                    }).join('')
-                 + '</select><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></label>';
+                 + '</select></label>';
         }
         /** «Ordenar por ▾»: 'campo:dir' (p. ej. 'sugerido:-1'). Un valor desconocido no cambia nada. */
         function pedidoSugeridoOrden(valor) {
@@ -249,30 +255,31 @@
         function _psImporte(f, q) { return (typeof f.precio === 'number') ? Math.round(q * f.precio * 100) / 100 : null; }
 
         /**
-         * v5.61 — tarjeta del TELÉFONO en tres líneas (propuesta 3.8, H12):
-         *   1 · casilla · nombre (2 renglones)          · Pedir
-         *   2 · código · unidad · estado · sugerido      ·
-         *   3 · proveedor en SU línea (antes se cortaba a 1 carácter) · Stock y Mín
-         * Mismos datos, mismos data-ps-* y la misma casilla de selección.
+         * v5.91 — tarjeta COMPACTA del teléfono (dos líneas, ~60 px; antes ~95 px). Orden de la información:
+         *   1 · casilla · nombre (hasta 2 renglones)                  · Pedir (campo editable)
+         *   2 · «stock de mín» y unidad · estado · sugerido
+         * El código y el proveedor ya no ocupan la tarjeta (siguen en la búsqueda, el orden y el Excel).
+         * Sin sugerido: atenuada, «✓ Suficiente» (o «Sin conteo» con la base Conteo) y Pedir 0. Mismos
+         * data-ps-*, misma casilla y el mismo campo Pedir de siempre.
          */
         function _psTarjeta(f) {
             var sel = !!(_ps.seleccion && _ps.seleccion[f.id]);
             var q = _psCantidad(f);
             var id = escapeHtml(String(f.id));
             var est = _psEstado(f);
-            var h = '<div class="ps-card' + (sel ? ' ps-card--sel' : '') + (est ? ' ps-card--' + est.clase : '') + '" data-sbx-item data-ps-card="' + id + '">';
+            var sin = !_psConSug(f);
+            var h = '<div class="ps-card' + (sel ? ' ps-card--sel' : '') + (est ? ' ps-card--' + est.clase : '') + (sin ? ' ps-card--sin' : '') + '" data-sbx-item data-ps-card="' + id + '">';
             h += _psCheckHtml(f, sel);
-            h += '<div class="ps-card__info"><div class="ps-card__nom">' + _psNombreHtml(f) + '</div>' + _psMetaHtml(f, est, true) + '</div>';
-            h += '<label class="ps-card__cant"><span class="ps-card__etq">Pedir</span>' + _psInputHtml(f, q) + '</label>';
-            h += '<div class="ps-card__pie">'
-               + '<span class="ps-card__prov' + (f.proveedor ? '' : ' ps-card__prov--sin') + '"' + (f.proveedor ? ' title="' + escapeHtml(f.proveedor) + '"' : '') + '>'
-               + '<i class="fa-solid fa-truck" aria-hidden="true"></i><span>' + (f.proveedor ? escapeHtml(f.proveedor) : 'Sin proveedor') + '</span></span>'
-               + '<span class="ps-card__cifras">'
-               + '<span class="ps-card__num"><span class="ps-card__etq">' + (_ps.fuente === 'conteo' ? 'Conteo' : 'Stock') + '</span><b class="num' + (typeof f.enStock === 'number' && f.enStock < f.minimo ? ' ps-bajo' : '') + '">' + _psNum(f.enStock) + '</b></span>'
-               + '<span class="ps-card__num ps-card__num--muted"><span class="ps-card__etq">Mín</span><span class="num">' + _psNum(f.minimo) + '</span></span>'
-               + '</span></div>';
-            h += '</div>';
-            return h;
+            h += '<div class="ps-card__info"><div class="ps-card__nom">' + _psNombreHtml(f) + '</div><div class="ps-card__meta">'
+               + '<span class="ps-card__stk num">' + _psNum(f.enStock) + ' de ' + _psNum(f.minimo) + '</span>'
+               + (f.unidad ? '<span class="ps-card__u">' + escapeHtml(String(f.unidad).toLowerCase()) + '</span>' : '')
+               + (est ? '<span class="ps-estado ps-estado--' + est.clase + '">' + est.txt + '</span>'
+                      : (f.sinConteo ? '<span class="ps-card__ok">Sin conteo</span>'
+                                     : (sin ? '<span class="ps-card__ok"><i class="fa-solid fa-check" aria-hidden="true"></i> Suficiente</span>' : '')))
+               + (sin ? '' : '<span class="ps-card__sug">Sug. <span class="num">' + _psNum(f.sugerido) + '</span></span>')
+               + '</div></div>';
+            h += '<label class="ps-card__cant">' + _psInputHtml(f, q) + '</label>';
+            return h + '</div>';
         }
 
         /** Encabezado ordenable de la tabla: el mismo data-ps-orden de siempre (mismo campo invierte el sentido). */
@@ -290,8 +297,9 @@
          * accesible con teclado. Importe = Pedir × Precio, igual que el total de la barra.
          */
         function _psTablaHtml(filas, todas) {
-            var nSel = todas.filter(function(f) { return _ps.seleccion && _ps.seleccion[f.id]; }).length;
-            var todo = todas.length && nSel === todas.length, alguno = nSel > 0 && !todo;
+            var conT = todas.filter(_psConSug);   // v5.91: «marcar todos» solo abarca lo que tiene sugerido
+            var nSel = conT.filter(function(f) { return _ps.seleccion && _ps.seleccion[f.id]; }).length;
+            var todo = conT.length && nSel === conT.length, alguno = nSel > 0 && !todo;
             var h = '<div class="ps-tabla-wrap"><table class="ps-tabla"><caption class="sbx-sr">Pedido sugerido: marca los productos y ajusta la cantidad a pedir</caption><thead><tr>'
                   + '<th scope="col" class="ps-tabla__sel"><button type="button" class="ps-check' + (todo ? ' ps-check--on' : '') + '" role="checkbox"'
                   + ' aria-checked="' + (todo ? 'true' : (alguno ? 'mixed' : 'false')) + '" data-ps-accion="todos" aria-label="Marcar o quitar todos">'
@@ -325,22 +333,36 @@
             var filas = _psFiltradas();
             var todas = _psFilasBase();
             var tabla = _psEsTabla();
+            var conF = filas.filter(_psConSug), sinF = filas.filter(function(f) { return !_psConSug(f); });
+            var conT = todas.filter(_psConSug);
             var nSel = todas.filter(function(f) { return _ps.seleccion && _ps.seleccion[f.id]; }).length;
             var cuenta = nSel + ' seleccionado' + (nSel === 1 ? '' : 's');
-            var h = '<div class="ps-micro"><span>' + filas.length + ' producto' + (filas.length === 1 ? '' : 's') + ' sugerido' + (filas.length === 1 ? '' : 's') + '</span>'
-                  // En la tabla, «marcar todos» es la casilla del encabezado: aquí solo se cuenta.
-                  + (tabla ? '<span class="ps-micro__n">' + cuenta + '</span>'
-                           : '<button type="button" class="ps-micro__sel" data-ps-accion="todos">' + cuenta
-                             + ' · ' + (nSel === todas.length && todas.length ? 'quitar todos' : 'marcar todos') + '</button>') + '</div>';
+            var todasCon = conT.length && conT.every(function(f) { return _ps.seleccion && _ps.seleccion[f.id]; });
+            var vacioT = _ps.busqueda ? 'Sin coincidencias' : (!_ps.sinSug ? 'Nada que pedir' : 'Sin productos con mínimo');
+            var vacioS = _ps.busqueda ? 'Prueba con otra palabra o quita el filtro de grupo.'
+                       : (!_ps.sinSug ? 'Ningún producto está por debajo de su stock mínimo.' : 'Define el stock mínimo en el catálogo para que aparezcan aquí.');
+            var vacio = '<div class="ps-vacio"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>'
+                      + '<div class="ps-vacio__t">' + vacioT + '</div><div class="ps-vacio__s">' + vacioS + '</div></div>';
+            var h = '';
             if (!filas.length) {
-                h += '<div class="ps-vacio"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>'
-                   + '<div class="ps-vacio__t">' + (_ps.busqueda ? 'Sin coincidencias' : (_ps.soloBajo ? 'Nada que pedir' : 'Sin productos con mínimo')) + '</div>'
-                   + '<div class="ps-vacio__s">' + (_ps.busqueda ? 'Prueba con otra palabra o quita el filtro de grupo.'
-                        : (_ps.soloBajo ? 'Ningún producto está por debajo de su stock mínimo.' : 'Define el stock mínimo en el catálogo para que aparezcan aquí.')) + '</div></div>';
+                h += vacio;
             } else if (tabla) {
+                // Escritorio: una tabla; «marcar todos» es la casilla del encabezado y aquí solo se cuenta.
+                h += '<div class="ps-micro"><span>' + filas.length + ' producto' + (filas.length === 1 ? '' : 's')
+                   + (_ps.sinSug ? ' · ' + conF.length + ' por pedir' : '') + '</span><span class="ps-micro__n">' + cuenta + '</span></div>';
                 h += _psTablaHtml(filas, todas);
             } else {
-                h += '<div class="ps-lista">' + filas.map(_psTarjeta).join('') + '</div>';
+                // v5.91 — dos secciones en la misma lista: lo que hay que pedir y lo que no (plegable).
+                h += '<div class="ps-micro"><span><b>Por pedir</b> · ' + conF.length + '</span>'
+                   + (conT.length ? '<button type="button" class="ps-micro__sel" data-ps-accion="todos">' + cuenta + ' · ' + (todasCon ? 'quitar todos' : 'marcar todos') + '</button>' : '') + '</div>';
+                h += conF.length ? '<div class="ps-lista">' + conF.map(_psTarjeta).join('') + '</div>'
+                                 : '<p class="ps-nada">Nada por pedir' + (_ps.busqueda || _ps.grupos.length ? ' con este filtro' : ': todo está sobre su mínimo') + '.</p>';
+                if (sinF.length) {
+                    h += '<div class="ps-micro"><span><b>Sin sugerido</b> · ' + sinF.length + '</span>'
+                       + '<button type="button" class="ps-micro__sel" data-ps-accion="plegar" aria-expanded="' + !_ps.plegado + '" aria-label="' + (_ps.plegado ? 'Mostrar' : 'Ocultar') + ' los productos sin sugerido">'
+                       + (_ps.plegado ? 'Mostrar' : 'Ocultar') + '</button></div>';
+                    if (!_ps.plegado) h += '<div class="ps-lista">' + sinF.map(_psTarjeta).join('') + '</div>';
+                }
             }
             return { html: h, coincidencias: filas.length, total: todas.length };
         }
@@ -356,8 +378,10 @@
                  + '</div>';
         }
 
-        function renderPedidoSugeridoTab() {
-            _psInicializarSeleccion();
+        // v5.91 — filtros: «Mostrar artículos sin sugerido» y grupos (varios) viven en una hoja que abre el botón Filtros.
+        function _psFiltrosActivos() { return (_ps.grupos.length ? 1 : 0) + (_ps.sinSug ? 0 : 1); }
+
+        function _psNombresGrupos() {
             var grupos = [];
             (typeof products !== 'undefined' ? products : []).forEach(function(p) {
                 if (typeof p.stockMinimo === 'number' && p.stockMinimo > 0) {
@@ -365,17 +389,31 @@
                     if (grupos.indexOf(g) === -1) grupos.push(g);
                 }
             });
-            grupos.sort(function(a, b) { return a.localeCompare(b, 'es'); });
+            return grupos.sort(function(a, b) { return a.localeCompare(b, 'es'); });
+        }
+
+        /** Etiquetas de los filtros activos (cada una se quita con un toque). Vacío si no hay filtros. */
+        function _psChipsHtml() {
+            var c = [];
+            var chip = function(acc, txt) {
+                return '<button type="button" class="sbx-chip sbx-chip--on" data-ps-accion="' + acc + '" aria-label="Quitar filtro: ' + escapeHtml(txt) + '">'
+                     + escapeHtml(txt) + ' <i class="fa-solid fa-xmark" aria-hidden="true"></i></button>';
+            };
+            if (_ps.grupos.length) c.push(chip('quitar-grupos', _ps.grupos.join(' · ')));
+            if (!_ps.sinSug) c.push(chip('quitar-sin', 'Solo por pedir'));
+            return c.length ? '<div class="ps-chips" role="group" aria-label="Filtros activos">' + c.join('') + '</div>' : '';
+        }
+
+        function renderPedidoSugeridoTab() {
+            _psInicializarSeleccion();
             var h = '<div class="ps-pantalla">';
             // v5.47 — esta ES la pestaña Pedidos: encabezado común sin Volver y acceso al historial de lo generado.
-            // v5.71 — rediseño Pedidos (opción A): cabecera con ⋮ (Pedidos generados · Exportar Excel), acceso
-            // compacto al historial, base de la existencia como selector de dos mitades y UNA franja de filtros.
-            // Mismas funciones, mismos ids y mismos data-ps-accion que antes; solo cambia el acomodo.
-            h += UI.cabecera('Pedidos', 'Productos bajo su mínimo y cuánto reponer.')
-                   .replace(/<\/header>$/, pedidosMenuHtml() + '</header>');
-            h += '<button type="button" class="ps-acceso" id="psHistorialBtn" onclick="abrirHistorialPedidos()">'
-               + '<i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span>Pedidos generados</span>'
-               + '<b class="num">' + (typeof orders !== 'undefined' ? orders.length : 0) + '</b><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>';
+            // v5.91 — encabezado de una fila: título, historial (con su contador) y ⋮. Sin descripción.
+            var nHist = (typeof orders !== 'undefined' ? orders.length : 0);
+            h += UI.cabecera('Pedidos', '')
+                   .replace(/<\/header>$/, '<button type="button" class="rec-menu__btn ps-hist" id="psHistorialBtn" onclick="abrirHistorialPedidos()"'
+                        + ' aria-label="Pedidos generados (' + nHist + ')" title="Pedidos generados"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>'
+                        + (nHist ? '<b class="num">' + nHist + '</b>' : '') + '</button>' + pedidosMenuHtml() + '</header>');
             // v5.50 — base de la existencia: la del sistema o el conteo total de todas las áreas.
             if (_ps.fuente === 'conteo' && !_psPuedeConteo()) _ps.fuente = 'sistema';
             var _psConteo = _ps.fuente === 'conteo';
@@ -387,23 +425,71 @@
                + '<button type="button" class="fvs-tab' + (_psConteo ? ' fvs-tab--on' : '') + '" aria-pressed="' + _psConteo + '" data-ps-accion="fuente" data-ps-fuente="conteo"'
                + ' aria-label="Conteo de todas las áreas"><i class="fa-solid fa-list-check" aria-hidden="true"></i><span>Conteo</span></button>'
                + '</div>';
-            if (_psPuedeConteo()) h += '<p class="ps-fuente__nota" id="psFuenteNota">' + (_psConteo
-                 ? 'Usando el conteo físico del inventario en curso (todas las áreas). ' + (_psSinConteo ? _psSinConteo + ' producto' + (_psSinConteo === 1 ? '' : 's') + ' con mínimo sin conteo: no se sugieren.' : 'Todos los productos con mínimo tienen conteo.')
-                 : 'Usando la existencia del sistema (arrastre + compras − ventas).') + '</p>';
-            h += '<div class="ps-filtros" role="group" aria-label="Filtros">'
-               + '<button type="button" class="mc-pill' + (_ps.soloBajo ? ' mc-pill--on' : '') + '" aria-pressed="' + _ps.soloBajo + '" data-ps-accion="bajo">Bajo stock</button>'
-               + '<label class="mc-pill mc-pill--select' + (_ps.grupo ? ' mc-pill--on' : '') + '"><span class="sbx-sr">Grupo</span>'
-               + '<select onchange="pedidoSugeridoGrupo(this.value)" aria-label="Filtrar por grupo">'
-               + '<option value="">Grupos</option>'
-               + grupos.map(function(g) { return '<option value="' + escapeHtml(g) + '"' + (g === _ps.grupo ? ' selected' : '') + '>' + escapeHtml(g) + '</option>'; }).join('')
-               + '</select><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></label>'
+            // v5.91 — la nota solo aparece con la base Conteo (lo único que ahí avisa algo: productos sin contar).
+            if (_psPuedeConteo() && _psConteo) h += '<p class="ps-fuente__nota" id="psFuenteNota">Conteo físico del inventario en curso (todas las áreas). '
+                 + (_psSinConteo ? _psSinConteo + ' producto' + (_psSinConteo === 1 ? '' : 's') + ' con mínimo sin conteo: no se sugieren.' : 'Todos los productos con mínimo tienen conteo.') + '</p>';
+            _ps.grupos = _ps.grupos.filter(function(g) { return _psNombresGrupos().indexOf(g) !== -1; });   // un grupo que ya no existe no queda como filtro fantasma
+            var nFil = _psFiltrosActivos();
+            h += '<div class="ps-bus">'
+               + BusquedaUI.barra('pedsug', { placeholder: 'Buscar en pedidos', etiqueta: 'Buscar en el pedido sugerido' })
                + _psOrdenarHtml()
-               + '</div>';
-            h += BusquedaUI.barra('pedsug', { placeholder: 'Buscar por nombre, código o proveedor', etiqueta: 'Buscar en el pedido sugerido' });
+               + '<button type="button" class="ps-ico ps-ico--fil' + (nFil ? ' ps-ico--on' : '') + '" data-ps-accion="filtros" aria-haspopup="dialog" aria-controls="psFiltrosModal"'
+               + ' aria-label="Filtros' + (nFil ? ' (' + nFil + ' activo' + (nFil === 1 ? '' : 's') + ')' : '') + '"><i class="fa-solid fa-sliders" aria-hidden="true"></i>'
+               + (nFil ? '<b class="num">' + nFil + '</b>' : '') + '</button></div>';
+            h += _psChipsHtml();
             h += BusquedaUI.region('pedsug', _renderPedidoSugeridoResultados().html);
             h += _psBarraInferior();
             h += '</div>';
             return h;
+        }
+
+        // ── v5.91 — hoja de filtros (bottom sheet en el teléfono; ventana centrada en PC) ───────────────
+        // Los cambios se aplican al momento (la lista de atrás se actualiza); «Ver N productos» solo la cierra.
+        function _psFilaFiltro(acc, on, titulo, sub, n, extra) {
+            return '<button type="button" class="ps-fil' + (on ? ' ps-fil--on' : '') + '" role="checkbox" aria-checked="' + !!on + '" data-ps-accion="' + acc + '"' + (extra || '') + '>'
+                 + '<span class="ps-check__c" aria-hidden="true">' + (on ? '<i class="fa-solid fa-check"></i>' : '') + '</span>'
+                 + '<span class="ps-fil__t">' + titulo + (sub ? '<small>' + sub + '</small>' : '') + '</span>'
+                 + (n === undefined ? '' : '<span class="ps-fil__n num">' + n + '</span>') + '</button>';
+        }
+        function _psFiltrosHtml() {
+            var base = pedidoSugeridoFilas(typeof products !== 'undefined' ? products : [], { soloBajo: !_ps.sinSug, fuente: _ps.fuente });
+            var cuenta = {};
+            base.forEach(function(f) { cuenta[f.grupo] = (cuenta[f.grupo] || 0) + 1; });
+            var nombres = _psNombresGrupos();
+            var h = '<div class="inv-modal__etq">Mostrar</div>'
+                  + _psFilaFiltro('fil-sin', _ps.sinSug, 'Mostrar artículos sin sugerido', 'Productos con stock suficiente: salen aparte, con Pedir 0.');
+            h += '<div class="inv-modal__etq ps-fil__sec"><span>Grupo</span><span>' + (_ps.grupos.length ? _ps.grupos.length + ' de ' + nombres.length : 'Todos') + '</span></div>';
+            nombres.forEach(function(g) {
+                h += _psFilaFiltro('fil-grupo', _ps.grupos.indexOf(g) !== -1, escapeHtml(g), '', cuenta[g] || 0, ' data-ps-grupo="' + escapeHtml(g) + '"');
+            });
+            var n = _psFiltradas().length;
+            h += '<div class="inv-modal__acciones"><button type="button" class="inv-modal__btn" data-ps-accion="filtros-limpiar">Limpiar</button>'
+               + '<button type="button" class="inv-modal__btn inv-modal__btn--primario" data-ps-accion="filtros-cerrar">Ver ' + n + ' producto' + (n === 1 ? '' : 's') + '</button></div>';
+            return h;
+        }
+        function _psPintarHoja() {
+            var c = document.getElementById('psFiltrosCuerpo');
+            if (c) c.innerHTML = _psFiltrosHtml();
+        }
+        function _psHojaAbierta() {
+            var m = document.getElementById('psFiltrosModal');
+            return !!m && !m.classList.contains('hidden');
+        }
+        function pedidoSugeridoAbrirFiltros() {
+            var m = document.getElementById('psFiltrosModal');
+            if (!m) return false;
+            _psPintarHoja();
+            m.classList.remove('hidden');
+            return true;
+        }
+        function pedidoSugeridoCerrarFiltros() {
+            var m = document.getElementById('psFiltrosModal');
+            if (m) m.classList.add('hidden');
+        }
+        /** Cambia un filtro y pone al día la lista, las etiquetas y la hoja (si está abierta). */
+        function _psFiltroCambiado() {
+            renderTab();
+            if (_psHojaAbierta()) _psPintarHoja();
         }
 
         // ── v5.71 — ⋮ de Pedidos y del historial de pedidos ───────────────────
@@ -510,7 +596,8 @@
             });
         }
 
-        function pedidoSugeridoGrupo(g) { _ps.grupo = String(g || ''); renderTab(); }
+        /** Compatibilidad (v5.89): deja UN solo grupo («» = todos). La pantalla nueva elige varios desde la hoja de filtros. */
+        function pedidoSugeridoGrupo(g) { _ps.grupos = g ? [String(g)] : []; renderTab(); }
 
         function abrirPedidoSugerido() { switchTab('pedidos'); }   // v5.47: Pedidos ES el pedido sugerido
 
@@ -678,13 +765,35 @@
                     if (_ps.seleccion[pid]) delete _ps.seleccion[pid]; else _ps.seleccion[pid] = true;
                     _psRepintar();
                 } else if (acc === 'todos') {
-                    var todas = _psFilasBase();
+                    // v5.91 — solo lo que tiene sugerido: los de «sin sugerido» se marcan escribiendo su cantidad.
+                    _psInicializarSeleccion();
+                    var todas = _psFilasBase().filter(_psConSug);
                     var todasMarcadas = todas.length && todas.every(function(f) { return _ps.seleccion[f.id]; });
                     todas.forEach(function(f) { if (todasMarcadas) delete _ps.seleccion[f.id]; else _ps.seleccion[f.id] = true; });
                     _psRepintar();
-                } else if (acc === 'bajo') {
-                    _ps.soloBajo = !_ps.soloBajo;
-                    renderTab();
+                } else if (acc === 'filtros') {
+                    pedidoSugeridoAbrirFiltros();
+                } else if (acc === 'filtros-cerrar') {
+                    pedidoSugeridoCerrarFiltros();
+                } else if (acc === 'filtros-limpiar') {
+                    _ps.grupos = []; _ps.sinSug = true;
+                    _psFiltroCambiado();
+                } else if (acc === 'fil-sin') {
+                    _ps.sinSug = !_ps.sinSug;
+                    _psFiltroCambiado();
+                } else if (acc === 'fil-grupo') {
+                    var gn = el.getAttribute('data-ps-grupo'), gi = _ps.grupos.indexOf(gn);
+                    if (gi === -1) _ps.grupos.push(gn); else _ps.grupos.splice(gi, 1);
+                    _psFiltroCambiado();
+                } else if (acc === 'quitar-grupos') {
+                    _ps.grupos = [];
+                    _psFiltroCambiado();
+                } else if (acc === 'quitar-sin') {
+                    _ps.sinSug = true;
+                    _psFiltroCambiado();
+                } else if (acc === 'plegar') {
+                    _ps.plegado = !_ps.plegado;
+                    _psRepintar();
                 } else if (acc === 'fuente') {
                     var nueva = el.getAttribute('data-ps-fuente') === 'conteo' ? 'conteo' : 'sistema';
                     if (nueva === 'conteo' && !_psPuedeConteo()) return;
@@ -696,6 +805,13 @@
                 } else if (acc === 'generar') {
                     pedidoSugeridoGenerar();
                 }
+            });
+            // v5.91 — la hoja de filtros se cierra tocando el fondo o con Escape (Atrás de Android: js/98).
+            document.addEventListener('click', function(e) {
+                if (e.target && e.target.id === 'psFiltrosModal') pedidoSugeridoCerrarFiltros();
+            });
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape' && _psHojaAbierta()) pedidoSugeridoCerrarFiltros();
             });
             // Cantidad: se valida al salir del campo (no en cada tecla, para no
             // mover la lista bajo el dedo). Mismos límites que el conteo.
@@ -739,6 +855,8 @@
         window.renderPedidoSugeridoTab = renderPedidoSugeridoTab;
         window.abrirPedidoSugerido = abrirPedidoSugerido;
         window.pedidoSugeridoGrupo = pedidoSugeridoGrupo;
+        window.pedidoSugeridoAbrirFiltros = pedidoSugeridoAbrirFiltros;
+        window.pedidoSugeridoCerrarFiltros = pedidoSugeridoCerrarFiltros;
         window.pedidoSugeridoOrden = pedidoSugeridoOrden;
         window.moduloCabecera = moduloCabecera;
         window.exportarPedidoSugeridoExcel = exportarPedidoSugeridoExcel;
