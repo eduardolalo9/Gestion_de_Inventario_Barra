@@ -102,6 +102,7 @@ const MONTAR = () => {
   chk('Cerrado sin contabilizar: el aviso de siguiente paso se ve aun plegada', await visible('.if-card .pm-paso'));
   await foto('4-cerrado');
 
+  chk('v5.91: «Cambiar nombre» es solo el lápiz, sin texto recortado', await p.evaluate(() => { const b = document.querySelector('.if-barra .audit-rename-btn'); return !!b && b.innerText.trim() === '' && b.scrollWidth <= b.clientWidth && b.getAttribute('aria-label') === 'Cambiar nombre'; }));
   chk('Los filtros empiezan plegados detrás del botón «Filtros»', await p.locator('.if-filtros').count() === 0);
   await p.locator('[data-if-filtros-ver]').click();
   await p.selectOption('[data-if-filtro="estado"]', 'contabilizado'); await p.waitForTimeout(300);
