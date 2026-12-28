@@ -33,11 +33,12 @@ const PUERTO = process.env.PUERTO || '8080';
       _authzState.permissions = new Set(permisos);
       _inventarioActivo = inv; _inventarioActivoId = 'INV' + inv.numero;
       activeTab = 'inventario'; auditoriaView = 'selection'; renderTab();
+      document.querySelector('.if-card--plegada [data-if-detalle]')?.click();
       const t = document.getElementById('tabContent');
       return {
         txt:     t.innerText.replace(/\s+/g, ' '),
         contab:  !!t.querySelector('[data-inv-accion="contabilizar"]'),
-        crear:   [...t.querySelectorAll('button')].some(b => /Crear el siguiente inventario/.test(b.textContent)),
+        crear:   [...t.querySelectorAll('button')].some(b => /Nuevo inventario/.test(b.textContent)),
         cerrar:  [...t.querySelectorAll('button')].some(b => /Cerrar Inventario Físico/.test(b.textContent)),
         reconteo: !!t.querySelector('[data-rc-accion="iniciar"]')
       };
@@ -135,8 +136,8 @@ const PUERTO = process.env.PUERTO || '8080';
   chk('★ …y no ofrece ningún botón para crear otro encima', !e.crear);
   // v5.56 — «Conteos por usuario» ya no suma botellas por área (solo el estado y cuántos productos lleva cada una): lo que importa
   // es que NUNCA se vea una cola de coma flotante (0.30000000000000004) ni un decimal largo en el panel.
-  chk('El panel de usuarios no muestra colas de coma flotante ni decimales largos',
-      /Conteos por usuario/.test(e.txt) && !/0\.30000000000000004/.test(e.txt) && !/\d\.\d{5,}/.test(e.txt), (e.txt.match(/[\d.]{6,}/g) || []).join(' '));
+  chk('Las áreas con sus usuarios no muestran colas de coma flotante ni decimales largos',
+      /Áreas/i.test(e.txt) && /usuario/.test(e.txt) && !/0\.30000000000000004/.test(e.txt) && !/\d\.\d{5,}/.test(e.txt), (e.txt.match(/[\d.]{6,}/g) || []).join(' '));
   const eErr = await p.evaluate(() => { _inventarioActivoCarga = 'error'; renderTab();
     return document.getElementById('tabContent').innerText.replace(/\s+/g, ' '); });
   chk('Si no se pudo leer, lo dice y tampoco ofrece crear', /No se pudo leer el Inventario Físico activo/.test(eErr) && !/Crear Inventario Físico/.test(eErr));

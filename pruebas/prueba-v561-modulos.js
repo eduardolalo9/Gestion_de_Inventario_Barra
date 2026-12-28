@@ -27,7 +27,7 @@ chk('★ APP_VERSION 5.61 o posterior y los ?v= de index.html iguales', (parseFl
 const extraer = (src, n) => { const i = src.indexOf('function ' + n + '('); if (i < 0) return null; const j = src.indexOf('\n        }\n', i); return src.slice(i, j + 10); };
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
 const HUELLAS_V560 = {
-  'js/73-pedido-sugerido.js': { pedidoSugeridoConteoTotal: '3e532c8511275cf9', pedidoSugeridoFilas: '0aaffe993d94e170', pedidoSugeridoOrdenar: 'e90d351dc469d631', _psCantidad: '7c0c3b35fef2fb53',
+  'js/73-pedido-sugerido.js': { pedidoSugeridoConteoTotal: '3e532c8511275cf9', pedidoSugeridoFilas: 'fedade230f868014', pedidoSugeridoOrdenar: 'e90d351dc469d631', _psCantidad: '7c0c3b35fef2fb53',
     pedidoSugeridoResumen: '576e1cb9c7d3987c', _psFilasBase: '57cf7e68324a2436', _psInicializarSeleccion: '80f6b49abbeddc92', _psFiltradas: 'b9f42a66310f550f', pedidoSugeridoExportNombre: 'e006991c168aabfa',
     pedidoSugeridoExportFilas: '880737d796fc1745', pedidoSugeridoExportLibro: '7b31fdaca28f4ccb', _psPuedeExportar: '4718a64f89c004e8', exportarPedidoSugeridoExcel: '19b1bc30dc7b7b57',
     pedidoSugeridoGenerar: '96d187f6e001967e', _psEstado: '145c6f119d90e7f2' },

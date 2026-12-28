@@ -54,11 +54,11 @@ chk('El motivo se escapa al pintarlo (escapeHtml) y el texto del número no se i
 
 // ═══ 4 · Pantalla ═══
 const c85 = sinComentarios(f85);
-chk('★ El paso de contabilizar muestra «Descargar / Compartir» en los tres estados (contabilizado, por contabilizar, cerrado sin poder contabilizar)', (c85.match(/btnExp/g) || []).length >= 6);
+chk('★ v5.90: «Descargar» y «Compartir» viven en el menú ⋮ del inventario, abierto o no (contabilizado, por contabilizar, cerrado y anulado)', /function _ifMenuPuedeExportar\(inv\)[\s\S]*?inventarioAbierto\(inv\)\) return conteoExportAplicable\(\)[\s\S]*?conteoExportAplicable\(\{/.test(c85) && /_ifMenuItem\('descargar'/.test(c85) && /_ifMenuItem\('compartir'/.test(c85));
 chk('«Anular inventario» (menú ⋮, v5.56) solo se ofrece a administración y, en un cerrado, con inventarioAnulable()', /function _ifMenuAccionDe\(inv\)[\s\S]*?isAdmin\(\)[\s\S]*?inventarioAnulable\(inv\)/.test(c85));
 chk('El Historial oculta los anulados y solo administración puede mostrarlos', /if \(!\(isAdmin\(\) && _historialMostrarAnulados\)\)/.test(c85) && /historialAlternarAnulados/.test(c85));
 chk('El detalle de un contabilizado no ofrece anular (la condición exige estado CERRADO)', /isAdmin\(\) && inventarioAnulable\(meta\)/.test(c85));
-chk('El encabezado de Conteo marca ANULADO y la tarjeta ofrece Restaurar y Crear el siguiente', /ANULADO<\/span>/.test(c85) && /restaurarInventario/.test(c85) && /btnCrear\(true\)/.test(c85));
+chk('v5.90: Conteo marca ANULADO, ofrece Restaurar en el menú ⋮ y «Nuevo inventario» fuera de la tarjeta', /ANULADO<\/span>/.test(c85) && /'Restaurar inventario'/.test(c85) && /restaurarInventario\(id, inv\.numero\)/.test(c85) && /function _ifBotonNuevoHtml\(\)[\s\S]*?isAdmin\(\) && hasPermission\('inventory\.create'\)[\s\S]*?Nuevo inventario/.test(c85));
 
 // ═══ 5 · Exportar un inventario cerrado ═══
 chk('El botón de un inventario cerrado exige inventory.export + inventory.viewAll + nube (no sale en modo local)', /origen && origen\.inventoryId\) return typeof _db !== 'undefined' && !!_db/.test(f97));

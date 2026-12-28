@@ -188,7 +188,7 @@ chk('Y dice algo distinto a un bartender',
 
 // ═══ 9 · Ya no quedan "3 áreas" escritas a mano ════════════════════════
 chk('El progreso cuenta las áreas reales',
-    /totalCompletas \+ ' \/ ' \+ AREAS_CONTEO\.length \+ ' áreas<\/span>/.test(uiInv),
+    /_nAreas = AREAS_CONTEO\.length/.test(uiInv) && /_nCerr \+ ' de ' \+ _nAreas \+ ' áreas/.test(uiInv),
     'con una cuarta área, "/ 3" mostraría 4 / 3');
 chk('La confirmación lista las áreas reales',
     /AREAS_CONTEO\.map\(function\(a\) \{ return areasAuditoria\[a\]; \}\)\.join/.test(flujo));

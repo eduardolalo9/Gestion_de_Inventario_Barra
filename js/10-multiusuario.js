@@ -470,7 +470,7 @@
                 : user.userId;
             html += '<div class="audit-user-id-text">' + escapeHtml(displayId) + '</div>';
             html += '</div>';
-            html += '<button class="audit-rename-btn" onclick="toggleAuditRename()">'
+            html += '<button type="button" class="audit-rename-btn" onclick="toggleAuditRename()" aria-label="Cambiar nombre" title="Cambiar nombre">'
                   + '<i class="fa-solid fa-pen" style="font-size:.65rem;margin-right:4px;"></i>'
                   + 'Cambiar nombre</button>';
             html += '</div>'; // .audit-user-panel

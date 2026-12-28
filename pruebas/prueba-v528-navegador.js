@@ -61,6 +61,7 @@ const PUERTO = process.env.PUERTO || '8080';
 
     // ── Inventario ────────────────────────────────────────────────────────
     await ir('inventario', "_auditoriaSessionId='S7'; _inventarioActivoCarga='ok'; _inventarioActivo={numero:7,estado:'SINCRONIZADO',fechaCreacion:Date.now(),creadoPorNombre:'Eduardo',creadoPorRol:'ADMIN',fechaRecuento:'2026-10-18',semanaId:'2026-10-12',warehousesSnapshot:['almacen','barra1','barra2']}; allUsersAuditoria={u1:{uid:'u1',email:'luis@barra.mx',conteo:{'1020010':{almacen:{enteras:2,abiertas:[]}}},status:{almacen:'completada'},updatedAt:Date.now()}}; auditoriaStatus={almacen:'completada',barra1:'en_progreso',barra2:'pendiente'}; auditoriaView='selection';");
+    await p.evaluate(() => { document.querySelector('.if-card--plegada [data-if-detalle]')?.click(); });
     await p.waitForTimeout(250);
     // v5.28 (16-oct-2026) — mismo diseño de siempre, compactado.
     const inv = await p.evaluate(() => {

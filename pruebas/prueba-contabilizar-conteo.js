@@ -149,8 +149,9 @@ chk('Cuando no se puede, dice por qué (mismo texto que el Historial)',
     /No se puede contabilizar\. ' \+ escapeHtml\(ev\.motivo\)/.test(paso));
 chk('Avisa de que es irreversible antes del clic',
     /irreversible/.test(paso));
-chk('★ Tras cerrar o contabilizar, ofrece crear el siguiente inventario',
-    /abrirModalNuevoInventario\(\)/.test(paso) && /inventory\.create/.test(paso));
+const nuevo = extraer(ui, '_ifBotonNuevoHtml') || '';
+chk('★ Tras cerrar o contabilizar, ofrece crear el siguiente inventario (botón «Nuevo inventario»)',
+    /abrirModalNuevoInventario\(\)/.test(nuevo) && /inventory\.create/.test(nuevo) && /_ifBotonNuevoHtml\(\)/.test(ui));
 chk('El detalle del Historial usa la misma regla',
     /evaluarContabilizable\(meta\)/.test(ui));
 chk('Seguridad: la acción es delegada y toma el id del inventario escuchado',

@@ -1,4 +1,4 @@
-// v5.90 — Pedidos: casilla «Mostrar artículos sin sugerido», hoja de Filtros con VARIOS grupos y tarjeta compacta.
+// v5.91 — Pedidos: casilla «Mostrar artículos sin sugerido», hoja de Filtros con VARIOS grupos y tarjeta compacta.
 // Chromium real, datos ficticios en memoria (nada toca Firebase). 412 px (teléfono), claro y oscuro.
 const { chromium } = require('playwright');
 const C = []; const chk = (n, ok, d) => C.push({ n, ok: !!ok, d: d === undefined ? '' : String(d).slice(0, 300) });
