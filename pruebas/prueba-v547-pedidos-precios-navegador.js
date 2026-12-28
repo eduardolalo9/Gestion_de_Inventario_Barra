@@ -75,9 +75,9 @@ async function abrir(nav, rol, ancho) {
   // ═══ 1 · La pestaña Pedidos ES el Pedido sugerido ════════════════════════
   let { ctx, p, errs } = await abrir(nav, 'admin');
   const t1 = await p.evaluate(() => ({ tit: (document.querySelector('#tabContent .pg-cab__tit') || {}).textContent, volver: !!document.querySelector('#tabContent .mc-cab__volver'),
-    filtros: !!document.querySelector('#tabContent .ps-filtros'), barra: !!document.querySelector('#tabContent #sbx-res-pedsug'), generar: !!document.querySelector('[data-ps-accion="generar"]'),
+    filtros: !!document.querySelector('#tabContent [data-ps-accion="filtros"]'), barra: !!document.querySelector('#tabContent #sbx-res-pedsug'), generar: !!document.querySelector('[data-ps-accion="generar"]'),
     viejas: document.querySelectorAll('#tabContent .ped-c, #tabContent .ped-card').length,
-    hist: (document.getElementById('psHistorialBtn') || {}).innerText }));
+    hist: (document.getElementById('psHistorialBtn') || {}).getAttribute('aria-label') }));   // v5.90: icono con contador; el nombre accesible lleva la cuenta
   chk('★ Pedidos muestra la ventana del Pedido sugerido (filtros, lista y «Generar pedido»), sin Volver', t1.tit === 'Pedidos' && !t1.volver && t1.filtros && t1.barra && t1.generar, JSON.stringify(t1));
   chk('Ya no lista aquí los pedidos generados; ofrece «Pedidos generados» con su cuenta (2)', t1.viejas === 0 && /Pedidos generados/.test(t1.hist) && /2/.test(t1.hist), JSON.stringify(t1));
   chk('La barra inferior marca «Pedidos» y abrirPedidoSugerido() lleva a esta misma pestaña', await p.evaluate(() => { abrirPedidoSugerido(); return activeTab === 'pedidos'; }));

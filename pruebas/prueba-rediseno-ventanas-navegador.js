@@ -69,7 +69,7 @@ const MEDIR = () => {
       const r = await p.evaluate(MEDIR);
       tamanos.add(r.fs);
       chk(`${tag} ${nombre}: un solo encabezado común con título «${titulo}» (h1) y descripción`,
-          r.n === 1 && r.tit === titulo && r.h1 === 'H1' && r.desc.length > 5, JSON.stringify(r));
+          r.n === 1 && r.tit === titulo && r.h1 === 'H1' && (r.desc.length > 5 || nombre.indexOf('Pedidos (Pedido sugerido)') === 0 /* v5.90: Pedidos va sin descripción (diseño aprobado) */), JSON.stringify(r));
       chk(`${tag} ${nombre}: ${conVolver ? 'Volver a la izquierda del título, ≥ 44 px' : 'sin Volver (ventana principal)'}`, r.volver === conVolver && r.volverOk, JSON.stringify(r));
       if (conPunto) chk(`${tag} ${nombre}: conserva el punto de sincronía con texto accesible`, /Sincroniza/.test(r.punto || ''), String(r.punto));
       chk(`${tag} ${nombre}: sin encabezados del estilo anterior y sin desplazamiento horizontal`, r.viejas === 0 && !r.desborde, JSON.stringify(r));

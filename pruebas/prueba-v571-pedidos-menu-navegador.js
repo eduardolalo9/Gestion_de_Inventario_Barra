@@ -51,7 +51,7 @@ const PUERTO = process.env.PUERTO || '8080';
     const btn = document.getElementById('psMenuBtn'), lista = document.getElementById('psMenuLista');
     const r = btn && btn.getBoundingClientRect();
     const fuente = [...document.querySelectorAll('.ps-fuente [data-ps-accion="fuente"]')].map(b => { const q = b.getBoundingClientRect(); return { t: b.textContent.trim(), h: Math.round(q.height), p: b.getAttribute('aria-pressed'), n: b.getAttribute('aria-label') }; });
-    const filtros = [...document.querySelector('.ps-filtros:not(.ps-fuente)').children].map(e => Math.round(e.getBoundingClientRect().top));
+    const filtros = [...document.querySelector('.ps-bus').children].filter(e => !e.classList.contains('sbx-sr') && e.getBoundingClientRect().height > 0).map(e => Math.round(e.getBoundingClientRect().top));
     const acceso = document.getElementById('psHistorialBtn').getBoundingClientRect();
     const tarjeta = document.querySelector('[data-ps-card]');
     return {
@@ -68,7 +68,7 @@ const PUERTO = process.env.PUERTO || '8080';
   chk('★ «Exportar Excel» es opción del ⋮ y conserva el id #psExportBtn (ya no hay botón suelto)', a.exportDentro && a.exportSuelto === 1);
   chk('Acceso «Pedidos generados» compacto (44–48 px)', a.accesoAlto >= 44 && a.accesoAlto <= 48, a.accesoAlto);
   chk('★ Base de la existencia: dos mitades «Sistema | Conteo» de ≥ 44 px, con aria-pressed y nombre completo', a.fuente.length === 2 && a.fuente[0].t === 'Sistema' && a.fuente[1].t === 'Conteo' && a.fuente.every(f => f.h >= 44) && a.fuente[0].p === 'true' && a.fuente[1].p === 'false' && /Existencia del sistema/.test(a.fuente[0].n) && /Conteo de todas las áreas/.test(a.fuente[1].n), JSON.stringify(a.fuente));
-  chk('★ UNA sola franja de filtros: Bajo stock, Grupos y Ordenar en la misma línea', a.filtros.length === 3 && a.filtros.every(t => Math.abs(t - a.filtros[0]) <= 2), JSON.stringify(a.filtros));
+  chk('★ UNA sola franja (v5.90): búsqueda, Ordenar y Filtros en la misma línea', a.filtros.length === 3 && a.filtros.every(t => Math.abs(t - a.filtros[0]) <= 2), JSON.stringify(a.filtros));
   chk('Ordenar compacto: sin el texto «Ordenar por» visible, pero el selector conserva su nombre accesible', a.etqOrdenar === 0 && a.ordenAria === 'Ordenar por');
   chk('★ La lista empieza más arriba (primera tarjeta antes de 420 px; antes ≈ 515 px)', a.tarjetaTop !== null && a.tarjetaTop < 420, a.tarjetaTop);
   chk('Sin desborde horizontal a 412 px', !a.desborde);
@@ -101,7 +101,7 @@ const PUERTO = process.env.PUERTO || '8080';
   // Base sistema ↔ conteo sigue funcionando
   await p.click('[data-ps-fuente="conteo"]'); await p.waitForTimeout(200);
   const fz = await p.evaluate(() => ({ p: document.querySelector('[data-ps-fuente="conteo"]').getAttribute('aria-pressed'), nota: document.getElementById('psFuenteNota').textContent }));
-  chk('★ Tocar «Conteo» cambia la base (aria-pressed y nota del conteo físico)', fz.p === 'true' && /conteo físico/.test(fz.nota), JSON.stringify(fz));
+  chk('★ Tocar «Conteo» cambia la base (aria-pressed y nota del conteo físico)', fz.p === 'true' && /conteo físico/i.test(fz.nota), JSON.stringify(fz));
   await p.click('[data-ps-fuente="sistema"]'); await p.waitForTimeout(200);
 
   // Permisos: sin inventory.export no aparece Exportar (el ⋮ conserva «Pedidos generados»)
@@ -159,7 +159,7 @@ const PUERTO = process.env.PUERTO || '8080';
     await p.click('#psMenuBtn'); await p.waitForTimeout(80);
     const r = await p.evaluate(() => {
       const q = document.getElementById('psMenuLista').getBoundingClientRect();
-      const filtros = [...document.querySelector('.ps-filtros:not(.ps-fuente)').children].map(e => Math.round(e.getBoundingClientRect().top));
+      const filtros = [...document.querySelector('.ps-bus').children].filter(e => !e.classList.contains('sbx-sr') && e.getBoundingClientRect().height > 0).map(e => Math.round(e.getBoundingClientRect().top));
       return { dentro: q.left >= 0 && q.right <= window.innerWidth, desborde: document.documentElement.scrollWidth > window.innerWidth, una: filtros.every(t => Math.abs(t - filtros[0]) <= 2) };
     });
     chk(`${w} px · ${tema}: menú dentro de la pantalla, filtros en una línea, sin desborde`, r.dentro && !r.desborde && r.una, JSON.stringify(r));

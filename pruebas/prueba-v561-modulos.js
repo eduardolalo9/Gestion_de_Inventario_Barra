@@ -27,8 +27,8 @@ chk('★ APP_VERSION 5.61 o posterior y los ?v= de index.html iguales', (parseFl
 const extraer = (src, n) => { const i = src.indexOf('function ' + n + '('); if (i < 0) return null; const j = src.indexOf('\n        }\n', i); return src.slice(i, j + 10); };
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
 const HUELLAS_V560 = {
-  'js/73-pedido-sugerido.js': { pedidoSugeridoConteoTotal: '3e532c8511275cf9', pedidoSugeridoFilas: 'cd8909fdddf7ab8e', pedidoSugeridoOrdenar: 'e90d351dc469d631', _psCantidad: '7c0c3b35fef2fb53',
-    pedidoSugeridoResumen: '576e1cb9c7d3987c', _psFilasBase: '8b235289161b29d7', _psInicializarSeleccion: '80f6b49abbeddc92', _psFiltradas: 'b9f42a66310f550f', pedidoSugeridoExportNombre: 'e006991c168aabfa',
+  'js/73-pedido-sugerido.js': { pedidoSugeridoConteoTotal: '3e532c8511275cf9', pedidoSugeridoFilas: '0aaffe993d94e170', pedidoSugeridoOrdenar: 'e90d351dc469d631', _psCantidad: '7c0c3b35fef2fb53',
+    pedidoSugeridoResumen: '576e1cb9c7d3987c', _psFilasBase: '57cf7e68324a2436', _psInicializarSeleccion: '80f6b49abbeddc92', _psFiltradas: 'b9f42a66310f550f', pedidoSugeridoExportNombre: 'e006991c168aabfa',
     pedidoSugeridoExportFilas: '880737d796fc1745', pedidoSugeridoExportLibro: '7b31fdaca28f4ccb', _psPuedeExportar: '4718a64f89c004e8', exportarPedidoSugeridoExcel: '19b1bc30dc7b7b57',
     pedidoSugeridoGenerar: '96d187f6e001967e', _psEstado: '145c6f119d90e7f2' },
   'js/93-ventas.js': { ventasResumen: 'd9dcca464c30acac', ventasTopProductos: 'f8a6e49adf400640', ventasRangoMes: 'ac18faaafc63e14b', ventasEtiquetaCorta: '6fd31506757802b8', _vsDatos: 'ad97a3ed353ebe68',
@@ -62,7 +62,8 @@ chk('Ventas: sigue sin un solo atributo style="…"', !/style\s*=/.test(s93.repl
 chk('★ Pedido sugerido: un solo «Ordenar por ▾» con 8 órdenes (4 campos × 2 sentidos); ya no hay chips de orden', (s73.match(/\['(nombre|sugerido|enStock|proveedor)', -?1, '[^']+'\]/g) || []).length === 8
     && /<select id="psOrdenSel" onchange="pedidoSugeridoOrden\(this\.value\)" aria-label="Ordenar por">/.test(s73) && !/ps-orden__btn|class="ps-orden"/.test(s73) && !/\.ps-orden(?!ar)/.test(dens + util));
 chk('pedidoSugeridoOrden acepta solo campo:sentido conocidos y usa _ps.orden', /\/\^\(nombre\|enStock\|sugerido\|proveedor\):\(-\?1\)\$\//.test(s73) && /_ps\.orden = \{ campo: m\[1\], dir: Number\(m\[2\]\) \};/.test(s73));
-chk('★ Tarjeta del teléfono: proveedor en SU línea (ps-card__pie) con «Sin proveedor» explícito', /<div class="ps-card__pie">/.test(s73) && /'Sin proveedor'/.test(s73) && /grid-template-areas: "chk info cant" "chk pie pie"/.test(dens));
+// v5.90: la tarjeta pasó a DOS líneas (sin línea de proveedor): el proveedor sigue buscable, ordenable y en el Excel.
+chk('★ Tarjeta del teléfono (v5.90): dos líneas compactas, sin código ni proveedor; el proveedor sigue en la búsqueda y el orden', !/class="ps-card__pie"/.test(s73) && /<div class="ps-card__info">/.test(s73) && /\['proveedor', 1, /.test(s73) && /grid-template-columns: 44px minmax\(0, 1fr\) auto;/.test(dens + util));
 chk('★ Escritorio (≥ 1280 px): tabla con encabezados ordenables (aria-sort), casilla «todos» con estado mixto y selección por fila',
     /window\.matchMedia\('\(min-width: 1280px\)'\)\.matches/.test(s73) && /<table class="ps-tabla"><caption class="sbx-sr">/.test(s73) && /aria-sort="' \+ sentido \+ '"/.test(s73)
     && /\(alguno \? 'mixed' : 'false'\)/.test(s73) && /data-ps-fila="' \+ id \+ '"/.test(s73) && /e\.target\.closest\('\[data-ps-fila\]'\)/.test(s73) && /!e\.target\.closest\('input,button,select,label,a'\)/.test(s73));

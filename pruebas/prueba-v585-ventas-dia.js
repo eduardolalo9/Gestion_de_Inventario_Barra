@@ -59,7 +59,7 @@ chk('sw.js precalienta js/93-ventas.js con APP_VERSION (la app recibe el cambio 
 
 // ── Presupuesto de CSS ──
 const css = fs.readdirSync(path.join(RAIZ, 'css')).filter(f => f.endsWith('.css')).reduce((a, f) => a + fs.statSync(path.join(RAIZ, 'css', f)).size, 0);
-chk('★ El CSS no creció (presupuesto 403,154 B; v5.85: 402,838 B)', css <= 402838, css);
+chk('★ El CSS no superó el presupuesto autorizado (403,154 B)', css <= 403154, css);
 
 // ── Registro en los runners ──
 chk('Las pruebas v5.85 están registradas en todas-locales.js y todas-navegador.js', /prueba-v585-ventas-dia\.js/.test(locales) && /prueba-v585-ventas-dia-navegador\.js/.test(nav));

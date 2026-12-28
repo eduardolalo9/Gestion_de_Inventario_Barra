@@ -170,25 +170,27 @@ async function descargar(p, accion) {
   const s0 = await p.evaluate(() => ({
     chips: document.querySelectorAll('.ps-orden, .ps-orden__btn').length, tabla: !!document.querySelector('.ps-tabla'),
     opciones: [...document.querySelectorAll('#psOrdenSel option')].map(o => o.value), etq: (document.getElementById('psOrdenSel') || { getAttribute() {} }).getAttribute('aria-label'),   /* v5.71: el texto visible se quitó; queda el nombre accesible */
-    selH: Math.round(document.querySelector('.ps-ordenar').getBoundingClientRect().height),
-    ids: [...document.querySelectorAll('.ps-card .ps-card__cod')].map(e => e.textContent)
+    selH: Math.round(document.getElementById('psOrdenSel').parentElement.getBoundingClientRect().height),
+    ids: [...document.querySelectorAll('.ps-card:not(.ps-card--sin)')].map(e => e.getAttribute('data-ps-card'))
   }));
   chk('★ Pedido sugerido: un solo «Ordenar por ▾» con 8 órdenes (ya no hay chips de orden) y tarjetas en el teléfono', s0.chips === 0 && !s0.tabla && s0.etq === 'Ordenar por' && s0.opciones.length === 8 && s0.selH >= 44, JSON.stringify(s0));
   chk('Pedido sugerido: orden inicial por producto A–Z (LIMON, RON, TEQUILA)', s0.ids.join(',') === 'C,B,A', s0.ids.join(','));
   await p.selectOption('#psOrdenSel', 'sugerido:-1'); await p.waitForTimeout(250);
-  const s1 = await p.evaluate(() => ({ ids: [...document.querySelectorAll('.ps-card .ps-card__cod')].map(e => e.textContent), sug: pedidoSugeridoFilas(products, { soloBajo: true }).map(f => f.id + ':' + f.sugerido), orden: _ps.orden }));
+  const s1 = await p.evaluate(() => ({ ids: [...document.querySelectorAll('.ps-card:not(.ps-card--sin)')].map(e => e.getAttribute('data-ps-card')), sug: pedidoSugeridoFilas(products, { soloBajo: true }).map(f => f.id + ':' + f.sugerido), orden: _ps.orden }));
   chk('★ Ordenar por «Sugerido (mayor primero)» reordena: TEQUILA 8, RON 4, LIMON 3', s1.ids.join(',') === 'A,B,C' && s1.orden.campo === 'sugerido' && s1.orden.dir === -1, JSON.stringify(s1));
   await p.selectOption('#psOrdenSel', 'proveedor:1'); await p.waitForTimeout(250);
-  chk('Ordenar por «Proveedor (A–Z)»: DISTRIBUIDORA…, MERCADO CENTRAL y al final el que no tiene', (await p.evaluate(() => [...document.querySelectorAll('.ps-card .ps-card__cod')].map(e => e.textContent).join(','))) === 'A,C,B');
+  chk('Ordenar por «Proveedor (A–Z)»: DISTRIBUIDORA…, MERCADO CENTRAL y al final el que no tiene', (await p.evaluate(() => [...document.querySelectorAll('.ps-card:not(.ps-card--sin)')].map(e => e.getAttribute('data-ps-card')).join(','))) === 'A,C,B');
   await p.selectOption('#psOrdenSel', 'enStock:-1'); await p.waitForTimeout(250);
-  chk('Ordenar por «En stock (mayor primero)»: LIMON 5, TEQUILA 2, RON 1', (await p.evaluate(() => [...document.querySelectorAll('.ps-card .ps-card__cod')].map(e => e.textContent).join(','))) === 'C,A,B');
+  chk('Ordenar por «En stock (mayor primero)»: LIMON 5, TEQUILA 2, RON 1', (await p.evaluate(() => [...document.querySelectorAll('.ps-card:not(.ps-card--sin)')].map(e => e.getAttribute('data-ps-card')).join(','))) === 'C,A,B');
   await p.selectOption('#psOrdenSel', 'nombre:1'); await p.waitForTimeout(250);
-  const s2 = await p.evaluate(() => [...document.querySelectorAll('.ps-card')].map(c => { const pr = c.querySelector('.ps-card__prov'), nom = c.querySelector('.ps-card__nom'), cif = c.querySelector('.ps-card__cifras');
-    const ps = pr.querySelector('span'); return { id: c.querySelector('.ps-card__cod').textContent, prov: pr.textContent.trim(), recortado: ps.scrollHeight > ps.clientHeight + 1 || ps.scrollWidth > ps.clientWidth + 1, provW: Math.round(pr.getBoundingClientRect().width), provTop: Math.round(pr.getBoundingClientRect().top), nomBottom: Math.round(nom.getBoundingClientRect().bottom), metaBottom: Math.round(c.querySelector('.ps-card__meta').getBoundingClientRect().bottom), cifTop: Math.round(cif.getBoundingClientRect().top), sug: c.querySelector('.ps-card__sug').textContent, h: Math.round(c.getBoundingClientRect().height) }; }));
-  const tq = s2.find(x => x.id === 'A'), ron = s2.find(x => x.id === 'B');
-  chk('★ Proveedor en SU línea, debajo del nombre y del código, y COMPLETO a 360 px (antes se cortaba a 1 carácter)', tq && tq.provTop >= tq.metaBottom - 1 && tq.provW >= 120 && !tq.recortado && tq.prov === 'DISTRIBUIDORA DE VINOS Y LICORES DEL BAJÍO', JSON.stringify(tq));
-  chk('Sin proveedor lo dice («Sin proveedor») y Stock/Mín quedan en la misma línea del proveedor', ron && ron.prov === 'Sin proveedor' && Math.abs(ron.cifTop - ron.provTop) <= 6, JSON.stringify(ron));
-  chk('La tarjeta muestra el sugerido junto al código (Sug. 8) y sigue compacta: ≤ 96 px; solo un proveedor muy largo la alarga (≤ 125 px)', tq.sug === 'Sug. 8' && s2.filter(x => x.id !== 'A').every(x => x.h <= 96) && tq.h <= 125, JSON.stringify(s2.map(x => x.id + ':' + x.h)));
+  // v5.90: la tarjeta es de dos líneas y ya no muestra código ni proveedor; el proveedor sigue en la búsqueda.
+  const s2 = await p.evaluate(() => [...document.querySelectorAll('.ps-card')].map(c => ({ id: c.getAttribute('data-ps-card'), sug: (c.querySelector('.ps-card__sug') || { textContent: '' }).textContent, h: Math.round(c.getBoundingClientRect().height),
+    sinProv: !c.querySelector('.ps-card__prov, .ps-card__cod, .ps-card__pie') })));
+  const tq = s2.find(x => x.id === 'A');
+  chk('★ v5.90 · Tarjeta compacta de dos líneas (≤ 72 px), con el sugerido visible (Sug. 8) y sin código ni línea de proveedor', tq && tq.sug === 'Sug. 8' && s2.every(x => x.h <= 72 && x.sinProv), JSON.stringify(s2));
+  await p.fill('#sbx-input-pedsug', 'DISTRIBUIDORA'); await p.waitForTimeout(450);
+  chk('★ v5.90 · El proveedor sigue buscable aunque la tarjeta ya no lo muestre', await p.evaluate(() => [...document.querySelectorAll('.ps-card')].map(c => c.getAttribute('data-ps-card')).join(',')) === 'A');
+  await p.fill('#sbx-input-pedsug', ''); await p.waitForTimeout(450);
   const pie0 = await p.evaluate(() => document.querySelector('#ps-pie .ps-pie__txt').textContent);
   chk('★ D6 · Total estimado con 2 decimales: 8×$300 + 3×$24.50 = $2,473.50 (RON sin precio)', /3 productos · Total est\. \$2,473\.50/.test(pie0) && /1 sin precio/.test(pie0), pie0);
   await p.click('.ps-check[data-ps-pid="C"]'); await p.waitForTimeout(200);
@@ -220,9 +222,9 @@ async function descargar(p, accion) {
   chk('Vacío: una búsqueda sin resultados dice «Sin coincidencias»', await p.evaluate(() => /Sin coincidencias/.test(document.querySelector('.ps-vacio').textContent)));
   await p.fill('#sbx-input-pedsug', ''); await p.waitForTimeout(450);
   await p.evaluate(() => { products.forEach(x => { x.stockMinimo = 0; }); renderTab(); }); await p.waitForTimeout(200);
-  chk('Vacío: sin nada bajo el mínimo dice «Nada que pedir» y el total es $0.00', await p.evaluate(() => { const v = document.querySelector('.ps-vacio'); return !!v && /Nada que pedir/.test(v.textContent) && /\$0\.00/.test(document.querySelector('#ps-pie').textContent) && document.querySelector('.ps-pie__btn').disabled; }));
-  await p.click('.ps-filtros [data-ps-accion="bajo"]'); await p.waitForTimeout(200);
-  chk('Vacío: sin filtro «Bajo stock» y sin mínimos dice «Sin productos con mínimo»', await p.evaluate(() => { const v = document.querySelector('.ps-vacio'); return !!v && /Sin productos con mínimo/.test(v.textContent); }));
+  chk('Vacío: sin mínimos en el catálogo dice «Sin productos con mínimo» y el total es $0.00', await p.evaluate(() => { const v = document.querySelector('.ps-vacio'); return !!v && /Sin productos con mínimo/.test(v.textContent) && /\$0\.00/.test(document.querySelector('#ps-pie').textContent) && document.querySelector('.ps-pie__btn').disabled; }));
+  await p.click('[data-ps-accion="filtros"]'); await p.click('[data-ps-accion="fil-sin"]'); await p.waitForTimeout(200);
+  chk('Vacío: con «Mostrar artículos sin sugerido» apagado dice «Nada que pedir» (v5.90; antes el filtro «Bajo stock»)', await p.evaluate(() => { const v = document.querySelector('.ps-vacio'); return !!v && /Nada que pedir/.test(v.textContent); }));
   chk('Pedido sugerido (teléfono): sin errores de JavaScript', errs.length === 0, errs.join(' | '));
   await ctx.close();
   // Sin permiso de exportar
@@ -238,7 +240,7 @@ async function descargar(p, accion) {
     cab: [...document.querySelectorAll('.ps-tabla thead th')].map(th => th.textContent.replace(/[↑↓]/g, '').trim()), sort: document.querySelector('.ps-tabla th[aria-sort="ascending"]').textContent.trim(),
     todos: document.querySelector('.ps-tabla thead .ps-check').getAttribute('aria-checked'), microBtn: !!document.querySelector('.ps-micro__sel'),
     impA: document.querySelector('[data-ps-importe="A"]').textContent, precioC: [...document.querySelector('[data-ps-fila="C"]').cells].map(c => c.textContent.trim()) }));
-  chk('★ Escritorio (1366): TABLA con casilla, Producto, Proveedor, Stock, Mín, Sugerido, Pedir, Precio e Importe; sin tarjetas', t0.tabla && t0.tarjetas === 0 && t0.filas === 3 && t0.cab.slice(1).join('|') === 'Producto|Proveedor|Stock|Mín|Sugerido|Pedir|Precio|Importe', JSON.stringify(t0));
+  chk('★ Escritorio (1366): TABLA con casilla, Producto, Proveedor, Stock, Mín, Sugerido, Pedir, Precio e Importe; sin tarjetas', t0.tabla && t0.tarjetas === 0 && t0.filas === 4 &&   /* v5.90: «0012» (sin sugerido) también sale, porque «Mostrar artículos sin sugerido» viene encendido */ t0.cab.slice(1).join('|') === 'Producto|Proveedor|Stock|Mín|Sugerido|Pedir|Precio|Importe', JSON.stringify(t0));
   chk('Tabla: orden marcado con aria-sort, todo marcado al inicio y «marcar todos» es la casilla del encabezado', t0.sort.indexOf('Producto') === 0 && t0.todos === 'true' && !t0.microBtn, JSON.stringify(t0));
   chk('★ D6 · Tabla: precio e importe con 2 decimales ($24.50, $73.50, $2,400.00)', t0.impA === '$2,400.00' && t0.precioC[7] === '$24.50' && t0.precioC[8] === '$73.50', JSON.stringify(t0.precioC));
   await p.click('[data-ps-fila="B"] td.ps-tabla__prov'); await p.waitForTimeout(200);
@@ -252,9 +254,9 @@ async function descargar(p, accion) {
   chk('★ Cambiar Pedir a 10 actualiza el Importe de la fila ($3,000.00) y el total ($3,073.50)', await p.evaluate(() => document.querySelector('[data-ps-importe="A"]').textContent === '$3,000.00' && /\$3,073\.50/.test(document.querySelector('#ps-pie').textContent)));
   await p.click('.ps-tabla th[aria-sort] [data-ps-orden="sugerido"]'); await p.waitForTimeout(200);
   const t2 = await p.evaluate(() => ({ ids: [...document.querySelectorAll('.ps-tabla tbody tr')].map(r => r.getAttribute('data-ps-fila')).join(','), sel: document.getElementById('psOrdenSel').value, aria: document.querySelector('[data-ps-orden="sugerido"]').closest('th').getAttribute('aria-sort') }));
-  chk('★ Encabezado «Sugerido» ordena la tabla (3, 4, 8) y el selector «Ordenar por» se pone al día', t2.ids === 'C,B,A' && t2.sel === 'sugerido:1' && t2.aria === 'ascending', JSON.stringify(t2));
+  chk('★ Encabezado «Sugerido» ordena la tabla (3, 4, 8) y el selector «Ordenar por» se pone al día', t2.ids === '0012,C,B,A' && t2.sel === 'sugerido:1' && t2.aria === 'ascending', JSON.stringify(t2));
   await p.click('.ps-tabla th[aria-sort] [data-ps-orden="sugerido"]'); await p.waitForTimeout(200);
-  chk('Tocar el mismo encabezado invierte el sentido (8, 4, 3) y el selector lo refleja', await p.evaluate(() => [...document.querySelectorAll('.ps-tabla tbody tr')].map(r => r.getAttribute('data-ps-fila')).join(',') === 'A,B,C' && document.getElementById('psOrdenSel').value === 'sugerido:-1'));
+  chk('Tocar el mismo encabezado invierte el sentido (8, 4, 3) y el selector lo refleja', await p.evaluate(() => [...document.querySelectorAll('.ps-tabla tbody tr')].map(r => r.getAttribute('data-ps-fila')).join(',') === 'A,B,C,0012' && document.getElementById('psOrdenSel').value === 'sugerido:-1'));
   await p.click('.ps-tabla thead .ps-check'); await p.waitForTimeout(150);
   chk('La casilla del encabezado quita todos', await p.evaluate(() => document.querySelectorAll('.ps-tabla tbody .ps-check--on').length === 0 && document.querySelector('.ps-pie__btn').disabled));
   await p.click('.ps-tabla thead .ps-check'); await p.waitForTimeout(150);
@@ -264,7 +266,7 @@ async function descargar(p, accion) {
   const m1366 = await p.evaluate(MEDIR, '.ps-pantalla');
   chk('Escritorio 1366: sin desborde de página', m1366 && !m1366.desborde, JSON.stringify(m1366));
   await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(400);
-  chk('★ Al bajar de 1280 px se vuelve a pintar en tarjetas y se conservan selección y cantidades (A 10)', await p.evaluate(() => !document.querySelector('.ps-tabla') && document.querySelectorAll('.ps-card').length === 3 && document.querySelector('.ps-input[data-ps-pid="A"]').value === '10'));
+  chk('★ Al bajar de 1280 px se vuelve a pintar en tarjetas y se conservan selección y cantidades (A 10)', await p.evaluate(() => !document.querySelector('.ps-tabla') && document.querySelectorAll('.ps-card').length === 4 && document.querySelector('.ps-input[data-ps-pid="A"]').value === '10'));
   chk('Pedido sugerido (escritorio): sin errores de JavaScript', errs.length === 0, errs.join(' | '));
   await ctx.close();
 
