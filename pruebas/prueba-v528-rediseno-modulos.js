@@ -131,12 +131,12 @@ chk('Pedido sugerido: "Generar pedido" usa el carrito de siempre (addToCart + op
 // Decisión de Eduardo (16-oct-2026): el diseño de filas de una línea NO; se
 // conserva el diseño de siempre (mismas tarjetas, botones y orden) y solo se
 // compacta con CSS acotado a .if-pantalla--compacta.
-const fnAud = extraerFuncion(ui85, 'renderAuditoriaSeleccion');
+const fnAud = extraerFuncion(ui85, 'renderAuditoriaSeleccion') + extraerFuncion(ui85, '_ifAreaHtml');
 const fnCab = extraerFuncion(ui85, '_renderInventarioFisicoHeader');
 chk('Inventario: pantalla compacta sobre el diseño de siempre (tarjetas de área, no filas)',
     /if-pantalla if-pantalla--compacta/.test(fnAud) && /audit-area-card/.test(fnAud) && /if-areas if-areas--compacto/.test(fnAud) && !/if-fila/.test(ui85));
 chk('Inventario: mismas acciones (Reabrir, Cerrar área para todos, Ver, Habilitar) con su texto visible',
-    /<\/i> Reabrir<\/button>/.test(fnAud) && /Cerrar área para todos<\/button>/.test(fnAud) && /<\/i> Ver<\/button>/.test(ui85) && /<\/i> Habilitar<\/button>/.test(ui85));
+    /<\/i> Reabrir<\/button>/.test(fnAud) && /<\/i> Cerrar<\/button>/.test(fnAud) && / para todos"/.test(fnAud) && /<\/i> Ver<\/button>/.test(ui85) && /<\/i> Habilitar<\/button>/.test(ui85));
 chk('Inventario: Reabrir sigue exigiendo inventory.reopenArea', /hasPermission\('inventory\.reopenArea'\)/.test(fnAud));
 chk('Inventario: el estado se sigue leyendo completo ("INVENTARIO BARRA" queda para lectores de pantalla)',
     /if-badge-pre">INVENTARIO BARRA <\/span>SINCRONIZADO/.test(fnCab) && /if-badge-pre">INVENTARIO BARRA <\/span>CONTABILIZADO/.test(fnCab)

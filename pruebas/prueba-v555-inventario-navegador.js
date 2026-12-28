@@ -61,6 +61,7 @@ const MONTAR = () => {
   _inventarioActivoId = 'inv-1007'; _inventarioActivo = window.__store.inv['inv-1007']; _inventarioActivoCarga = 'ok';
   isAuditoriaMode = true; auditoriaView = 'seleccion'; auditoriaAreaActiva = null; activeTab = 'inventario'; renderTab();
 };
+const exp = async (p, modo) => { await p.locator('[data-if-menu]').click(); await p.locator('[data-if-accion="' + modo + '"]').click(); };   // v5.90: descargar / compartir viven en el ⋮
 const menuAnular = async (p) => { await p.locator('[data-if-menu]').click(); await p.locator('[data-if-accion="anular"]').click(); };
 const toastTxt = (p) => p.locator('#toastMessage').textContent();
 const verActivo = (p, id) => p.evaluate((i) => { _inventarioActivoId = i; _inventarioActivo = window.__store.inv[i]; auditoriaView = 'seleccion'; activeTab = 'inventario'; notificationTimeout = null; renderTab(); }, id);
@@ -80,13 +81,15 @@ const verActivo = (p, id) => p.evaluate((i) => { _inventarioActivoId = i; _inven
 
   // ═══ 1 · Inventario CONTABILIZADO: descargar / compartir ═══
   const tarjeta = p.locator('.pm-paso--hecho');
-  chk('★ La tarjeta «Contabilizado» muestra el botón «Descargar / Compartir»', await tarjeta.count() === 1 && await tarjeta.locator('.cx-btn-inv').count() === 1 && /Descargar \/ Compartir/.test(await tarjeta.locator('.cx-btn-inv').innerText()));
+  await p.locator('[data-if-menu]').click();
+  chk('★ El ⋮ de «Contabilizado» ofrece «Descargar» y «Compartir»', (await p.locator('[data-if-accion]').allInnerTexts()).map(t => t.trim()).join('|') === 'Descargar|Compartir');
   chk('Un contabilizado NO ofrece «Anular inventario» (ya es el stock inicial de la semana)', await p.locator('text=Anular inventario').count() === 0);
-  const caja = await tarjeta.locator('.cx-btn-inv').boundingBox();
-  chk('El botón mide ≥ 44 px y cabe en 390 px', caja && caja.height >= 44 && caja.x >= 0 && caja.x + caja.width <= 390, JSON.stringify(caja));
+  const caja = await p.locator('[data-if-accion="descargar"]').boundingBox();
+  chk('La opción mide ≥ 44 px y cabe en 390 px', caja && caja.height >= 44 && caja.x >= 0 && caja.x + caja.width <= 390, JSON.stringify(caja));
+  await p.keyboard.press('Escape');
   if (CAPTURAS) await p.screenshot({ path: path.join(CAPTURAS, 'contabilizado-botones-390.png') });
   const antes = await p.evaluate(() => JSON.stringify({ p: products, c: auditoriaConteo, inv: window.__store.inv, ls: Object.keys(localStorage).sort().map(k => k + '=' + localStorage.getItem(k)) }));
-  await tarjeta.locator('.cx-btn-inv').click(); await p.waitForTimeout(500);
+  await exp(p, 'descargar'); await p.waitForTimeout(500);
   chk('★ Abre la hoja «Exportar inventario #1007» («conteo al cierre»)', await p.evaluate(() => { const h = document.querySelector('#cxOverlay .cx-hoja'); return !!h && /Exportar inventario #1007/.test(h.innerText) && /conteo al cierre/.test(h.innerText); }));
   chk('★ Lee el snapshot del inventario UNA vez al abrir (para que Compartir no espere a la red)', await p.evaluate(() => window.__lecturas) === 1);
   const foto = await p.evaluate(async () => {
@@ -105,13 +108,13 @@ const verActivo = (p, id) => p.evaluate((i) => { _inventarioActivoId = i; _inven
   const pdf = fs.readFileSync(rutaPdf);
   chk('★ Descargar PDF baja «Inventario_fisico_1007_AAAA-MM-DD.pdf», un PDF válido de 1 hoja A4', /^Inventario_fisico_1007_\d{4}-\d{2}-\d{2}\.pdf$/.test(dl.suggestedFilename()) && pdf.slice(0, 5).toString() === '%PDF-' && (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length === 1, dl.suggestedFilename());
   await p.waitForTimeout(300);
-  await tarjeta.locator('.cx-btn-inv').click(); await p.waitForTimeout(300);
+  await exp(p, 'descargar'); await p.waitForTimeout(300);
   const [dx] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.getByRole('button', { name: /Descargar Excel/ }).click()]);
   const rutaX = path.join(dir, dx.suggestedFilename()); await dx.saveAs(rutaX);
   const x = await p.evaluate((b) => { const wb = XLSX.read(b, { type: 'base64' }); return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 }); }, fs.readFileSync(rutaX).toString('base64'));
   chk('★ El Excel trae los 3 productos con el total convertido de T1 (3.5) y W1 en 0 «Sin conteo (0)»', x.length === 4 && Math.abs(x.find(f => f[1] === 'T1')[13] - 3.5) < 0.01 && x.find(f => f[1] === 'W1')[13] === 0 && x.find(f => f[1] === 'W1')[14] === 'Sin conteo (0)', JSON.stringify(x.map(f => f[1] + ':' + f[13])));
   await p.evaluate(() => { window.__sh = null; navigator.canShare = () => true; navigator.share = async (d) => { window.__sh = { n: d.files.map(f => f.name), t: d.files.map(f => f.type) }; }; });
-  await tarjeta.locator('.cx-btn-inv').click(); await p.waitForTimeout(300);
+  await exp(p, 'compartir'); await p.waitForTimeout(300);
   await p.getByRole('button', { name: /Compartir PDF/ }).click(); await p.waitForTimeout(1200);
   const sh = await p.evaluate(() => window.__sh);
   chk('★ Compartir PDF abre el menú del aparato con «Inventario_fisico_1007…pdf» (application/pdf)', sh && sh.n.length === 1 && /^Inventario_fisico_1007_.*\.pdf$/.test(sh.n[0]) && sh.t[0] === 'application/pdf', JSON.stringify(sh));
@@ -121,7 +124,9 @@ const verActivo = (p, id) => p.evaluate((i) => { _inventarioActivoId = i; _inven
   // ═══ 2 · Inventario CERRADO (antes de contabilizar): descargar/compartir y ANULAR ═══
   await verActivo(p, 'inv-1008'); await p.waitForTimeout(300);
   const paso = p.locator('.pm-paso').first();
-  chk('★ Un inventario CERRADO (aún sin contabilizar) ofrece «Descargar / Compartir» y, en el menú ⋮, «Anular inventario»', await p.locator('.pm-paso .cx-btn-inv').count() === 1 && await p.locator('[data-if-accion="anular"]').count() === 1);
+  await p.locator('[data-if-menu]').click();
+  chk('★ Un inventario CERRADO (aún sin contabilizar) ofrece en el menú ⋮ «Descargar», «Compartir» y «Anular inventario»', await p.locator('[data-if-accion="descargar"], [data-if-accion="compartir"], [data-if-accion="anular"]').count() === 3);
+  await p.keyboard.press('Escape');
   chk('Y sigue ofreciendo Contabilizar o explicando por qué no se puede (no se rompió el paso de contabilizar)', await p.locator('[data-inv-accion="contabilizar"]').count() === 1 || /No se puede contabilizar/.test(await paso.innerText()));
   if (CAPTURAS) await p.screenshot({ path: path.join(CAPTURAS, 'cerrado-botones-390.png') });
   // Cancelar con Escape: no escribe
@@ -152,9 +157,10 @@ const verActivo = (p, id) => p.evaluate((i) => { _inventarioActivoId = i; _inven
   chk('Se avisa que se puede restaurar', /anulado/.test(await toastTxt(p)) && /Mostrar anulados/.test(await toastTxt(p)));
   // El listener real actualiza _inventarioActivo con el documento: se emula con el mismo dato
   await p.evaluate(() => { _inventarioActivo = Object.assign({}, window.__store.inv['inv-1008']); renderTab(); }); await p.waitForTimeout(300);
+  await p.locator('.if-card--plegada [data-if-detalle]').click();   // v5.90: el motivo está dentro de la tarjeta
   chk('★ Anulado: el encabezado dice ANULADO y la tarjeta muestra el motivo, quién y que no se puede contabilizar', await p.evaluate(() => /ANULADO/.test(document.querySelector('.pm-estado--cab').innerText) && /Inventario anulado/.test(document.body.innerText) && /Se creó por error durante una prueba/.test(document.body.innerText) && /No se puede contabilizar/.test(document.body.innerText)));
-  chk('★ Un anulado ya NO ofrece Contabilizar ni Anular, pero sí Restaurar, Descargar / Compartir y Crear el siguiente', await p.locator('[data-inv-accion="contabilizar"]').count() === 0 && await p.locator('.pm-paso >> text=Anular inventario').count() === 0
-      && await p.locator('.pm-paso >> text=Restaurar').count() === 1 && await p.locator('.pm-paso .cx-btn-inv').count() === 1 && /Crear el siguiente/.test(await p.locator('.pm-paso').innerText()));
+  chk('★ Un anulado ya NO ofrece Contabilizar ni Anular, pero sí Restaurar, Descargar, Compartir y Nuevo inventario', await p.locator('[data-inv-accion="contabilizar"]').count() === 0 && await p.locator('[data-if-accion="anular"]').count() === 0
+      && await p.locator('[data-if-accion="restaurar"], [data-if-accion="descargar"], [data-if-accion="compartir"]').count() === 3 && await p.locator('.if-nuevo').count() === 1);
   if (CAPTURAS) await p.screenshot({ path: path.join(CAPTURAS, 'anulado-390.png') });
   // Contabilizar un anulado: la función lo frena antes de escribir
   await p.evaluate(() => { notificationTimeout = null; window.__store.updates.length = 0; });
@@ -164,11 +170,11 @@ const verActivo = (p, id) => p.evaluate((i) => { _inventarioActivoId = i; _inven
 
   // ═══ 3 · Restaurar ═══
   await p.evaluate(() => { notificationTimeout = null; });
-  await p.locator('.pm-paso >> text=Restaurar').click(); await p.waitForTimeout(250);
+  await exp(p, 'restaurar'); await p.waitForTimeout(250);
   chk('Restaurar pide confirmación antes de escribir', await p.locator('#_confirmOverlay').count() === 1 && await p.evaluate(() => window.__store.updates.length) === 0);
   await p.click('#_cfmCancel'); await p.waitForTimeout(500);
   chk('Cancelar la confirmación no escribe', await p.evaluate(() => window.__store.updates.length) === 0);
-  await p.locator('.pm-paso >> text=Restaurar').click(); await p.waitForTimeout(250); await p.click('#_cfmOk'); await p.waitForTimeout(800);
+  await exp(p, 'restaurar'); await p.waitForTimeout(250); await p.click('#_cfmOk'); await p.waitForTimeout(800);
   const up2 = await p.evaluate(() => window.__store.updates.slice());
   chk('★ Restaurar escribe solo anulado=false, restauradoEn y restauradoPor', up2.length === 1 && Object.keys(up2[0].d).sort().join() === 'anulado,restauradoEn,restauradoPor' && up2[0].d.anulado === false && up2[0].d.restauradoPor === 'u', JSON.stringify(up2));
   await p.evaluate(() => { _inventarioActivo = Object.assign({}, window.__store.inv['inv-1008']); renderTab(); }); await p.waitForTimeout(300);

@@ -487,16 +487,19 @@
                    + (on ? '✓ incluida' : 'no incluida') + '</small></button>';
             });
             var oc = _cx.ocupado ? ' disabled aria-busy="true"' : '';
-            h += '</div>'
-               + '<button type="button" class="cx-opc cx-opc--pri" onclick="conteoExportEjecutar(\'pdf\',\'descargar\')"' + oc + '>'
-               + '<span class="cx-ico cx-ico--pdf">PDF</span><span class="cx-opc__t"><b>Descargar PDF</b><small>Hoja lista para imprimir · A4 vertical</small></span></button>'
-               + '<div class="cx-par">'
+            var descargarPdf = '<button type="button" class="cx-opc cx-opc--pri" onclick="conteoExportEjecutar(\'pdf\',\'descargar\')"' + oc + '>'
+               + '<span class="cx-ico cx-ico--pdf">PDF</span><span class="cx-opc__t"><b>Descargar PDF</b><small>Hoja lista para imprimir · A4 vertical</small></span></button>';
+            var compartir = '<div class="cx-par">'
                + '<button type="button" class="cx-opc" onclick="conteoExportEjecutar(\'pdf\',\'compartir\')"' + oc + '>'
                + '<span class="cx-ico cx-ico--pdf">PDF</span><span class="cx-opc__t"><b>Compartir PDF</b><small>WhatsApp, correo…</small></span></button>'
                + '<button type="button" class="cx-opc" onclick="conteoExportEjecutar(\'xlsx\',\'compartir\')"' + oc + '>'
-               + '<span class="cx-ico cx-ico--xls">XLS</span><span class="cx-opc__t"><b>Compartir Excel</b><small>WhatsApp, correo…</small></span></button></div>'
-               + '<button type="button" class="cx-opc" onclick="conteoExportEjecutar(\'xlsx\',\'descargar\')"' + oc + '>'
-               + '<span class="cx-ico cx-ico--xls">XLS</span><span class="cx-opc__t"><b>Descargar Excel</b><small>Detalle por área: enteras, abiertas y total</small></span></button>'
+               + '<span class="cx-ico cx-ico--xls">XLS</span><span class="cx-opc__t"><b>Compartir Excel</b><small>WhatsApp, correo…</small></span></button></div>';
+            var descargarXls = '<button type="button" class="cx-opc" onclick="conteoExportEjecutar(\'xlsx\',\'descargar\')"' + oc + '>'
+               + '<span class="cx-ico cx-ico--xls">XLS</span><span class="cx-opc__t"><b>Descargar Excel</b><small>Detalle por área: enteras, abiertas y total</small></span></button>';
+            h += '</div>'
+               + (_cx.modo === 'compartir' ? '' : descargarPdf)
+               + (_cx.modo === 'descargar' ? '' : compartir)
+               + (_cx.modo === 'compartir' ? '' : descargarXls)
                + '<p class="cx-nota" id="cxNota" role="status">' + (_cx.ocupado ? 'Generando el archivo…' : 'Si tu aparato no permite compartir archivos, se descarga.') + '</p>'
                + '<button type="button" class="cx-cerrar" onclick="conteoExportCerrar()">Cerrar</button></div>';
             return h;
@@ -512,6 +515,7 @@
             if (!conteoExportAplicable(origen)) { showNotification('⚠️ No tienes permiso para exportar el conteo' + (origen ? '' : ' o no hay un inventario abierto')); return; }
             if (document.getElementById('cxOverlay')) return;
             _cx.origen = origen && origen.inventoryId ? { inventoryId: String(origen.inventoryId), numero: origen.numero } : null;
+            _cx.modo = origen && (origen.modo === 'descargar' || origen.modo === 'compartir') ? origen.modo : null;
             _cx.lectura = null;
             _cx.areas = _cxAreasDisponibles().map(function(a) { return a.clave; });
             _cx.previo = document.activeElement;
@@ -525,7 +529,7 @@
             conteoExportPrecargar();
             if (_cx.origen) { _cx.lectura = _cxLeerSnapshot(_cx.origen); _cx.lectura.catch(function() {}); }   // se lee ya, para que Compartir no espere a la red
         }
-        function conteoExportAbrirInventario(inventoryId, numero) { conteoExportAbrir({ inventoryId: inventoryId, numero: numero }); }
+        function conteoExportAbrirInventario(inventoryId, numero, modo) { conteoExportAbrir({ inventoryId: inventoryId, numero: numero, modo: modo }); }
 
         function conteoExportAlternarArea(clave) {
             var i = _cx.areas.indexOf(clave);

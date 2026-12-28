@@ -951,3 +951,48 @@ html[data-theme="light"] #inventarioModal .inv-pie { background: var(--bg); }
 /* v5.83 · modales fijos: el relleno del fondo y la altura máxima salen de aquí (antes style="…" repetido en cada uno) */
 .modal-box.inv-modal { max-height: calc(100dvh - 80px); overflow-y: auto; }
 [role="dialog"].fixed.inset-0 { padding: 12px; }
+
+/* v5.90 · Conteo: tarjeta plegable, «Nuevo inventario» y filtros */
+.if-titulo{flex:1 1 auto;min-width:0;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0;border:0;background:0;color:var(--txt-primary);text-align:left;font:inherit;cursor:pointer}
+.if-titulo[aria-expanded="true"] i{transform:rotate(180deg)}
+.if-resumen{display:none;font-size:var(--d-fs-sm);color:var(--txt-secondary)}
+html body .if-card--plegada>:not(.if-cab):not(.pm-estado--cab):not(.if-resumen):not(.pm-paso--pendiente):not(.if-siempre){display:none!important}
+html body .if-card.if-card--plegada>.if-resumen{display:block;flex:0 0 auto}
+.if-pantalla .if-nuevo{align-self:flex-start;width:auto;min-height:44px;padding:0 16px}
+.if-filtros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px;background:var(--card);border:1px solid var(--border);border-radius:var(--d-radio)}
+.if-filtros p,.if-filtros__campo--ancho,.if-filtros button{grid-column:1/-1;margin:0;font-weight:700}
+.if-filtros__campo{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:var(--d-fs-sm);color:var(--txt-secondary)}
+.if-filtros select,.if-filtros input{width:100%;min-width:0;min-height:44px;padding:0 10px;font:inherit;font-size:16px;color:var(--txt-primary);background:var(--surface);border:1px solid var(--border-mid);border-radius:10px}
+.if-resultado{display:flex;flex-direction:column;gap:4px;width:100%;text-align:left;font:inherit;color:var(--txt-primary);cursor:pointer}
+
+/* v5.90 — Conteo compacto: barra superior, áreas en filas y avance dentro de la tarjeta */
+.if-barra{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+html body .if-barra .audit-user-panel{flex:1 1 0;min-width:0;margin:0;padding:0;border:0;background:0;box-shadow:none;gap:8px}
+html body .if-barra .audit-user-avatar{display:none}
+html body .if-barra .audit-rename-inline{flex:1 0 100%}
+html body .if-barra .if-filtros-btn{width:auto;flex:0 0 auto;margin:0 0 0 auto;min-height:44px;padding:0 12px}
+.if-avance-areas{display:flex;flex-direction:column;gap:6px}
+html body .if-areas.if-areas--compacto{display:flex;flex-direction:column;gap:0;background:var(--card);border:1px solid var(--border);border-radius:var(--d-radio);overflow:hidden}
+html body .if-areas .if-area{display:block;margin:0;padding:0}
+html body .if-areas .if-area+.if-area{border-top:1px solid var(--border)}
+.if-area__fila{display:flex;align-items:center;gap:8px;padding-right:10px}
+html body .if-area .audit-area-card{flex:1 1 auto;min-width:0;width:auto;min-height:60px;margin:0;padding:8px 4px 8px 12px;gap:10px;border:0;border-radius:0;background:0;box-shadow:none}
+.if-area__punto{flex:0 0 8px;width:8px;height:8px;border-radius:50%;background:var(--border-mid)}
+.if-area__punto--cont{background:var(--amber)}.if-area__punto--ok{background:var(--green)}
+html body .if-area .audit-area-status{color:var(--txt-secondary);text-transform:none;letter-spacing:0;background:0;border:0;padding:0;font-weight:500}
+.if-area__mas{flex:0 0 44px;height:44px;padding:0;border:0;background:0;color:var(--txt-secondary);cursor:pointer}
+.if-area__mas[aria-expanded="true"] i{transform:rotate(180deg)}
+html body .if-area .if-area__accion{width:auto;flex:0 0 auto;margin:0;min-height:44px;padding:0 12px}
+html body .if-area .if-area__cerrar{color:var(--amber)}
+.if-area__usuarios{padding:0 10px 8px 30px}
+.if-usr{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-top:1px dashed var(--border-mid)}
+.if-usr__txt{flex:1 1 150px;min-width:0;display:flex;flex-direction:column}
+.if-usr__txt b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.if-usr__txt span{font-size:var(--d-fs-sm);color:var(--txt-secondary)}
+html body .if-usr .if-acc-usuario .bt{width:auto;min-height:44px;margin:0;padding:0 10px}
+.if-filtros[hidden]{display:none}
+html body .if-pantalla--compacta .bt-zona-peligro .bt--peligro{background:var(--card);color:var(--red-text,var(--red));border:1px solid currentColor}
+html body .if-barra .audit-user-id-text,html body .if-barra .audit-user-label{display:none}
+html body .if-barra .audit-rename-btn{flex:0 0 44px;width:44px;height:44px;min-height:44px;margin:0;padding:0;font-size:0}
+html body .if-barra .audit-rename-btn i{font-size:14px!important;margin:0!important}
+html body .if-barra .audit-user-info{flex:0 1 auto;min-width:0}

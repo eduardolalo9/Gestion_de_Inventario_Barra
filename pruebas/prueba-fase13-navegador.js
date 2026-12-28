@@ -34,6 +34,7 @@ const PUERTO = process.env.PUERTO || '8080';
       _authzState.permissions = new Set(permisos);
       _inventarioActivo = inv; _inventarioActivoId = 'INV' + inv.numero;
       activeTab = 'inventario'; auditoriaView = 'selection'; renderTab();
+      document.querySelector('.if-card--plegada [data-if-detalle]')?.click();
       const t = document.getElementById('tabContent');
       const botones = [...t.querySelectorAll('button')].map(b => b.textContent.trim());
       return {
@@ -41,7 +42,7 @@ const PUERTO = process.env.PUERTO || '8080';
         botones: botones,
         contab:  !!t.querySelector('[data-inv-accion="contabilizar"]'),
         txtBtnContab: (t.querySelector('[data-inv-accion="contabilizar"]') || {}).textContent || null,
-        crear:   botones.some(bt => /Crear el siguiente inventario/.test(bt))
+        crear:   botones.some(bt => /Nuevo inventario/.test(bt))
       };
     };
   });

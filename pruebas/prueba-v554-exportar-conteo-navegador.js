@@ -49,23 +49,26 @@ const MONTAR = () => {
   await p.evaluate(FAKE); await p.evaluate(MONTAR); await p.waitForTimeout(400);
 
   // ═══ 1 · El botón en la ventana Inventario ═══
-  const btn = p.locator('#cxAbrirBtn');
-  chk('★ La ventana Inventario muestra el botón «Exportar / Compartir conteo»', await btn.count() === 1 && /Exportar \/ Compartir conteo/.test(await btn.innerText()));
-  const caja = await btn.boundingBox();
-  chk('El botón mide ≥ 44 px de alto y cabe en la pantalla (390 px)', caja && caja.height >= 44 && caja.x >= 0 && caja.x + caja.width <= 390, JSON.stringify(caja));
+  const ITEM = '[data-if-accion="exportar"]';
+  const abrirHoja = async () => { await p.locator('[data-if-menu]').click(); await p.locator(ITEM).click(); };
+  chk('★ v5.90: el ⋮ del inventario abierto ofrece «Exportar / Compartir» (sin botón suelto)', await p.locator(ITEM).count() === 1 && await p.locator('#cxAbrirBtn').count() === 0);
+  await p.locator('[data-if-menu]').click();
+  const caja = await p.locator(ITEM).boundingBox();
+  chk('La opción mide ≥ 44 px de alto y cabe en la pantalla (390 px)', caja && caja.height >= 44 && caja.x >= 0 && caja.x + caja.width <= 390, JSON.stringify(caja));
+  await p.keyboard.press('Escape');
   if (CAPTURAS) { await p.screenshot({ path: path.join(CAPTURAS, 'ventana-inventario-390.png') }); }
   chk('Antes de abrir la hoja, jsPDF NO está cargada (carga bajo demanda)', await p.evaluate(() => typeof window.jspdf === 'undefined'));
   const antes = await p.evaluate(() => JSON.stringify({ p: products, c: auditoriaConteo, ls: Object.keys(localStorage).sort().map(k => k + '=' + localStorage.getItem(k)) }));
 
   // Permisos: sin viewAll (conteo ciego) o sin export, o sin inventario abierto → no hay botón
-  const sinBoton = async (prep) => { await p.evaluate(prep); await p.evaluate(() => renderTab()); await p.waitForTimeout(150); const n = await p.locator('#cxAbrirBtn').count(); await p.evaluate(() => { currentUserRole = 'admin'; _authzState.permissions = new Set(['*']); _inventarioActivo = { numero: 7, estado: 'SINCRONIZADO' }; renderTab(); }); await p.waitForTimeout(150); return n; };
+  const sinBoton = async (prep) => { await p.evaluate(prep); await p.evaluate(() => renderTab()); await p.waitForTimeout(150); const n = await p.locator(ITEM).count(); await p.evaluate(() => { currentUserRole = 'admin'; _authzState.permissions = new Set(['*']); _inventarioActivo = { numero: 7, estado: 'SINCRONIZADO' }; renderTab(); }); await p.waitForTimeout(150); return n; };
   chk('★ Sin inventory.viewAll (cuenta a ciegas) el botón no aparece', await sinBoton(() => { _authzState.permissions = new Set(['inventory.export']); currentUserRole = 'user'; }) === 0);
   chk('Sin inventory.export el botón no aparece', await sinBoton(() => { _authzState.permissions = new Set(['inventory.viewAll']); currentUserRole = 'user'; }) === 0);
   chk('Sin inventario abierto (cerrado / ninguno) el botón no aparece', await sinBoton(() => { _inventarioActivo = null; }) === 0 && await sinBoton(() => { _inventarioActivo = { numero: 7, estado: 'CERRADO' }; }) === 0);
-  chk('(preparación) con permisos completos el botón vuelve', await p.locator('#cxAbrirBtn').count() === 1);
+  chk('(preparación) con permisos completos el botón vuelve', await p.locator(ITEM).count() === 1);
 
   // ═══ 2 · La hoja de opciones ═══
-  await p.locator('#cxAbrirBtn').click(); await p.waitForTimeout(500);
+  await abrirHoja(); await p.waitForTimeout(500);
   chk('★ Se abre la hoja «Exportar conteo activo» como diálogo modal accesible', await p.evaluate(() => { const h = document.querySelector('#cxOverlay .cx-hoja'); return !!h && h.getAttribute('role') === 'dialog' && h.getAttribute('aria-modal') === 'true' && /Exportar conteo activo/.test(h.innerText); }));
   chk('★ Se cargó jsPDF al abrir la hoja (precarga) desde el mismo origen', await p.evaluate(() => !!(window.jspdf && window.jspdf.jsPDF)));
   chk('Dice el inventario (#7) y que incluye las botellas abiertas convertidas', /Inventario #7/.test(await p.locator('.cx-sub').innerText()) && /convertidas/.test(await p.locator('.cx-sub').innerText()));
@@ -86,13 +89,13 @@ const MONTAR = () => {
   chk('Volver a incluir las áreas las deja las 3 activas', await p.evaluate(() => [...document.querySelectorAll('.cx-area')].every(b => b.getAttribute('aria-pressed') === 'true')));
   // Cerrar: Escape y velo
   await p.keyboard.press('Escape'); await p.waitForTimeout(150);
-  chk('Escape cierra la hoja y devuelve el foco al botón de la ventana', await p.locator('#cxOverlay').count() === 0 && await p.evaluate(() => document.activeElement && document.activeElement.id === 'cxAbrirBtn'));
-  await p.locator('#cxAbrirBtn').click(); await p.waitForTimeout(200);
+  chk('Escape cierra la hoja y devuelve el foco al botón de la ventana', await p.locator('#cxOverlay').count() === 0 && await p.evaluate(() => document.activeElement && document.activeElement.hasAttribute('data-if-menu')));
+  await abrirHoja(); await p.waitForTimeout(200);
   await p.locator('.cx-velo').click({ position: { x: 20, y: 20 } }); await p.waitForTimeout(150);
   chk('Tocar fuera de la hoja (el velo) también la cierra', await p.locator('#cxOverlay').count() === 0);
 
   // ═══ 3 · Descargar PDF (descarga REAL) ═══
-  await p.locator('#cxAbrirBtn').click(); await p.waitForTimeout(300);
+  await abrirHoja(); await p.waitForTimeout(300);
   await p.evaluate(() => { notificationTimeout = null; });   // el aviso informativo se descarta si hay otro reciente
   const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.locator('.cx-opc--pri').click()]);
   const rutaPdf = path.join(dir, dl.suggestedFilename()); await dl.saveAs(rutaPdf);
@@ -114,7 +117,7 @@ const MONTAR = () => {
   chk('Orden por grupo y nombre: RON (R1, R2), TEQUILA (T2, T1: DON JULIO antes de 1800), WHISKY (W1)', datos.orden === 'R1,R2,T1,T2,W1' || datos.orden === 'R1,R2,T2,T1,W1', datos.orden);
 
   // ═══ 4 · Descargar Excel (descarga REAL) y lectura con SheetJS ═══
-  await p.locator('#cxAbrirBtn').click(); await p.waitForTimeout(300);
+  await abrirHoja(); await p.waitForTimeout(300);
   const [dx] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.getByRole('button', { name: /Descargar Excel/ }).click()]);
   const rutaX = path.join(dir, dx.suggestedFilename()); await dx.saveAs(rutaX);
   const xb64 = fs.readFileSync(rutaX).toString('base64');
@@ -127,19 +130,19 @@ const MONTAR = () => {
   // ═══ 5 · Compartir (navigator.share simulado) ═══
   await p.evaluate(() => { window.__sh = null; window.__shN = 0; navigator.canShare = () => true; navigator.share = async (d) => { window.__shN++; window.__sh = { files: (d.files || []).map(f => ({ n: f.name, t: f.type, s: f.size })), title: d.title }; }; });
   let bajo = 0; const contar = () => { bajo++; }; p.on('download', contar);
-  await p.locator('#cxAbrirBtn').click(); await p.waitForTimeout(300);
+  await abrirHoja(); await p.waitForTimeout(300);
   await p.getByRole('button', { name: /Compartir PDF/ }).click(); await p.waitForTimeout(1200);
   const shP = await p.evaluate(() => window.__sh);
   chk('★ Compartir PDF abre el menú del aparato con UN archivo .pdf (application/pdf) con contenido', shP && shP.files.length === 1 && /\.pdf$/.test(shP.files[0].n) && shP.files[0].t === 'application/pdf' && shP.files[0].s > 1500, JSON.stringify(shP));
   chk('★ Al compartir NO se descarga nada además (una sola salida) y la hoja se cierra', bajo === 0 && await p.locator('#cxOverlay').count() === 0, 'descargas: ' + bajo);
   await p.evaluate(() => { window.__sh = null; });
-  await p.locator('#cxAbrirBtn').click(); await p.waitForTimeout(300);
+  await abrirHoja(); await p.waitForTimeout(300);
   await p.getByRole('button', { name: /Compartir Excel/ }).click(); await p.waitForTimeout(1200);
   const shX = await p.evaluate(() => window.__sh);
   chk('★ Compartir Excel comparte un .xlsx con el tipo correcto', shX && shX.files.length === 1 && /\.xlsx$/.test(shX.files[0].n) && /spreadsheetml\.sheet$/.test(shX.files[0].t) && shX.files[0].s > 1500, JSON.stringify(shX));
   // Cancelar el menú de compartir (AbortError): sin error, sin descarga, la hoja sigue abierta y los botones se liberan
   await p.evaluate(() => { navigator.share = async () => { const e = new Error('cancelado'); e.name = 'AbortError'; throw e; }; });
-  await p.locator('#cxAbrirBtn').click(); await p.waitForTimeout(300);
+  await abrirHoja(); await p.waitForTimeout(300);
   await p.getByRole('button', { name: /Compartir PDF/ }).click(); await p.waitForTimeout(1000);
   chk('★ Cerrar el menú de compartir (AbortError) no es error: no descarga y la hoja sigue para elegir otra opción', bajo === 0 && await p.locator('#cxOverlay').count() === 1 && await p.evaluate(() => [...document.querySelectorAll('.cx-opc')].every(b => !b.disabled)));
   // Si el aparato no puede compartir archivos → se descarga y se avisa
@@ -152,7 +155,7 @@ const MONTAR = () => {
 
   // ═══ 6 · Doble toque, cantidad de hojas y que no se modifica ningún dato ═══
   await p.evaluate(() => { navigator.canShare = () => false; });
-  await p.locator('#cxAbrirBtn').click(); await p.waitForTimeout(300);
+  await abrirHoja(); await p.waitForTimeout(300);
   let n2 = 0; const c2 = () => { n2++; }; p.on('download', c2);
   await p.evaluate(() => { const b = document.querySelector('.cx-opc--pri'); b.click(); b.click(); b.click(); });
   await p.waitForTimeout(2500); p.off('download', c2);
@@ -166,7 +169,7 @@ const MONTAR = () => {
     for (let i = 0; i < 150; i++) { const id = 'P' + (1000 + i); products.push({ id, name: G[i % 8] + ' MARCA ' + i, group: G[i % 8], unit: 'BOT', stockByArea: {} }); if (i % 4) auditoriaConteo[id] = { almacen: { enteras: i % 9, abiertas: [] }, barra1: { enteras: 1, abiertas: [] } }; }
     renderTab();
   });
-  await p.waitForTimeout(300); await p.locator('#cxAbrirBtn').click(); await p.waitForTimeout(300);
+  await p.waitForTimeout(300); await abrirHoja(); await p.waitForTimeout(300);
   const [dm] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), p.locator('.cx-opc--pri').click()]);
   const rutaM = path.join(dir, 'muchos.pdf'); await dm.saveAs(rutaM);
   const hojasM = (fs.readFileSync(rutaM).toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;

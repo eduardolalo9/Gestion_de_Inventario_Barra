@@ -119,6 +119,7 @@ const PUERTO = process.env.PUERTO || '8080';
     _inventarioActivoId = 'INV7';
     allUsersAuditoria = {}; products = [];
     activeTab = 'inventario'; auditoriaView = 'selection'; renderTab();
+    document.querySelector('.if-card--plegada [data-if-detalle]')?.click();
     const t = document.getElementById('tabContent');
     return { txt: t.innerText.replace(/\s+/g, ' '),
               hayBtn: !!t.querySelector('button[onclick="abrirModalRegistrarFechaRecuento()"]') };
@@ -192,7 +193,7 @@ const PUERTO = process.env.PUERTO || '8080';
   const conFecha = await p.evaluate(() => {
     _inventarioActivo = { numero: 7, estado: 'SINCRONIZADO', fechaCreacion: Date.now(),
                            fechaRecuento: '2026-09-20', creadoPorNombre: 'Eduardo', creadoPorRol: 'ADMIN' };
-    renderTab();
+    renderTab(); document.querySelector('.if-card--plegada [data-if-detalle]')?.click();
     const t = document.getElementById('tabContent');
     return { txt: t.innerText.replace(/\s+/g, ' '),
              hayBtn: !!t.querySelector('button[onclick="abrirModalRegistrarFechaRecuento()"]') };

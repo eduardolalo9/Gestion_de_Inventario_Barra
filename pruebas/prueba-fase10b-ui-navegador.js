@@ -31,6 +31,7 @@ const PUERTO = process.env.PUERTO || '8080';
     auditoriaStatus = { almacen: 'completada', barra1: 'pendiente', barra2: 'pendiente' };
     auditoriaView = 'selection'; activeTab = 'inventario';
     renderTab();
+    document.querySelector('.if-card--plegada [data-if-detalle]')?.click();
   }, estado);
 
   // Contraste WCAG calculado con los colores REALES que pinta el navegador.
@@ -107,10 +108,10 @@ const PUERTO = process.env.PUERTO || '8080';
   chk('★ Entre botones hay al menos 8 px, apilados o lado a lado (no se tocan dos a la vez)', huecos.length > 0 && huecos.every(h => h >= 8 || h <= -40) && hCol >= 8, JSON.stringify([huecos, hCol]));
   chk('No hay desplazamiento horizontal en un teléfono de 390 px',
       await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), '');
-  chk('"Cerrar área para todos" y "Reabrir" ya no son enlaces diminutos dentro de la tarjeta del área',
+  chk('«Cerrar» (para todos) y "Reabrir" ya no son enlaces diminutos dentro de la tarjeta del área',
       await p.evaluate(() => ![...document.querySelectorAll('.audit-area-card a')].length &&
-          [...document.querySelectorAll('.if-area > .bt')].some(b => /Cerrar área para todos/.test(b.innerText)) &&
-          [...document.querySelectorAll('.if-area > .bt')].some(b => /Reabrir/.test(b.innerText))), '');
+          [...document.querySelectorAll('.if-area__accion')].some(b => /para todos/.test(b.getAttribute('aria-label') || '') && b.getBoundingClientRect().height >= 44) &&
+          [...document.querySelectorAll('.if-area__accion')].some(b => /Reabrir/.test(b.innerText))), '');
   chk('Las tarjetas de área miden al menos 56 px de alto',
       await p.evaluate(() => [...document.querySelectorAll('.audit-area-card')].every(c => c.getBoundingClientRect().height >= 56)), '');
   chk('Ya no aparece un segundo "Nuevo Inventario Físico" en la pantalla',
@@ -126,8 +127,8 @@ const PUERTO = process.env.PUERTO || '8080';
   await montar('CERRADO'); await p.waitForTimeout(250);
   m = await p.evaluate(MEDIDAS);
   const aLoAncho = (b) => Math.round(b.h) >= 44 && b.w >= b.wp - 1;   // ocupa su contenedor (v5.30: alto redondeado)
-  chk('Con el inventario cerrado: "Contabilizar" y "Crear el siguiente" son botones grandes y apilados',
-      m.some(b => /Contabilizar/.test(b.t) && aLoAncho(b)) && m.some(b => /Crear el siguiente/.test(b.t) && aLoAncho(b)),
+  chk('Con el inventario cerrado: "Contabilizar" es un botón grande y «Nuevo inventario» (v5.90, fuera de la tarjeta) es táctil',
+      m.some(b => /Contabilizar/.test(b.t) && aLoAncho(b)) && m.some(b => /Nuevo inventario/.test(b.t) && Math.round(b.h) >= 44),
       JSON.stringify(m.map(b => [b.t, Math.round(b.h), Math.round(b.w), Math.round(b.wp)])));
   chk('Con el inventario cerrado no se ofrece "Cerrar Inventario Físico"',
       !m.some(b => /Cerrar Inventario Físico/.test(b.t)), '');
@@ -136,8 +137,8 @@ const PUERTO = process.env.PUERTO || '8080';
   // ── Sin inventario ──────────────────────────────────────────────────────
   await montar(null); await p.waitForTimeout(200);
   m = await p.evaluate(MEDIDAS);
-  chk('Sin inventario: "Crear Inventario Físico" es el primer botón, grande y a lo ancho',
-      m.length >= 2 && /Crear Inventario Físico/.test(m[0].t) && Math.round(m[0].h) >= 44 && m[0].w >= 300, JSON.stringify(m));
+  chk('Sin inventario: "Crear Inventario Físico" es el primer botón de acción, grande y a lo ancho',
+      (n => n.length >= 2 && /Crear Inventario Físico/.test(n[0].t) && Math.round(n[0].h) >= 44 && n[0].w >= 300)(m.filter(b => !/^\s*Filtros/.test(b.t))), JSON.stringify(m));
 
   // ── Modo claro: el contraste se sostiene ───────────────────────────────
   await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
