@@ -109,7 +109,7 @@
             }
             return (typeof inventarioAnulable === 'function' && inventarioAnulable(inv)) ? 'anular' : null;
         }
-        // v5.89 — en un inventario que ya no se cuenta, Descargar y Compartir viven en el ⋮. Mismo permiso que antes
+        // v5.90 — en un inventario que ya no se cuenta, Descargar y Compartir viven en el ⋮. Mismo permiso que antes
         // (conteoExportAplicable); cada opción abre la hoja de exportación mostrando solo sus botones.
         function _ifIdDe(inv) {
             return inv.inventoryId || (typeof _inventarioActivoId !== 'undefined' ? _inventarioActivoId : null);
@@ -168,7 +168,7 @@
             if (e.key === 'Escape' && _ifMenuAbierto) { _ifMenuAbierto = false; _ifMenuPintar(); }
         });
 
-        // v5.89 — la tarjeta muestra el título y, al tocarlo, despliega su información. Un inventario ABIERTO empieza
+        // v5.90 — la tarjeta muestra el título y, al tocarlo, despliega su información. Un inventario ABIERTO empieza
         // desplegado (ahí se trabaja); uno que ya no se cuenta, plegado. Lo elegido se conserva entre repintados.
         var _ifDetalle = { id: null, abierto: null };
         function _ifDetalleAbierto(inv) {
@@ -257,7 +257,7 @@
                 + '<i class="fa-solid fa-chevron-down if-titulo__flecha" aria-hidden="true"></i></button>';
             html += '<div class="if-cab">' + _tituloInv + _ifMenuInventarioHtml(inv) + '</div>';
             html += badge;
-            // v5.89 — el avance sale del conteo cargado en la app: solo vale para el inventario ABIERTO. En uno que ya
+            // v5.90 — el avance sale del conteo cargado en la app: solo vale para el inventario ABIERTO. En uno que ya
             // no se cuenta puede no estar cargado y mostraría un número engañoso (0 / N), así que no se pinta.
             if (inventarioAbierto(inv)) {
                 html += '<span class="if-resumen">' + productosContados.size + ' / ' + products.length + ' contados</span>';
@@ -463,7 +463,7 @@
             return h;
         }
 
-        // v5.89 — crear el siguiente: botón propio, fuera de la tarjeta. Mismos permisos y misma función que antes.
+        // v5.90 — crear el siguiente: botón propio, fuera de la tarjeta. Mismos permisos y misma función que antes.
         // Es el primario salvo que todavía falte contabilizar (entonces el primario es «Contabilizar»).
         function _ifBotonNuevoHtml() {
             var inv = _inventarioActivo;
@@ -473,7 +473,7 @@
                  + '<i class="fa-solid fa-plus" aria-hidden="true"></i> Nuevo inventario</button>';
         }
 
-        // ── v5.89 — Filtros de Conteo (estado y rango de fechas), como en el portal de operaciones ──
+        // ── v5.90 — Filtros de Conteo (estado y rango de fechas), como en el portal de operaciones ──
         //  Sin filtro, la pantalla es la de siempre. Con filtro, en lugar de la tarjeta se listan los inventarios que
         //  coinciden: el activo más los del Historial (misma consulta y mismas reglas de quién ve qué). Solo lee.
         var _ifFiltro = { estado: 'todos', desde: '', hasta: '' };

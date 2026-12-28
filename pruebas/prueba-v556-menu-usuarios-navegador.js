@@ -101,7 +101,7 @@ const MONTAR = () => {
   chk('★ Sin ser administrador no hay menú', await sinMenu(() => { currentUserRole = 'user'; _authzState.permissions = new Set(['inventory.viewAll', 'inventory.export']); }) === 0);
   chk('Sin el permiso de cerrar el inventario (inventory.closeGlobal) no hay menú en uno abierto', await sinMenu(() => { _authzState.permissions = new Set(['inventory.viewAll']); }) === 0);
   await p.evaluate(() => { window.__ir('inv-cont'); }); await p.locator('[data-if-menu]').click();
-  chk('★ v5.89: el menú de un CONTABILIZADO solo descarga y comparte (no se anula: es el stock inicial)', (await p.locator('[data-if-accion]').allInnerTexts()).map(t => t.trim()).join('|') === 'Descargar|Compartir');
+  chk('★ v5.90: el menú de un CONTABILIZADO solo descarga y comparte (no se anula: es el stock inicial)', (await p.locator('[data-if-accion]').allInnerTexts()).map(t => t.trim()).join('|') === 'Descargar|Compartir');
   await p.keyboard.press('Escape'); await p.evaluate(() => { window.__ir('inv-open'); });
   chk('Un inventario abierto de una versión anterior (huérfano) no tiene menú: se cierra como abandonado', await sinMenu(() => { _auditoriaSessionId = 'otra-sesion'; }) === 0);
   chk('(preparación) con todo en orden el menú vuelve', await p.locator('[data-if-menu]').count() === 1);
@@ -139,7 +139,7 @@ const MONTAR = () => {
       && d.anuladoPor === 'u' && d.anuladoPorNombre === 'Eduardo Admin' && typeof d.anuladoEn === 'number' && d.totalProductos === 3 && d.participantesUids.length === 3, JSON.stringify(d));
   chk('Avisa que ya puede crear uno nuevo y dónde ver el anulado', /anulado/.test(await toast()) && /Mostrar anulados/.test(await toast()));
   await p.evaluate(() => { window.__ir('inv-open'); }); await p.waitForTimeout(300);   // el oyente real vuelve a entregar el documento
-  await p.locator('.if-card--plegada [data-if-detalle]').click();   // v5.89: el motivo está dentro de la tarjeta
+  await p.locator('.if-card--plegada [data-if-detalle]').click();   // v5.90: el motivo está dentro de la tarjeta
   chk('★ Anulado: la tarjeta dice ANULADO con el motivo y ofrece «Nuevo inventario»; ya no se cuenta en él', await p.evaluate(() => /ANULADO/.test(document.querySelector('.pm-estado--cab').innerText) && /Se creó por error/.test(document.body.innerText) && /Nuevo inventario/.test(document.body.innerText)));
   chk('El menú ⋮ ahora ofrece «Restaurar inventario» (y ya no «Anular»)', await p.locator('[data-if-accion="restaurar"]').count() === 1 && await p.locator('[data-if-accion="anular_abierto"]').count() === 0 && await p.locator('[data-if-accion="anular"]').count() === 0);
   if (CAPTURAS) await p.screenshot({ path: path.join(CAPTURAS, 'abierto-anulado-390.png') });

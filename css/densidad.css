@@ -952,7 +952,7 @@ html[data-theme="light"] #inventarioModal .inv-pie { background: var(--bg); }
 .modal-box.inv-modal { max-height: calc(100dvh - 80px); overflow-y: auto; }
 [role="dialog"].fixed.inset-0 { padding: 12px; }
 
-/* v5.89 · Conteo: tarjeta plegable, «Nuevo inventario» y filtros */
+/* v5.90 · Conteo: tarjeta plegable, «Nuevo inventario» y filtros */
 .if-titulo{flex:1 1 auto;min-width:0;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0;border:0;background:0;color:var(--txt-primary);text-align:left;font:inherit;cursor:pointer}
 .if-titulo[aria-expanded="true"] i{transform:rotate(180deg)}
 .if-resumen{display:none;font-size:var(--d-fs-sm);color:var(--txt-secondary)}

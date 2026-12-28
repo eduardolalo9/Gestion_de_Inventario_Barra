@@ -127,7 +127,7 @@ const PUERTO = process.env.PUERTO || '8080';
   await montar('CERRADO'); await p.waitForTimeout(250);
   m = await p.evaluate(MEDIDAS);
   const aLoAncho = (b) => Math.round(b.h) >= 44 && b.w >= b.wp - 1;   // ocupa su contenedor (v5.30: alto redondeado)
-  chk('Con el inventario cerrado: "Contabilizar" es un botón grande y «Nuevo inventario» (v5.89, fuera de la tarjeta) es táctil',
+  chk('Con el inventario cerrado: "Contabilizar" es un botón grande y «Nuevo inventario» (v5.90, fuera de la tarjeta) es táctil',
       m.some(b => /Contabilizar/.test(b.t) && aLoAncho(b)) && m.some(b => /Nuevo inventario/.test(b.t) && Math.round(b.h) >= 44),
       JSON.stringify(m.map(b => [b.t, Math.round(b.h), Math.round(b.w), Math.round(b.wp)])));
   chk('Con el inventario cerrado no se ofrece "Cerrar Inventario Físico"',

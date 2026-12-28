@@ -121,7 +121,7 @@ const PRUEBAS = [
     'prueba-v583-modales-navegador.js', // v5.83 — showConfirm y foco en modales
     'prueba-v584-perfil-compras-navegador.js', // v5.84 — sin perfil aparte; cantidades de compras a 2 decimales
     'prueba-v588-lista-reconteo-navegador.js', // v5.88 — Lista de reconteo: total del equipo, filtros y actualización de productos
-    'prueba-v589-conteo-tarjeta-navegador.js', // v5.89 — Conteo: tarjeta plegable, menú ⋮, «Nuevo inventario» y filtros
+    'prueba-v590-conteo-tarjeta-navegador.js', // v5.90 — Conteo: tarjeta plegable, menú ⋮, «Nuevo inventario» y filtros
     'prueba-v582-notificaciones-navegador.js', // v5.82 — Notificaciones: avisos de conteo, Sin leer | Anteriores, leído por dispositivo
     'prueba-v581-configuracion-navegador.js', // v5.81 — Configuración (Mi cuenta, Equipo, Publicación, Papelera, Mantenimiento)
     'prueba-v580-ajustes-navegador.js',      // v5.80 — Ajustes: solicitudes primero, filtro Pendientes | Resueltas, insignias, áreas plegables

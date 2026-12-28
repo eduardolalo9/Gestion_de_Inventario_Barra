@@ -1,4 +1,4 @@
-// v5.89 — Chromium real: tarjeta plegable de Conteo, menú ⋮ (descargar / compartir / restaurar), «Nuevo inventario» y filtros.
+// v5.90 — Chromium real: tarjeta plegable de Conteo, menú ⋮ (descargar / compartir / restaurar), «Nuevo inventario» y filtros.
 const { chromium } = require('playwright');
 const fs = require('fs'), os = require('os'), path = require('path');
 const C = []; const chk = (n, ok, d) => C.push({ n, ok: !!ok, d: d || '' });

@@ -61,7 +61,7 @@ const MONTAR = () => {
   _inventarioActivoId = 'inv-1007'; _inventarioActivo = window.__store.inv['inv-1007']; _inventarioActivoCarga = 'ok';
   isAuditoriaMode = true; auditoriaView = 'seleccion'; auditoriaAreaActiva = null; activeTab = 'inventario'; renderTab();
 };
-const exp = async (p, modo) => { await p.locator('[data-if-menu]').click(); await p.locator('[data-if-accion="' + modo + '"]').click(); };   // v5.89: descargar / compartir viven en el ⋮
+const exp = async (p, modo) => { await p.locator('[data-if-menu]').click(); await p.locator('[data-if-accion="' + modo + '"]').click(); };   // v5.90: descargar / compartir viven en el ⋮
 const menuAnular = async (p) => { await p.locator('[data-if-menu]').click(); await p.locator('[data-if-accion="anular"]').click(); };
 const toastTxt = (p) => p.locator('#toastMessage').textContent();
 const verActivo = (p, id) => p.evaluate((i) => { _inventarioActivoId = i; _inventarioActivo = window.__store.inv[i]; auditoriaView = 'seleccion'; activeTab = 'inventario'; notificationTimeout = null; renderTab(); }, id);
@@ -157,7 +157,7 @@ const verActivo = (p, id) => p.evaluate((i) => { _inventarioActivoId = i; _inven
   chk('Se avisa que se puede restaurar', /anulado/.test(await toastTxt(p)) && /Mostrar anulados/.test(await toastTxt(p)));
   // El listener real actualiza _inventarioActivo con el documento: se emula con el mismo dato
   await p.evaluate(() => { _inventarioActivo = Object.assign({}, window.__store.inv['inv-1008']); renderTab(); }); await p.waitForTimeout(300);
-  await p.locator('.if-card--plegada [data-if-detalle]').click();   // v5.89: el motivo está dentro de la tarjeta
+  await p.locator('.if-card--plegada [data-if-detalle]').click();   // v5.90: el motivo está dentro de la tarjeta
   chk('★ Anulado: el encabezado dice ANULADO y la tarjeta muestra el motivo, quién y que no se puede contabilizar', await p.evaluate(() => /ANULADO/.test(document.querySelector('.pm-estado--cab').innerText) && /Inventario anulado/.test(document.body.innerText) && /Se creó por error durante una prueba/.test(document.body.innerText) && /No se puede contabilizar/.test(document.body.innerText)));
   chk('★ Un anulado ya NO ofrece Contabilizar ni Anular, pero sí Restaurar, Descargar, Compartir y Nuevo inventario', await p.locator('[data-inv-accion="contabilizar"]').count() === 0 && await p.locator('[data-if-accion="anular"]').count() === 0
       && await p.locator('[data-if-accion="restaurar"], [data-if-accion="descargar"], [data-if-accion="compartir"]').count() === 3 && await p.locator('.if-nuevo').count() === 1);
