@@ -127,7 +127,8 @@ const fin = extraer(flujo, 'auditoriaFinalizarConteo') || '';
 chk('Finalizar un área se bloquea con cualquier estado no abierto',
     /!inventarioAbierto\(_inventarioActivo\)/.test(fin));
 chk('Entrar a contar se bloquea con cualquier estado no abierto',
-    /!inventarioAbierto\(_inventarioActivo\)/.test(extraer(flujo, 'auditoriaEntrarArea') || ''));
+    /!inventarioAbierto\(_inventarioActivo\)/.test(extraer(flujo, '_motivoAreaBloqueada') || '') &&
+    /_motivoAreaBloqueada\(area\)[\s\S]*return;/.test(extraer(flujo, 'auditoriaEntrarArea') || ''));
 chk('Cerrar solo se ofrece sobre un inventario abierto',
     /if \(!inventarioAbierto\(_inventarioActivo\)\)/.test(extraer(flujo, 'cerrarInventarioFisico') || ''));
 chk('★ Crear el siguiente ya no se bloquea tras contabilizar',

@@ -1804,26 +1804,29 @@
         window.historialVerMas = historialVerMas;
 
 
-        function auditoriaEntrarArea(area) {
+        /** Por qué NO se puede entrar a contar un área ('' = sí se puede). La usan la entrada al área y el aviso de cambio. */
+        function _motivoAreaBloqueada(area) {
             // ETAPA 15: un Inventario Físico CERRADO es de solo lectura — nadie
             // puede volver a entrar a contar, ni siquiera el admin. La Rule de
             // Firestore ya lo protege a nivel de datos (inventories/{id}
             // inmutable); este chequeo evita además que la UI intente
             // siquiera ofrecer la acción.
             if (_inventarioActivo && !inventarioAbierto(_inventarioActivo)) {
-                showNotification('🔒 Este Inventario Físico está ' + (_inventarioActivo.estado || 'CERRADO') + ' — solo lectura');
-                return;
+                return '🔒 Este Inventario Físico está ' + (_inventarioActivo.estado || 'CERRADO') + ' — solo lectura';
             }
             // Bloquear entrada si el usuario ya finalizó esa área (solo admin puede entrar igual)
             if (!isAdmin() && myAuditoriaStatus[area] === 'completada') {
                 // Ver si hay unlock para algún producto
                 const tieneUnlock = Object.keys(myAuditoriaUnlocks)
                     .some(k => k.endsWith('__' + area) && !myAuditoriaUnlocks[k].used);
-                if (!tieneUnlock) {
-                    showNotification('🔒 Área completada — solicita al administrador habilitar una corrección');
-                    return;
-                }
+                if (!tieneUnlock) return '🔒 Área completada — solicita al administrador habilitar una corrección';
             }
+            return '';
+        }
+
+        function auditoriaEntrarArea(area) {
+            const motivo = _motivoAreaBloqueada(area);
+            if (motivo) { showNotification(motivo); return; }
             auditoriaAreaActiva = area;
             auditoriaView = 'counting';
             isAuditoriaMode = true;

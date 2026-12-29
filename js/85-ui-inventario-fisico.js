@@ -2402,7 +2402,22 @@
         }
 
         // ── Pantalla 2: Conteo de un área específica ───────────────────────────
-        // v5.62 (A1) — selector de área dentro del conteo. Cada botón llama a auditoriaEntrarArea(), la MISMA entrada que
+        // v5.92 (pedido de Eduardo, 28-dic-2026) — cambiar de almacén DENTRO del conteo pide confirmación, con el avance del
+        // área actual. Si el destino está bloqueado no se pregunta: auditoriaEntrarArea() avisa el motivo.
+        function conteoCambiarArea(area) {
+            if (area === auditoriaAreaActiva) return;
+            if (_motivoAreaBloqueada(area)) { auditoriaEntrarArea(area); return; }
+            const origen = auditoriaAreaActiva;
+            const actual = areasAuditoria[origen] || origen;
+            const destino = areasAuditoria[area] || area;
+            const conteoRef = puedeVerConteosAjenos() ? auditoriaConteo : myAuditoriaConteo;
+            const n = products.filter(function(p) { const d = conteoRef[p.id] && conteoRef[p.id][origen]; return d && (d.enteras > 0 || (d.abiertas || []).some(function(x) { return x > 0; })); }).length;
+            showConfirm('¿Cambiar a ' + destino + '?\n\nLlevas ' + n + ' de ' + products.length + ' en ' + actual + '. Lo que capturaste se conserva.',
+                function() { auditoriaEntrarArea(area); },
+                { tipo: 'normal', textoOk: 'Cambiar a ' + destino, textoCancelar: 'Seguir en ' + actual });
+        }
+
+        // v5.62 (A1) — selector de área dentro del conteo. Cada botón llama a conteoCambiarArea(), que confirma y usa la MISMA entrada que
         // las tarjetas del panel de áreas, con sus mismos candados (inventario cerrado, área completada sin corrección).
         // Los conteos ya guardados viven en los datos de cada área, así que cambiar de área no pierde nada.
         function _cntAreasHtml(actual, conteoRef) {
@@ -2413,7 +2428,7 @@
                 const n = products.filter(function(p) { const d = conteoRef[p.id] && conteoRef[p.id][a]; return d && (d.enteras > 0 || (d.abiertas || []).some(function(x) { return x > 0; })); }).length;
                 const comp = statusRef[a] === 'completada', es = a === actual, nom = areasAuditoria[a] || a;
                 h += '<button type="button" class="cnt-areas__btn' + (es ? ' cnt-areas__btn--on' : '') + (comp ? ' cnt-areas__btn--ok' : '') + '"'
-                   + (es ? ' aria-current="true"' : ' onclick="auditoriaEntrarArea(\'' + jsArg(a) + '\')"')
+                   + (es ? ' aria-current="true"' : ' onclick="conteoCambiarArea(\'' + jsArg(a) + '\')"')
                    + ' aria-label="' + escapeHtml(nom + (es ? ' (área actual)' : '') + ': ' + n + ' de ' + products.length + ' capturados' + (comp ? ', completada' : '')) + '">'
                    + '<span class="cnt-areas__nom">' + escapeHtml(nom) + '</span>'
                    + '<span class="cnt-areas__n num">' + (comp ? '<i class="fa-solid fa-circle-check" aria-hidden="true"></i> ' : '') + n + '/' + products.length + '</span></button>';

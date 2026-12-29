@@ -21,7 +21,7 @@ const MONTAR = () => {
   allUsersAuditoria = { u1: { conteo: { ACE: {}, LIM: {} } } };
   auditoriaStatus = { almacen: 'completada', barra1: 'pendiente', barra2: 'pendiente' };
   cart = []; orders = [];
-  window.showConfirm = function (m, cb) { cb(); };
+  window.__real = window.__real || window.showConfirm; window.showConfirm = function (m, cb) { cb(); };
   window.showNotification = function (m) { (window.__avisos = window.__avisos || []).push(String(m)); };
   activeTab = 'inventario'; auditoriaView = 'counting'; auditoriaAreaActiva = 'barra2'; isAuditoriaMode = true; selectedArea = 'barra2'; renderTab();
 };
@@ -62,6 +62,23 @@ const contraste = (sel) => {
     chk(tag + ' · ★ Tocar «Barra Restaurante» entra a esa área (misma entrada que el panel) y NO cambia ningún conteo', tras.area === 'barra1' && tras.actual === 'Barra Restaurante' && tras.datos === antes, JSON.stringify(tras));
     await p.click('.cnt-areas__btn >> nth=2'); await p.waitForTimeout(250);
     chk(tag + ' · Volver a «Barra Bar» conserva lo capturado (2/4)', await p.evaluate(() => auditoriaAreaActiva === 'barra2' && document.querySelectorAll('.cnt-areas__btn')[2].querySelector('.cnt-areas__n').textContent.trim() === '2/4'));
+
+    // ═══ v5.92 · Aviso al cambiar de almacén (con el showConfirm REAL) ═══
+    const aviso = () => p.evaluate(() => { const o = document.getElementById('_confirmOverlay'); return o ? o.innerText.replace(/\s+/g, ' ') : ''; });
+    await p.evaluate(() => { window.__sc = window.showConfirm; window.showConfirm = window.__real; });
+    await p.click('.cnt-areas__btn >> nth=1'); await p.waitForTimeout(200);
+    const t1 = await aviso();
+    chk(tag + ' · ★ Cambiar de almacén pregunta antes, con destino, avance y botones claros', /¿Cambiar a Barra Restaurante\?/.test(t1) && /Llevas 2 de 4 en Barra Bar/.test(t1) && /Seguir en Barra Bar/.test(t1) && /Cambiar a Barra Restaurante/.test(t1), t1);
+    await p.click('#_cfmCancel'); await p.waitForTimeout(150);
+    chk(tag + ' · ★ «Seguir en…» no cambia de área', await p.evaluate(() => auditoriaAreaActiva === 'barra2') && (await aviso()) === '');
+    await p.click('.cnt-areas__btn >> nth=1'); await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+    chk(tag + ' · Escape tampoco cambia de área', await p.evaluate(() => auditoriaAreaActiva === 'barra2') && (await aviso()) === '');
+    await p.click('.cnt-areas__btn >> nth=1'); await p.click('#_cfmOk'); await p.waitForTimeout(250);
+    chk(tag + ' · ★ Confirmar sí cambia de área', await p.evaluate(() => auditoriaAreaActiva === 'barra1'));
+    await p.click('.cnt-areas__btn >> nth=2'); await p.click('#_cfmOk'); await p.waitForTimeout(250);
+    await p.evaluate(() => { window.__avisos = []; _authzState.roleId = 'BARTENDER'; _authzState.permissions = new Set(['inventory.read', 'inventory.count']); myAuditoriaStatus = { almacen: 'completada' }; conteoCambiarArea('almacen'); });
+    chk(tag + ' · ★ Área bloqueada: avisa el bloqueo sin preguntar primero', (await aviso()) === '' && await p.evaluate(() => auditoriaAreaActiva === 'barra2' && !isAdmin() && /completada/.test((window.__avisos || []).join(' '))));
+    await p.evaluate(() => { _authzState.roleId = 'ADMIN'; _authzState.permissions = new Set(['*']); myAuditoriaStatus = {}; window.showConfirm = window.__sc; renderTab(); });
 
     // ═══ 2 · Pie fijo: «Siguiente:» y el texto del botón ═══
     await p.evaluate(() => openInventarioModal('DJ7')); await p.waitForTimeout(300);
