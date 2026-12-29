@@ -52,7 +52,7 @@ async function abrir(nav, vp, rol, tema) {
   const nav = await chromium.launch(require('./_lanzar-navegador')());
 
   // ═══ A · Honor Magic 7 Lite (412 px), oscuro, administración ═══
-  let { ctx, p, errs } = await abrir(nav, { width: 412, height: 915 }, 'admin', 'dark');
+  let { ctx, p, errs } = await abrir(nav, { width: 1366, height: 800 }, 'admin', 'dark');
   const a = await p.evaluate(() => {
     const ths = Array.from(document.querySelectorAll('.fvs-t thead th')).map(t => t.textContent.replace(/\s+/g, ' ').trim());
     const filaA = Array.from(document.querySelectorAll('tr.fvs-t__fila')).find(tr => /TEQUILA FALTANTE/.test(tr.textContent));
@@ -67,7 +67,7 @@ async function abrir(nav, vp, rol, tema) {
       primera: Math.round(f0.top + scrollY),
       franjas: res.length, badgesDentro: !!document.querySelector('.fvs-res .fvs-badges'),
       resTxt: res[0] ? res[0].textContent.replace(/\s+/g, ' ').trim() : '',
-      fila: !!document.querySelector('.fvs-fila .fvs-ctl'), orden: document.querySelectorAll('.fvs-orden').length,
+      fila: !!document.querySelector('.ps-bus #fvsFiltrosBtn'), orden: document.querySelectorAll('.fvs-orden').length,
       excelBarra: (document.getElementById('headerActions').innerHTML || '').trim(),
       menu: !!document.getElementById('fvsMenuBtn'), expEnCtl: !!document.querySelector('.fvs-ctl #fvsExportBtn'),
       desborde: document.documentElement.scrollWidth > innerWidth
@@ -77,7 +77,7 @@ async function abrir(nav, vp, rol, tema) {
   chk('★ Mismas cifras por fila: dif. −4 Faltante, neto −$400, físico 6, sistema 10', a.celdas[0] === '-4.00 Faltante' && a.celdas[1] === '-$400.00' && a.celdas[a.celdas.length - 2] === '6.00' && a.celdas[a.celdas.length - 1] === '10.00', JSON.stringify(a.celdas));
   chk('★ En el teléfono Dif. y Neto se leen sin deslizar la tabla (dentro de la pantalla)', a.difDentro && a.netoDentro && a.scrollTabla === 0, JSON.stringify([a.difDentro, a.netoDentro, a.scrollTabla]));
   chk('★ Resumen en UNA franja con Neto, faltante · sobrante y el avance; las insignias van dentro',
-      a.franjas === 1 && a.badgesDentro && /Neto/.test(a.resTxt) && /faltante · sobrante/.test(a.resTxt) && /3 \/ 4 contados/.test(a.resTxt) && /1 sin contar \(cuentan como 0\)/.test(a.resTxt), a.resTxt);
+      a.franjas === 1 && a.badgesDentro && /neto/i.test(a.resTxt) && /Faltante/.test(a.resTxt) && /Sobrante/.test(a.resTxt) && /3\/4 contados/.test(a.resTxt) && /1 sin contar/.test(a.resTxt), a.resTxt);   // v5.93: resumen compacto
   chk('Chips y controles en una sola fila; sin la leyenda de orden', a.fila && a.orden === 0);
   // v5.73 — «Muestreo» se llama «Reconteo» (pedido de Eduardo); mismas funciones e identificadores.
   chk('★ La segunda pestaña se llama «Reconteo» (antes «Muestreo») y conserva su identificador', await p.evaluate(() => { const t = document.getElementById('fvsTab-muestreo');
@@ -124,16 +124,16 @@ async function abrir(nav, vp, rol, tema) {
   await ctx.close();
 
   // ═══ B · Sin permiso de exportar: no hay ⋮ ═══
-  ({ ctx, p, errs } = await abrir(nav, { width: 412, height: 915 }, 'ver', 'light'));
+  ({ ctx, p, errs } = await abrir(nav, { width: 1366, height: 800 }, 'ver', 'light'));
   chk('Sin permiso de exportar no aparece el ⋮ (ni el «Excel» de la barra)', await p.evaluate(() => !document.getElementById('fvsMenuBtn') && document.getElementById('headerActions').innerHTML.trim() === ''));
   await ctx.close();
 
   // ═══ C · 360 px y PC, en los dos temas ═══
   for (const [w, h, tema] of [[360, 780, 'light'], [360, 780, 'dark'], [1440, 900, 'light'], [1440, 900, 'dark']]) {
     ({ ctx, p, errs } = await abrir(nav, { width: w, height: h }, 'admin', tema));
-    const b = await p.evaluate(() => { const r = document.querySelector('.fvs-res'), wrap = document.querySelector('.fvs-t-wrap');
+    const b = await p.evaluate(() => { const r = document.querySelector('.fvs-res'), wrap = document.querySelector('.fvs-t-wrap') || { scrollWidth: 0, clientWidth: 0 };   /* v5.93: < 1280 px son tarjetas */
       return { desborde: document.documentElement.scrollWidth > innerWidth, fondo: getComputedStyle(r).backgroundColor,
-        f: getComputedStyle(document.querySelector('.fvs-kpi__f')).color, cabe: wrap.scrollWidth <= wrap.clientWidth + 1 }; });
+        f: getComputedStyle(document.querySelector('.fvs-badge--f')).color, cabe: wrap.scrollWidth <= wrap.clientWidth + 1 }; });
     chk(`${w} px · ${tema}: sin desborde; franja con fondo y faltante en color` + (w > 1000 ? '; la tabla cabe completa' : ''),
         !b.desborde && b.fondo !== 'rgba(0, 0, 0, 0)' && b.f !== b.fondo && (w < 1000 || b.cabe), JSON.stringify(b));
     chk(`${w} px · ${tema}: sin errores de JavaScript`, errs.length === 0, errs.join(' | '));

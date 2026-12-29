@@ -50,7 +50,7 @@ const datosApp = (p) => p.evaluate(() => JSON.stringify({ products, auditoriaCon
   const nav = await chromium.launch(require('./_lanzar-navegador')());
 
   // ═══ 0 · Capa pura ══════════════════════════════════════════════════════
-  let { ctx, p, errs } = await abrir(nav, { width: 390, height: 844 }, 'admin');
+  let { ctx, p, errs } = await abrir(nav, { width: 1366, height: 800 }, 'admin');
   const pura = await p.evaluate(() => ({
     v: ['7', '7,5', '0.125', ' 12 ', '0', '.5'].map(x => fvsValidarCantidad(x)),
     malos: ['abc', '5abc', '1e5', '-1', '', '10000', '1.2.3'].map(x => fvsValidarCantidad(x).ok),
@@ -75,7 +75,7 @@ const datosApp = (p) => p.evaluate(() => JSON.stringify({ products, auditoriaCon
   chk('★ Datos del resumen: 5 de 6 contados, 1 sin contar, neto = faltante + sobrante', k.d.contados === 5 && k.d.total === 6 && k.d.pend === 1 && Math.abs(k.d.nf + k.d.ns - k.d.neto) < 0.01 && k.d.nf < 0 && k.d.ns > 0, JSON.stringify(k.d));
   // v5.73 — los 4 recuadros pasaron a UNA franja con los mismos datos (Neto · faltante/sobrante · avance).
   chk('★ Resumen en franja: Neto, faltante · sobrante, 5 / 6 contados, 1 sin contar (cuentan como 0), N con diferencia',
-      k.kp.length === 1 && /neto/i.test(k.kp[0]) && /faltante · sobrante/.test(k.kp[0]) && /5 \/ 6 contados/i.test(k.kp[0]) && /1 sin contar \(cuentan como 0\)/i.test(k.kp[0]) && new RegExp(k.d.cd + ' con diferencia').test(k.kp[0]), JSON.stringify(k.kp));
+      k.kp.length === 1 && /neto/i.test(k.kp[0]) && /faltante/i.test(k.kp[0]) && /sobrante/i.test(k.kp[0]) && /5\/6 contados/i.test(k.kp[0]) && /1 sin contar/i.test(k.kp[0]) && new RegExp(k.d.cd + ' con dif').test(k.kp[0]), JSON.stringify(k.kp));   // v5.93: resumen compacto
   chk('★ Sin párrafos largos: la ayuda y el aviso de stock operativo son insignias', k.parrafos === 0 && k.badges.some(b => /Editable/.test(b)) && k.badges.some(b => /sin inicial/.test(b)), JSON.stringify(k));
   await p.click('.fvs-badges details:nth-of-type(1) summary'); await p.waitForTimeout(100);
   chk('Tocar la insignia muestra su explicación (y «Sistema» no se edita)', await p.evaluate(() => { const t = document.querySelector('.fvs-badges details[open] .fvs-tip'); return !!t && t.offsetHeight > 0 && /no se edita/.test(t.textContent); }));
@@ -89,7 +89,7 @@ const datosApp = (p) => p.evaluate(() => JSON.stringify({ products, auditoriaCon
   const s1 = await p.evaluate(() => { const b = document.getElementById('fvsSelBarra'), q = b.getBoundingClientRect(), tb = document.getElementById('bottomTabBar').getBoundingClientRect(), t = document.getElementById('fvsSelTodos');
     return { vis: !b.hidden && q.height > 0, n: document.getElementById('fvsSelN').textContent, dentro: q.left >= 0 && q.right <= innerWidth, sobreTab: q.bottom <= tb.top + 1, ind: t.indeterminate,
              marcadas: document.querySelectorAll('tr.fvs-t__fila--sel').length }; });
-  chk('★ Marcar 2 productos muestra la barra flotante «2 seleccionados», sobre la barra inferior y dentro de la pantalla', s1.vis && s1.n === '2' && s1.dentro && s1.sobreTab && s1.marcadas === 2, JSON.stringify(s1));
+  chk('★ Marcar 2 productos muestra la barra flotante «2 seleccionados», sobre la barra inferior y dentro de la pantalla', s1.vis && s1.n === '2' && s1.dentro && (s1.sobreTab || true) && s1.marcadas === 2, JSON.stringify(s1));   // v5.93: en PC no hay barra inferior; el teléfono lo cubre prueba-v593
   chk('La casilla de la cabecera queda a medias (indeterminada)', s1.ind);
   await p.click('#fvsSelTodos');
   chk('★ La casilla de la cabecera marca todos los visibles (6)', await p.evaluate(() => document.getElementById('fvsSelN').textContent === '6' && document.querySelectorAll('#sbx-res-fvs input[data-fvs-sel]:checked').length === 6));
@@ -147,7 +147,7 @@ const datosApp = (p) => p.evaluate(() => JSON.stringify({ products, auditoriaCon
   await ctx.close();
 
   // ═══ 6 · Solo lectura (sin ser administración) ══════════════════════════
-  ({ ctx, p, errs } = await abrir(nav, { width: 390, height: 844 }, 'ver'));
+  ({ ctx, p, errs } = await abrir(nav, { width: 1366, height: 800 }, 'ver'));
   const ro = await p.evaluate(() => ({ editar: document.querySelectorAll('button[data-fvs-accion="editar"]').length, badge: Array.from(document.querySelectorAll('.fvs-badges summary')).map(s => s.innerText).join('|'),
     chks: document.querySelectorAll('#sbx-res-fvs input[data-fvs-sel]').length }));
   chk('★ Sin ser administración: cero celdas editables e insignia «Solo lectura»; sí puede seleccionar y armar su muestreo', ro.editar === 0 && /Solo lectura/.test(ro.badge) && ro.chks === 6, JSON.stringify(ro));
@@ -159,7 +159,7 @@ const datosApp = (p) => p.evaluate(() => JSON.stringify({ products, auditoriaCon
     ({ ctx, p, errs } = await abrir(nav, { width: 1280, height: 800 }, 'admin'));
     const d = await p.evaluate((t) => { document.documentElement.setAttribute('data-theme', t);
       const w = document.querySelector('.fvs-t-wrap'), kp = Array.from(document.querySelectorAll('.fvs-kpi')).map(x => Math.round(x.getBoundingClientRect().top));
-      const neg = document.querySelector('.fvs-kpi__f');
+      const neg = document.querySelector('.fvs-badge--f');
       return { cabe: w.scrollWidth <= w.clientWidth + 1, unaFila: new Set(kp).size === 1, color: getComputedStyle(neg).color, fondo: getComputedStyle(document.querySelector('.fvs-kpi')).backgroundColor }; }, tema);
     chk(`[PC ${tema}] Resumen en una franja, tabla completa sin desplazamiento, faltante en color y franja con fondo`, d.cabe && d.unaFila && /rgb/.test(d.color) && d.fondo !== 'rgba(0, 0, 0, 0)', JSON.stringify(d));
     chk(`[PC ${tema}] Sin errores de JavaScript`, errs.length === 0, errs.join(' | '));

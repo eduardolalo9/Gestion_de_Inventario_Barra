@@ -84,26 +84,26 @@ const num = (t) => { const m = /^([+-]?)([\d,]+\.\d+)/.exec(t.replace(/\s/g, '')
   const nav = await chromium.launch(require('./_lanzar-navegador')());
 
   // ═══ 1 · Diferencias ↓ ═══
-  let { ctx, p, errs } = await abrir(nav, { width: 390, height: 844 }, 'admin');
+  let { ctx, p, errs } = await abrir(nav, { width: 1366, height: 800 }, 'admin');
   const antes = await p.evaluate(() => JSON.stringify({ products, auditoriaConteo, myAuditoriaConteo }));
-  chk('«Ordenar» existe con «Sin agrupar · mayor → menor» junto a «menor → mayor», ≥ 44 px y dentro de la pantalla', await p.evaluate(() => { const s = document.getElementById('fvsOrdenSel'); const l = document.querySelector('.fvs-ctl__orden'); const r = l && l.getBoundingClientRect();
+  chk('«Ordenar» existe con «Sin agrupar · mayor → menor» junto a «menor → mayor», ≥ 44 px y dentro de la pantalla', await p.evaluate(() => { const s = document.getElementById('fvsOrdenSel'); const l = document.getElementById('fvsOrdenSel').parentElement; const r = l && l.getBoundingClientRect();
     const v = s ? Array.from(s.options).map(o => o.value) : []; return !!s && r.height >= 44 && r.right <= innerWidth + 1 && v.includes('plano_desc') && v.includes('plano_asc'); }));
   await p.selectOption('#fvsOrdenSel', 'plano_desc'); await p.waitForTimeout(250);
   let f = await filasTabla(p);
   let difs = f.map(x => num(x.celdas[0]));
   // v5.40 — regla de ceros: el sin contar cuenta 0 → diferencia −5, ordena como las demás.
   chk('★ «Sin agrupar · mayor → menor»: +3, +2, 0, −2, −4, −5 (sin contar = 0)', JSON.stringify(difs) === JSON.stringify([3, 2, 0, -2, -4, -5]), JSON.stringify(difs));
-  chk('Los 6 productos siguen ahí y el selector queda marcado con ese orden', f.length === 6 && await p.evaluate(() => document.getElementById('fvsOrdenSel').value === 'plano_desc' && document.querySelector('.fvs-ctl__orden').classList.contains('fvs-ctl__btn--on')
-      && /Sin agrupar ↓/.test(document.querySelector('.fvs-ctl__orden .fvs-ctl__val').textContent)));
+  chk('Los 6 productos siguen ahí y el selector queda marcado con ese orden', f.length === 6 && await p.evaluate(() => document.getElementById('fvsOrdenSel').value === 'plano_desc' && document.getElementById('fvsOrdenSel').parentElement.classList.contains('ps-ico--on')
+      && /Sin agrupar · mayor → menor/.test(document.getElementById('fvsOrdenSel').parentElement.title)));
   await p.selectOption('#fvsOrdenSel', 'plano_asc'); await p.waitForTimeout(250);
   difs = (await filasTabla(p)).map(x => num(x.celdas[0]));
   chk('★ Elegir «menor → mayor» sustituye a «mayor → menor» (excluyentes) y ordena de menor a mayor', JSON.stringify(difs) === JSON.stringify([-5, -4, -2, 0, 2, 3]) && await p.evaluate(() => document.getElementById('fvsOrdenSel').value === 'plano_asc' && _fvsVista.difAsc === true && _fvsVista.difDesc === false), JSON.stringify(difs));
   await p.selectOption('#fvsOrdenSel', 'plano_desc'); await p.waitForTimeout(250);
   chk('★ Elegir «mayor → menor» apaga «menor → mayor»', await p.evaluate(() => document.getElementById('fvsOrdenSel').value === 'plano_desc' && _fvsVista.difAsc === false && _fvsVista.difDesc === true));
-  await p.selectOption('#fvsGrupoSel', 'TEQUILA'); await p.waitForTimeout(250);
+  await p.evaluate(() => fvsElegirGrupo('TEQUILA')); await p.waitForTimeout(250);
   f = await filasTabla(p);
   chk('★ ↓ respeta el grupo (TEQUILA: +2 y luego −4)', JSON.stringify(f.map(x => num(x.celdas[0]))) === JSON.stringify([2, -4]), JSON.stringify(f.map(x => x.nombre)));
-  await p.selectOption('#fvsGrupoSel', ''); await p.waitForTimeout(150);
+  await p.evaluate(() => fvsElegirGrupo('')); await p.waitForTimeout(150);
   await p.selectOption('#fvsOrdenSel', 'grupo_asc'); await p.waitForTimeout(250);
   chk('«Por grupo · menor → mayor» vuelve al orden por grupo', await p.evaluate(() => document.querySelectorAll('tr.fvs-t__grupo').length === 4 && _fvsVista.difDesc === false));
   chk('★ Ordenar no modifica conteos ni catálogo', (await p.evaluate(() => JSON.stringify({ products, auditoriaConteo, myAuditoriaConteo }))) === antes);
@@ -111,7 +111,7 @@ const num = (t) => { const m = /^([+-]?)([\d,]+\.\d+)/.exec(t.replace(/\s/g, '')
   await ctx.close();
 
   // ═══ 2 · Importar → Último corte importado ═══
-  ({ ctx, p, errs } = await abrir(nav, { width: 390, height: 844 }, 'admin'));
+  ({ ctx, p, errs } = await abrir(nav, { width: 1366, height: 800 }, 'admin'));
   await p.evaluate(SIM);
   await p.evaluate(() => { importarVolver(); activeTab = 'importar'; renderTab(); });
   await p.waitForTimeout(500);
@@ -142,7 +142,7 @@ const num = (t) => { const m = /^([+-]?)([\d,]+\.\d+)/.exec(t.replace(/\s/g, '')
   await ctx.close();
 
   // Sin permiso
-  ({ ctx, p, errs } = await abrir(nav, { width: 390, height: 844 }, 'ver'));
+  ({ ctx, p, errs } = await abrir(nav, { width: 1366, height: 800 }, 'ver'));
   await p.evaluate(SIM);
   const sinPerm = await p.evaluate(() => { try { activeTab = 'importar'; renderTab(); } catch (e) {} return { panel: !!document.getElementById('impUltTit'), boton: !!document.getElementById('impBtnEliminarCorte') }; });
   await p.evaluate(() => importarEliminarUltimoCorte()); await p.waitForTimeout(200);

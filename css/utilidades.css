@@ -71,36 +71,20 @@ table { border-collapse: collapse; }
 .sticky { position: sticky; }
 .inset-0 { top: 0; right: 0; bottom: 0; left: 0; }
 .top-0 { top: 0; }
-.bottom-0 { bottom: 0; }
-.left-0 { left: 0; }
-.right-0 { right: 0; }
 .left-1\/2 { left: 50%; }
 .z-50 { z-index: 50; }
 .z-\[300\] { z-index: 300; }
 .z-\[400\] { z-index: 400; }
-.overflow-hidden { overflow: hidden; }
-.overflow-x-auto { overflow-x: auto; }
-.overflow-y-auto { overflow-y: auto; }
 .min-h-screen { min-height: 100vh; }
 
 /* ── Flex y grid ─────────────────────────────────────────────────── */
 .flex-col { flex-direction: column; }
 .flex-wrap { flex-wrap: wrap; }
 .flex-1 { flex: 1 1 0%; }
-.flex-grow { flex-grow: 1; }
-.flex-shrink-0 { flex-shrink: 0; }
 .items-center { align-items: center; }
-.items-start { align-items: flex-start; }
-.items-end { align-items: flex-end; }
-.items-stretch { align-items: stretch; }
-.justify-between { justify-content: space-between; }
 .justify-center { justify-content: center; }
-.justify-end { justify-content: flex-end; }
-.self-start { align-self: flex-start; }
-.gap-1 { gap: 0.25rem; }
 .gap-2 { gap: 0.5rem; }
 .gap-3 { gap: 0.75rem; }
-.gap-4 { gap: 1rem; }
 .gap-6 { gap: 1.5rem; }
 .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
 .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -112,82 +96,53 @@ table { border-collapse: collapse; }
 
 /* ── Espaciado ───────────────────────────────────────────────────── */
 .p-2 { padding: 0.5rem; }
-.p-2\.5 { padding: 0.625rem; }
 .p-3 { padding: 0.75rem; }
-.p-4 { padding: 1rem; }
-.p-5 { padding: 1.25rem; }
 .p-6 { padding: 1.5rem; }
-.p-12 { padding: 3rem; }
-.px-1 { padding-left: 0.25rem; padding-right: 0.25rem; }
 .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
 .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
 .px-4 { padding-left: 1rem; padding-right: 1rem; }
 .px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
-.py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
-.py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
 .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
 .py-2\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
 .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
 .py-4 { padding-top: 1rem; padding-bottom: 1rem; }
-.py-8 { padding-top: 2rem; padding-bottom: 2rem; }
-.pt-2 { padding-top: 0.5rem; }
 .pt-4 { padding-top: 1rem; }
-.pb-2 { padding-bottom: 0.5rem; }
-.pb-4 { padding-bottom: 1rem; }
 .mt-1 { margin-top: 0.25rem; }
 .mt-2 { margin-top: 0.5rem; }
-.mt-3 { margin-top: 0.75rem; }
 .mt-4 { margin-top: 1rem; }
-.mt-6 { margin-top: 1.5rem; }
 .mb-1 { margin-bottom: 0.25rem; }
 .mb-2 { margin-bottom: 0.5rem; }
 .mb-3 { margin-bottom: 0.75rem; }
-.mb-4 { margin-bottom: 1rem; }
 .mb-6 { margin-bottom: 1.5rem; }
-.ml-1 { margin-left: 0.25rem; }
-.ml-2 { margin-left: 0.5rem; }
-.mr-2 { margin-right: 0.5rem; }
 .mx-auto { margin-left: auto; margin-right: auto; }
-.my-2 { margin-top: 0.5rem; margin-bottom: 0.5rem; }
 
 /* ── Tamaños ─────────────────────────────────────────────────────── */
 .w-2 { width: 0.5rem; }
 .w-4 { width: 1rem; }
 .w-5 { width: 1.25rem; }
-.w-8 { width: 2rem; }
 .w-12 { width: 3rem; }
-.w-20 { width: 5rem; }
 .w-full { width: 100%; }
 .h-1 { height: 0.25rem; }
-.h-1\.5 { height: 0.375rem; }
 .h-2 { height: 0.5rem; }
 .h-4 { height: 1rem; }
 .h-5 { height: 1.25rem; }
 .h-12 { height: 3rem; }
-.h-full { height: 100%; }
 .max-w-sm { max-width: 24rem; }
 .max-w-md { max-width: 28rem; }
 .max-w-lg { max-width: 32rem; }
 .max-w-2xl { max-width: 42rem; }
-.max-w-4xl { max-width: 56rem; }
 .max-w-7xl { max-width: 80rem; }
 
 /* ── Tipografía ──────────────────────────────────────────────────── */
 .text-xs { font-size: 0.72rem; line-height: 1.45; }
 .text-sm { font-size: 0.82rem; line-height: 1.5; }
 .text-base { font-size: 0.94rem; line-height: 1.55; }
-.text-lg { font-size: 1.05rem; line-height: 1.45; }
-.text-xl { font-size: 1.18rem; line-height: 1.4; }
-.text-2xl { font-size: 1.4rem; line-height: 1.3; letter-spacing: -0.01em; }
 .font-normal { font-weight: 400; }
 .font-medium { font-weight: 500; }
 .font-semibold { font-weight: 600; }
 .font-bold { font-weight: 700; }
-.text-left { text-align: left; }
 .text-center { text-align: center; }
-.text-right { text-align: right; }
 .uppercase { text-transform: uppercase; }
-.whitespace-nowrap { white-space: nowrap; }
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .antialiased { -webkit-font-smoothing: antialiased; }
 /* Cifras: regla 2 del sistema. Cualquier cantidad con esta clase sale
@@ -204,9 +159,6 @@ table { border-collapse: collapse; }
    Se irá sustituyendo por .bi-btn (con --brass-on) pantalla por
    pantalla en las fases R3-R7, no de golpe. */
 .bg-white { background-color: var(--card); }
-.bg-gray-50 { background-color: var(--surface); }
-.bg-gray-100 { background-color: var(--surface); }
-.bg-gray-300 { background-color: var(--border-strong); }
 .text-gray-900 { color: var(--txt-primary); }
 .text-gray-700 { color: var(--txt-secondary); }
 .text-gray-600 { color: var(--txt-secondary); }
@@ -225,29 +177,19 @@ table { border-collapse: collapse; }
 .bg-purple-50, .bg-purple-100 { background-color: var(--book-dim); }
 .bg-purple-600 { background-color: var(--book); }
 .text-orange-600, .text-orange-500 { color: var(--warn); }
-.border-orange-200 { border-color: var(--warn-dim); }
-.text-red-400 { color: var(--danger); }
-.bg-blue-700 { background-color: var(--info); }
-.border-blue-300 { border-color: var(--info-dim); }
 
 /* ── Bordes y radios ────────────────────────────────────────────── */
 .border { border-width: 1px; border-style: solid; border-color: var(--border-mid); }
-.border-2 { border-width: 2px; border-style: solid; border-color: var(--border-mid); }
 .border-t { border-top-width: 1px; border-top-style: solid; border-top-color: var(--border-mid); }
 .border-b { border-bottom-width: 1px; border-bottom-style: solid; border-bottom-color: var(--border-mid); }
 .rounded { border-radius: var(--r-sm); }
-.rounded-lg { border-radius: var(--r-md); }
 .rounded-xl { border-radius: var(--r-lg); }
-.rounded-2xl { border-radius: 18px; }
+.shadow-md { box-shadow: var(--shadow-card); }
 .rounded-full { border-radius: var(--r-full); }
-.rounded-t-full { border-radius: var(--r-full) var(--r-full) 0 0; }
 
 /* ── Sombras ────────────────────────────────────────────────────── */
 .shadow-sm { box-shadow: var(--shadow-xs); }
-.shadow-md { box-shadow: var(--shadow-card); }
-.shadow-lg { box-shadow: var(--shadow-elev2); }
 .shadow-xl { box-shadow: var(--shadow-elev3); }
-.shadow-2xl { box-shadow: var(--shadow-modal); }
 
 /* ── Interacción y movimiento ───────────────────────────────────── */
 .cursor-pointer { cursor: pointer; }
@@ -265,7 +207,6 @@ table { border-collapse: collapse; }
 /* Degradados: se conservan como gradiente de latón hacia su tono
    claro, para que los botones que ya los usaban sigan teniendo
    volumen sin salirse de la identidad. */
-.bg-gradient-to-r { background-image: linear-gradient(to right, var(--brass), var(--brass-hover)); }
 .bg-gradient-to-br { background-image: linear-gradient(to bottom right, var(--brass), var(--brass-hover)); }
 
 /* ── Foco visible (accesibilidad) ───────────────────────────────── */
@@ -845,8 +786,6 @@ button.fvs-t__celda:hover, button.fvs-t__celda:focus-visible { border-color: var
 .fvs-t__dif--sobrante { color: var(--ok); }
 .fvs-t__dif--coincide, .fvs-t__dif--pendiente { color: var(--txt-muted); }
 .fvs-t thead .fvs-t__dif { color: var(--txt-secondary); }
-@media (max-width: 600px) { .fvs-t__prod { min-width: 0; max-width: 136px; } .fvs-t__dif { white-space: normal; } }   /* v5.73 — Dif. y Neto caben en el teléfono */
-@media (max-width: 380px) { .fvs-t__prod { max-width: 116px; } }
 .fvs-t__fila--faltante .fvs-t__prod { box-shadow: inset 3px 0 0 var(--danger), 1px 0 0 var(--border-mid); }
 .fvs-t__fila--sobrante .fvs-t__prod { box-shadow: inset 3px 0 0 var(--ok), 1px 0 0 var(--border-mid); }
 .fvs-t__fila--pendiente .fvs-t__nom, .fvs-t__fila--pendiente .fvs-t__n { color: var(--txt-secondary); }
@@ -882,10 +821,9 @@ button.fvs-t__celda:hover, button.fvs-t__celda:focus-visible { border-color: var
 
 /* v5.73 — resumen en franja; fila de chips + controles; ⋮ Exportar con su alcance */
 .fvs-res { margin: 0 0 8px; }
-.fvs-res__l1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.fvs-res__l1 { display: flex; align-items: baseline; gap: 8px; }
+.fvs-res__av { margin-left: auto; white-space: nowrap; }
 .fvs-res .fvs-badges { margin: 6px 0 0; }
-.fvs-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 8px; }
-.fvs-fila > * { margin: 0; }
 .fvs-exp { flex-wrap: wrap; }
 .fvs-exp small { flex-basis: 100%; padding-left: 24px; font-size: var(--d-fs-sm, .72rem); color: var(--txt-muted); }
 .fvs-badge { position: relative; }
@@ -899,9 +837,6 @@ button.fvs-t__celda:hover, button.fvs-t__celda:focus-visible { border-color: var
 .fvs-kpi__barra > span { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
 .fvs-kpi--faltante .fvs-kpi__val { color: var(--danger); }
 .fvs-kpi--sobrante .fvs-kpi__val { color: var(--ok); }
-.fvs-kpi__var { display: flex; flex-wrap: wrap; gap: 2px 10px; font-family: var(--f-num); font-size: .86rem; font-weight: 800; }
-.fvs-kpi__f { color: var(--danger); }
-.fvs-kpi__s { color: var(--ok); }
 
 .fvs-badges { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; margin: 0 0 10px; }
 .fvs-tipd { position: relative; }

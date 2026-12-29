@@ -557,6 +557,7 @@
                     else if (acc === 'eliminar-todos') deleteAllOrders();
                     else if (acc === 'eliminar-conteos') deleteAllInventories();   // v5.79
                     else if (acc === 'fvs-exportar') exportarDiferenciasExcel();   // v5.73 — ⋮ de Físico vs Sistema
+                    else if (acc === 'fvs-grupos-muestreo') fvsGrupoAMuestreo();     // v5.93 — «Agregar grupos a reconteo» (Físico vs Sistema)
                     return;
                 }
                 if (_psmAbierto && !t.closest('[data-psm-wrap]')) { _psmAbierto = false; _psmPintar(false); }

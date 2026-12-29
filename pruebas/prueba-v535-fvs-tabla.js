@@ -175,14 +175,14 @@ chk('★ Exportar exige ver la comparación Y el permiso de exportar', /hasPermi
     && /function fvsExportBotonHtml[\s\S]*?if \(!_fvsPuedeExportar\(\) \|\| !datos\) return '';/.test(src86));
 chk('Reutiliza la fila fija y la descarga de js/97 (sin duplicar el truco del zip)', /existenciasExportCongelar\(XLSX, bytes, 1\)/.test(src86) && /_exDescargar\(bytes, nombre\)/.test(src86));
 chk('★ El exportador usa el MISMO orden visible que la pantalla', /fisicoVsSistemaOrdenVisible\(datos\.filas, op\)/.test(src86) && /fisicoVsSistemaOrdenVisible\(r\.items, _fvsOpcionesVista\(\)\)/.test(src85));
-chk('Volver reinicia la vista (grupo y orden) junto con la búsqueda', /function fvsVolverAConteo\(\) \{ auditoriaView = 'selection'; _fvsSearchTerm = ''; fvsReiniciarVista\(\); renderTab\(\); \}/.test(src85) && /volver: 'fvsVolverAConteo\(\)'/.test(src85));   // v5.53: antes eran sentencias dentro del onclick
+chk('Volver reinicia la vista (grupo y orden) junto con la búsqueda', /function fvsVolverAConteo\(\) \{ fvsCerrarFiltros\(\); auditoriaView = 'selection'; _fvsSearchTerm = ''; fvsReiniciarVista\(\); renderTab\(\); \}/.test(src85) && /volver: 'fvsVolverAConteo\(\)'/.test(src85));   // v5.53: antes eran sentencias dentro del onclick
 const c85v = sinCom(funcion(src85, 'fvsElegirGrupo') + funcion(src85, 'fvsAlternarDifAsc') + funcion(src85, 'fvsElegirOrden') + funcion(src85, 'fvsReiniciarVista'));
 chk('★ Grupo y «Ordenar» solo cambian la vista (sin guardar ni sincronizar)', c85v.length > 50 && !/saveToLocalStorage|syncToCloud|localStorage|_db/.test(c85v));
-chk('D7 · un solo orden a la vez: el chip de invertir el orden no se muestra y «Ordenar» fija un único orden', /_chipsFvs\(\)\.filter\(function\(c\) \{ return c\.id !== 'orden_desc'; \}\)/.test(src85)
+chk('D7 · un solo orden a la vez: el chip de invertir el orden ya no existe y «Ordenar» fija un único orden', !/function _chipsFvs/.test(src85)
     && /delete BusquedaUI\.filtros\('fvs'\)\.orden_desc/.test(funcion(src85, 'fvsElegirOrden')));
 chk('La pantalla sigue negando el acceso sin inventory.viewAll', /function renderFisicoVsSistema\(\) \{\s*if \(!hasPermission\('inventory\.viewAll'\)\)/.test(src85));
 chk('La corrección por área se conserva (data-fvs-accion="editar", solo si se puede editar)', /if \(editable && p\)[\s\S]{0,120}data-fvs-accion="editar"/.test(funcion(src85, '_fvsFilaHtml')));
-chk('Controles «Grupo», «Ordenar» (4 órdenes) y «Exportar diferencias a Excel» presentes', />Grupo<span/.test(src85) && />Ordenar<\/span><span class="fvs-ctl__val">/.test(src85)
+chk('Controles «Grupo», «Ordenar» (4 órdenes) y «Exportar diferencias a Excel» presentes', /Grupo de artículo/.test(src85) && /id="fvsOrdenSel"/.test(src85)
     && ['grupo_asc', 'grupo_desc', 'plano_asc', 'plano_desc'].every(v => src85.indexOf("v: '" + v + "'") !== -1) && /Exportar diferencias a Excel/.test(src86));
 const pos = (s) => idx.indexOf(s);
 chk('index.html carga js/97-exportar-diferencias en su orden numérico (antes de 97-exportar-existencias y del arranque)', pos('<script src="js/97-exportar-diferencias.js') > pos('<script src="js/96-importar.js') && pos('<script src="js/97-exportar-diferencias.js') < pos('<script src="js/97-exportar-existencias.js') && pos('<script src="js/97-exportar-existencias.js') < pos('<script src="js/99-window-arranque.js'));

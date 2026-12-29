@@ -429,7 +429,7 @@ const compraBase = (id, extra) => Object.assign({
         const rr = extraerFuncion(ui85, '_renderFvsResultados');
         chk('La lista se pinta por grupos (fisicoVsSistemaAgrupar, vía fisicoVsSistemaOrdenVisible) y paginada', /fisicoVsSistemaOrdenVisible\(r\.items, _fvsOpcionesVista\(\)\)/.test(rr)
             && /fisicoVsSistemaAgrupar\(base, op\.orden\)/.test(fvsSrc) && /BusquedaUI\.centinela\('fvs'/.test(rr));
-        chk('Chip para invertir el orden (predeterminado: menor → mayor)', /orden_desc/.test(extraerFuncion(ui85, '_chipsFvs')) && /'mayor_menor' : 'menor_mayor'/.test(ui85));
+        chk('El orden predeterminado es menor → mayor y «Ordenar» lo invierte (v5.93: el chip «Mayor diferencia primero» ya no existe)', /'mayor_menor' : 'menor_mayor'/.test(ui85) && /function fvsElegirOrden/.test(ui85) && !/function _chipsFvs/.test(ui85));
     }
 
     // ═══ 10 · Estilos ═══════════════════════════════════════════════════════

@@ -268,9 +268,13 @@
                 .map(function(g) { return { grupo: g, n: cuenta[g] }; });
         }
 
-        /** Solo las filas de un grupo. Sin grupo (null/'') → todas. Devuelve copia. */
+        /** Solo las filas de un grupo (texto) o de varios (lista; v5.93). Sin grupo (null/''/[]) → todas. Devuelve copia. */
         function fisicoVsSistemaFiltrarGrupo(filas, grupo) {
             var lista = (filas || []).slice();
+            if (Array.isArray(grupo)) {
+                if (!grupo.length) return lista;
+                return lista.filter(function(f) { return grupo.indexOf(f.grupo || 'General') !== -1; });
+            }
             if (grupo === null || grupo === undefined || grupo === '') return lista;
             return lista.filter(function(f) { return (f.grupo || 'General') === grupo; });
         }

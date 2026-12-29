@@ -7,7 +7,7 @@ const PUERTO = process.env.PUERTO || '8080';
 
 (async () => {
   const nav = await chromium.launch(require('./_lanzar-navegador')());
-  const p = await (await nav.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const p = await (await nav.newContext({ viewport: { width: 1366, height: 800 } })).newPage();
   const errs = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)));
   await p.goto('http://127.0.0.1:' + PUERTO + '/index.html', { waitUntil: 'load' });
   await p.evaluate(async () => {
@@ -59,7 +59,7 @@ const PUERTO = process.env.PUERTO || '8080';
   chk('Abre la pantalla con el título correcto', /Físico vs Sistema/.test(t1), t1.slice(0, 80));
   // v5.40 — regla de ceros: lo no contado cuenta 0 (sale como «sin contar», con su faltante).
   // v5.45 — el resumen ahora son tarjetas KPI (Contados X / total · Sin contar N «cuentan como 0»).
-  chk('★ Muestra 2 contados y 1 sin contar (cuenta 0)', /2\s*\/\s*3\s*contados/i.test(t1) && /1\s*sin contar \(cuentan como 0\)/i.test(t1), t1.slice(0, 300));
+  chk('★ Muestra 2 contados y 1 sin contar (cuenta 0)', /2\s*\/\s*3\s*contados/i.test(t1) && /1\s*sin contar/i.test(t1), t1.slice(0, 300));   // v5.93: la explicación «cuentan como 0» vive en la insignia desplegable
   chk('★ El faltante de A se ve (físico 6 contra sistema 10)', /TEQUILA FALTANTE/.test(t1) && /Faltante/.test(t1), '');
   chk('★ El sobrante de B se ve', /RON SOBRANTE/.test(t1) && /Sobrante/.test(t1), '');
   chk('★ El pendiente dice "sin contar", nunca una diferencia inventada',
@@ -67,7 +67,7 @@ const PUERTO = process.env.PUERTO || '8080';
   chk('Neto en dinero: -4×100 + 3×50 − 5×20 (sin contar = 0) = -$350 (signo antes del símbolo)', /-\$350\.00/.test(t1.replace(/\s/g, ' ')), t1);
 
   // ── Chip "solo con diferencias": oculta el pendiente de la lista ─────────
-  await p.evaluate(() => document.querySelector('[data-sbx-filtro="solo_dif"]').click());
+  await p.evaluate(() => { _fvsVista.estados = _fvsVista.estados.length ? [] : ['faltante', 'sobrante']; renderTab(); });
   await p.waitForTimeout(150);
   const t2 = await p.evaluate(() => document.getElementById('sbx-res-fvs').innerText);
   // v5.40 — el sin contar ES un faltante (0 contra 5), así que se queda en «Solo con diferencias».
@@ -75,7 +75,7 @@ const PUERTO = process.env.PUERTO || '8080';
   chk('…pero conserva faltante y sobrante', /TEQUILA FALTANTE/.test(t2) && /RON SOBRANTE/.test(t2), '');
 
   // ── Buscador ──────────────────────────────────────────────────────────
-  await p.evaluate(() => document.querySelector('[data-sbx-filtro="solo_dif"]').click()); // apagar el chip
+  await p.evaluate(() => { _fvsVista.estados = _fvsVista.estados.length ? [] : ['faltante', 'sobrante']; renderTab(); }); // apagar el chip
   await p.fill('#sbx-input-fvs', 'ron');
   await p.waitForTimeout(350);
   const t3 = await p.evaluate(() => document.getElementById('sbx-res-fvs').innerText);

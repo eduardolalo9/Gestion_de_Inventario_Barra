@@ -106,11 +106,11 @@ const textoLista = (p) => p.evaluate(() => (document.querySelector('#tabContent'
   chk('★ Admin: ver el total no escribe nada en Firestore (solo lectura en vivo)', cpub === 0, String(cpub));
   await p.screenshot({ path: process.env.EVID + '/lista-admin-total-1440.png' }).catch(() => {});
   // grupo entero a la lista desde Comparativo
-  await p.evaluate(() => { _fvsVista.grupo = 'VODKA'; auditoriaView = 'fisico_vs_sistema'; _fvsVista.tab = 'comparativo'; renderTab(); });
+  await p.evaluate(() => { _fvsVista.grupos = ['VODKA']; auditoriaView = 'fisico_vs_sistema'; _fvsVista.tab = 'comparativo'; renderTab(); });
   await p.waitForTimeout(200);
-  const hayBoton = await p.evaluate(() => !!document.querySelector('[data-fvs-accion="grupo-muestreo"]'));
-  chk('★ Admin: con un grupo elegido aparece «Agregar grupo a reconteo»', hayBoton, '');
-  await p.click('[data-fvs-accion="grupo-muestreo"]'); await p.waitForTimeout(200);
+  const hayBoton = await p.evaluate(() => !!document.querySelector('[data-psm-accion="fvs-grupos-muestreo"]'));   // v5.93: pasó al ⋮
+  chk('★ Admin: con un grupo elegido aparece «Agregar grupo a reconteo» en el ⋮', hayBoton, '');
+  await p.click('#fvsMenuBtn'); await p.click('[data-psm-accion="fvs-grupos-muestreo"]'); await p.waitForTimeout(200);
   const ids = await p.evaluate(() => _inventarioActivo.muestreo.ids.slice());
   chk('★ Agregar grupo lleva a la lista todos los productos del grupo (VODKA → C)', ids.indexOf('C') !== -1 && ids.length === 4, JSON.stringify(ids));
   await p.screenshot({ path: process.env.EVID + '/lista-admin-1440.png' }).catch(() => {});

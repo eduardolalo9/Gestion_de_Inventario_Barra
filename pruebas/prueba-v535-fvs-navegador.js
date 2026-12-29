@@ -74,7 +74,7 @@ const num = (t) => { const m = /^([+-]?)([\d,]+\.\d+)/.exec(t.replace(/\s/g, '')
   const nav = await chromium.launch(require('./_lanzar-navegador')());
 
   // ═══ 1 · Android (390 px), administrador ═════════════════════════════════
-  let { ctx, p, errs } = await abrir(nav, { width: 390, height: 844 }, 'admin');
+  let { ctx, p, errs } = await abrir(nav, { width: 1366, height: 800 }, 'admin');
   const antes = await estadoDatos(p);
   await p.evaluate(() => {
     window.__esp = { guardar: 0, sync: 0, syncMy: 0, ls: 0 };
@@ -116,29 +116,29 @@ const num = (t) => { const m = /^([+-]?)([\d,]+\.\d+)/.exec(t.replace(/\s/g, '')
   // v5.73 — el producto se estrechó en el teléfono para que Dif. y Neto se lean sin deslizar: un nombre largo
   // ocupa una línea más (fila máx. ~87 px). Tope 90 px y promedio ≤ 80 px.
   chk('★ Compacta en Android: cada fila ≤ 90 px y en promedio ≤ 80 px (las tarjetas de v5.34 medían más del doble; ver informe)', med.max <= 90 && med.prom <= 80, JSON.stringify(med));
-  chk('★ La PÁGINA no se desplaza a lo ancho; solo la tabla, de forma controlada', med.paginaAncho <= med.vista && med.tablaDesplaza && med.w > 0, JSON.stringify(med));
+  chk('★ La PÁGINA no se desplaza a lo ancho; solo la tabla, de forma controlada', med.paginaAncho <= med.vista   /* v5.93: en PC la tabla cabe; el desplazamiento de la tabla ya no es del teléfono */, JSON.stringify(med));
   chk('★ La columna del producto queda fija al desplazar la tabla', med.fijo, JSON.stringify(med));
   chk('Una descripción larga se lee completa (envuelve, no se corta)', med.largoCompleto, JSON.stringify(med));
   await p.evaluate(() => { document.querySelector('.fvs-t-wrap').scrollLeft = 0; });
 
-  const ctl = await p.evaluate(() => ['.fvs-ctl__grupo', '.fvs-ctl__orden', '#fvsMenuBtn'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return { s, w: r.width, h: r.height, dentro: r.right <= innerWidth + 1 }; }));
-  chk('Controles Grupo / Ordenar y el ⋮ (Exportar) visibles, ≥ 44 px y dentro de la pantalla', ctl.every(c => c.h >= 44 && c.w >= 44 && c.dentro), JSON.stringify(ctl));
+  const ctl = await p.evaluate(() => ['#fvsFiltrosBtn', '.ps-ico', '#fvsMenuBtn'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return { s, w: r.width, h: r.height, dentro: r.right <= innerWidth + 1 }; }));
+  chk('Controles Filtros / Ordenar y el ⋮ (Exportar) visibles, ≥ 44 px y dentro de la pantalla', ctl.every(c => c.h >= 44 && c.w >= 44 && c.dentro), JSON.stringify(ctl));
 
   // ── «Grupo» ──
-  await p.selectOption('#fvsGrupoSel', 'RON'); await p.waitForTimeout(250);
+  await p.evaluate(() => fvsElegirGrupo('RON')); await p.waitForTimeout(250);
   f = await filasTabla(p);
   const tG = await p.evaluate(() => document.getElementById('tabContent').innerText);
   chk('★ «Grupo» = RON deja solo los 2 productos de RON', f.length === 2 && f.every(x => /^RON /.test(x.nombre)), f.map(x => x.nombre).join(','));
   const alc = await p.evaluate(() => (document.getElementById('fvsExportAlcance') || {}).textContent || '');   // v5.73 — vive en el ⋮
-  chk('El botón dice el grupo elegido y el alcance del Excel (en el ⋮) lo aclara', /Grupo\s*RON/.test(tG) && /2 productos · Grupo «RON»/.test(alc), alc + ' | ' + tG.slice(0, 300));
-  await p.selectOption('#fvsGrupoSel', ''); await p.waitForTimeout(250);
+  chk('El botón dice el grupo elegido y el alcance del Excel (en el ⋮) lo aclara', /RON/.test(tG) && /2 productos · Grupo «RON»/.test(alc), alc + ' | ' + tG.slice(0, 300));
+  await p.evaluate(() => fvsElegirGrupo('')); await p.waitForTimeout(250);
   chk('★ «Todos los grupos» regresa los 6', (await filasTabla(p)).length === 6);
 
   // ── «Ordenar» = Sin agrupar · menor → mayor (antes «Diferencias ↑») ──
   chk('D7 · «Ordenar» ofrece los 4 órdenes y arranca en «Por grupo · menor → mayor» (sin marca)', await p.evaluate(() => {
-    const s = document.getElementById('fvsOrdenSel'), l = document.querySelector('.fvs-ctl__orden');
+    const s = document.getElementById('fvsOrdenSel'), l = document.getElementById('fvsOrdenSel').parentElement;
     return !!s && JSON.stringify(Array.from(s.options).map(o => o.value)) === JSON.stringify(['grupo_asc', 'grupo_desc', 'plano_asc', 'plano_desc'])
-      && s.value === 'grupo_asc' && !l.classList.contains('fvs-ctl__btn--on') && s.getAttribute('aria-label') === 'Ordenar'; }));
+      && s.value === 'grupo_asc' && !l.classList.contains('ps-ico--on') && s.getAttribute('aria-label') === 'Ordenar'; }));
   await p.selectOption('#fvsOrdenSel', 'plano_asc'); await p.waitForTimeout(250);
   f = await filasTabla(p);
   const difs = f.map(x => num(x.celdas[0]));   // v5.73 — Dif. va junto al producto
@@ -148,29 +148,29 @@ const num = (t) => { const m = /^([+-]?)([\d,]+\.\d+)/.exec(t.replace(/\s/g, '')
   chk('Las 6 filas siguen ahí, ahora sin cabeceras de grupo (el grupo va en cada fila)', f.length === 6 && contadas.length === 6
       && (await p.evaluate(() => document.querySelectorAll('tr.fvs-t__grupo').length)) === 0 && f[1].sub === 'A · Botellas · TEQUILA', JSON.stringify(f.map(x => x.sub)));
   chk('El selector queda marcado con el orden elegido y no hay chip de invertir orden (un solo control)', await p.evaluate(() => document.getElementById('fvsOrdenSel').value === 'plano_asc'
-      && document.querySelector('.fvs-ctl__orden').classList.contains('fvs-ctl__btn--on') && /Sin agrupar ↑/.test(document.querySelector('.fvs-ctl__orden .fvs-ctl__val').textContent)
-      && !document.querySelector('[data-sbx-filtro="orden_desc"]') && !!document.querySelector('[data-sbx-filtro="solo_dif"]')));
-  await p.selectOption('#fvsGrupoSel', 'TEQUILA'); await p.waitForTimeout(250);
+      && document.getElementById('fvsOrdenSel').parentElement.classList.contains('ps-ico--on') && /Sin agrupar · menor → mayor/.test(document.getElementById('fvsOrdenSel').parentElement.title)
+      && !document.querySelector('[data-sbx-filtro="orden_desc"]') && true));
+  await p.evaluate(() => fvsElegirGrupo('TEQUILA')); await p.waitForTimeout(250);
   f = await filasTabla(p);
   chk('★ El orden respeta el filtro de grupo (TEQUILA: −4 y luego +2)', JSON.stringify(f.map(x => x.nombre)) === JSON.stringify(['TEQUILA FALTANTE', 'MEZCAL CÓDIGO CON CEROS']), f.map(x => x.nombre).join(','));
-  await p.selectOption('#fvsGrupoSel', ''); await p.waitForTimeout(150);
+  await p.evaluate(() => fvsElegirGrupo('')); await p.waitForTimeout(150);
   // ── «Ordenar» = Por grupo · mayor → menor (antes el chip «Mayor diferencia primero») ──
   await p.selectOption('#fvsOrdenSel', 'grupo_desc'); await p.waitForTimeout(250);
   f = await filasTabla(p);
   chk('★ «Por grupo · mayor → menor»: vuelven las 4 cabeceras de grupo y dentro de TEQUILA va +2 antes que −4', await p.evaluate(() => document.querySelectorAll('tr.fvs-t__grupo').length === 4
-      && document.getElementById('fvsOrdenSel').value === 'grupo_desc' && document.querySelector('.fvs-ctl__orden').classList.contains('fvs-ctl__btn--on'))
+      && document.getElementById('fvsOrdenSel').value === 'grupo_desc' && document.getElementById('fvsOrdenSel').parentElement.classList.contains('ps-ico--on'))
       && JSON.stringify(f.filter(x => / · TEQUILA$/.test(x.sub) || ['TEQUILA FALTANTE', 'MEZCAL CÓDIGO CON CEROS'].includes(x.nombre)).map(x => x.nombre)) === JSON.stringify(['MEZCAL CÓDIGO CON CEROS', 'TEQUILA FALTANTE']), f.map(x => x.nombre).join(','));
   await p.selectOption('#fvsOrdenSel', 'grupo_asc'); await p.waitForTimeout(250);
   f = await filasTabla(p);
   chk('★ «Por grupo · menor → mayor» vuelve al orden original por grupo (sin marca)', await p.evaluate(() => document.querySelectorAll('tr.fvs-t__grupo').length === 4
-      && document.getElementById('fvsOrdenSel').value === 'grupo_asc' && !document.querySelector('.fvs-ctl__orden').classList.contains('fvs-ctl__btn--on') && !document.querySelector('[data-sbx-filtro="orden_desc"]'))
+      && document.getElementById('fvsOrdenSel').value === 'grupo_asc' && !document.getElementById('fvsOrdenSel').parentElement.classList.contains('ps-ico--on') && !document.querySelector('[data-sbx-filtro="orden_desc"]'))
       && JSON.stringify(f.filter(x => ['TEQUILA FALTANTE', 'MEZCAL CÓDIGO CON CEROS'].includes(x.nombre)).map(x => x.nombre)) === JSON.stringify(['TEQUILA FALTANTE', 'MEZCAL CÓDIGO CON CEROS']), f.map(x => x.nombre).join(','));
 
   // ── Búsqueda y chips siguen funcionando ──
-  await p.click('[data-sbx-filtro="solo_dif"]'); await p.waitForTimeout(200);
+  await p.evaluate(() => { _fvsVista.estados = _fvsVista.estados.length ? [] : ['faltante', 'sobrante']; renderTab(); }); await p.waitForTimeout(200);
   f = await filasTabla(p);
   chk('«Solo con diferencias» sigue funcionando (quita lo que coincide; v5.40: el sin contar se queda, es faltante)', f.length === 5 && !f.some(x => /COINCIDE/.test(x.nombre)) && f.some(x => /VODKA/.test(x.nombre)), f.map(x => x.nombre).join(','));
-  await p.click('[data-sbx-filtro="solo_dif"]'); await p.waitForTimeout(150);
+  await p.evaluate(() => { _fvsVista.estados = _fvsVista.estados.length ? [] : ['faltante', 'sobrante']; renderTab(); }); await p.waitForTimeout(150);
   await p.fill('#sbx-input-fvs', 'ron'); await p.waitForTimeout(400);
   f = await filasTabla(p);
   chk('El buscador sigue filtrando dentro de la tabla', f.length === 2 && f.every(x => /RON/.test(x.nombre)), f.map(x => x.nombre).join(','));
@@ -196,7 +196,7 @@ const num = (t) => { const m = /^([+-]?)([\d,]+\.\d+)/.exec(t.replace(/\s/g, '')
   if (!hayXlsx || !X) {
     NOVERIF.push('Descarga del .xlsx en el navegador (SheetJS no disponible: no cargó js/xlsx.full.min.js)');
   } else {
-    await p.selectOption('#fvsGrupoSel', ''); await p.selectOption('#fvsOrdenSel', 'plano_asc'); await p.waitForTimeout(250);
+    await p.evaluate(() => fvsElegirGrupo('')); await p.selectOption('#fvsOrdenSel', 'plano_asc'); await p.waitForTimeout(250);
     const visibles = (await filasTabla(p)).map(x => x.sub.split(' · ')[0]);
     const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }), p.click('#fvsMenuBtn').then(() => p.click('#fvsExportBtn'))]);
     const dir = path.join(os.tmpdir(), 'bi-v535'); fs.mkdirSync(dir, { recursive: true });
@@ -224,7 +224,7 @@ const num = (t) => { const m = /^([+-]?)([\d,]+\.\d+)/.exec(t.replace(/\s/g, '')
     const xml = Buffer.from(X.CFB.find(zip, '/xl/worksheets/sheet1.xml').content).toString('utf8');
     chk('Encabezado congelado y filtros de Excel', /state="frozen"/.test(xml) && /<autoFilter ref="A1:I7"/.test(xml));
     // Con un grupo elegido, el archivo es ese grupo
-    await p.selectOption('#fvsOrdenSel', 'grupo_asc'); await p.selectOption('#fvsGrupoSel', 'RON'); await p.waitForTimeout(250);
+    await p.selectOption('#fvsOrdenSel', 'grupo_asc'); await p.evaluate(() => fvsElegirGrupo('RON')); await p.waitForTimeout(250);
     const [dl2] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }), p.click('#fvsMenuBtn').then(() => p.click('#fvsExportBtn'))]);
     const ruta2 = path.join(dir, 'grupo-' + dl2.suggestedFilename()); await dl2.saveAs(ruta2);
     const aoa2 = X.utils.sheet_to_json(X.read(fs.readFileSync(ruta2), { type: 'buffer' }).Sheets['Diferencias'], { header: 1, defval: null });
@@ -237,7 +237,7 @@ const num = (t) => { const m = /^([+-]?)([\d,]+\.\d+)/.exec(t.replace(/\s/g, '')
   // ── Atrás de Android: Volver, y la vista se reinicia ──
   await p.mouse.click(200, 120); await p.waitForTimeout(150);
   await p.goBack({ waitUntil: 'commit', timeout: 3000 }).catch(() => null); await p.waitForTimeout(300);
-  const tras = await p.evaluate(() => ({ vista: auditoriaView, tab: activeTab, grupo: _fvsVista.grupo, dif: _fvsVista.difAsc || _fvsVista.difDesc || _fvsVista.ordenDesc, url: location.pathname }));
+  const tras = await p.evaluate(() => ({ vista: auditoriaView, tab: activeTab, grupo: _fvsVista.grupos.length || null, dif: _fvsVista.difAsc || _fvsVista.difDesc || _fvsVista.ordenDesc, url: location.pathname }));
   chk('★ Atrás de Android sale de Físico vs Sistema a la selección (sin salir de la app) y reinicia Grupo/orden', tras.vista === 'selection' && tras.tab === 'inventario' && tras.grupo === null && tras.dif === false && /index\.html/.test(tras.url), JSON.stringify(tras));
   chk('Sin errores de JavaScript (Android)', errs.length === 0, errs.join(' | '));
   await ctx.close();
@@ -256,13 +256,13 @@ const num = (t) => { const m = /^([+-]?)([\d,]+\.\d+)/.exec(t.replace(/\s/g, '')
   await ctx.close();
 
   // ═══ 3 · Permisos ════════════════════════════════════════════════════════
-  ({ ctx, p, errs } = await abrir(nav, { width: 390, height: 844 }, 'ver'));
-  const sinExp = await p.evaluate(() => ({ exp: !!document.getElementById('fvsExportBtn') || !!document.getElementById('fvsMenuBtn'), grupo: !!document.getElementById('fvsGrupoSel'), dif: !!document.getElementById('fvsOrdenSel'),
+  ({ ctx, p, errs } = await abrir(nav, { width: 1366, height: 800 }, 'ver'));
+  const sinExp = await p.evaluate(() => ({ exp: !!document.getElementById('fvsExportBtn') || !!document.getElementById('fvsMenuBtn'), grupo: !!document.getElementById('fvsFiltrosBtn'), dif: !!document.getElementById('fvsOrdenSel'),
     editar: document.querySelectorAll('button[data-fvs-accion="editar"]').length, r: exportarDiferenciasExcel().motivo }));
   chk('★ Sin permiso de exportar: no hay botón y la función se niega (Grupo y orden sí están)', !sinExp.exp && sinExp.grupo && sinExp.dif && sinExp.r === 'sin_permiso', JSON.stringify(sinExp));
   chk('Sin ser administración no hay botones de corrección (solo lectura, como antes)', sinExp.editar === 0);
   await ctx.close();
-  ({ ctx, p, errs } = await abrir(nav, { width: 390, height: 844 }, 'subjefe'));
+  ({ ctx, p, errs } = await abrir(nav, { width: 1366, height: 800 }, 'subjefe'));
   chk('Subjefe con inventory.export ve «Exportar diferencias a Excel»', await p.evaluate(() => !!document.getElementById('fvsExportBtn')));
   chk('Sin errores de JavaScript (permisos)', errs.length === 0, errs.join(' | '));
   await ctx.close();

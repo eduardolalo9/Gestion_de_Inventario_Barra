@@ -123,6 +123,7 @@ const PRUEBAS = [
     'prueba-v588-lista-reconteo-navegador.js', // v5.88 — Lista de reconteo: total del equipo, filtros y actualización de productos
     'prueba-v590-conteo-tarjeta-navegador.js', // v5.90 — Conteo: tarjeta plegable, menú ⋮, «Nuevo inventario» y filtros
     'prueba-v591-pedidos-filtros-navegador.js', // v5.91 — Pedidos: «Mostrar artículos sin sugerido», hoja de Filtros con varios grupos, tarjeta compacta
+    'prueba-v593-fvs-filtros-navegador.js', // v5.93 — Físico vs Sistema: filtros Estado y Grupo (varios), tarjeta compacta, tabla en PC
     'prueba-v582-notificaciones-navegador.js', // v5.82 — Notificaciones: avisos de conteo, Sin leer | Anteriores, leído por dispositivo
     'prueba-v581-configuracion-navegador.js', // v5.81 — Configuración (Mi cuenta, Equipo, Publicación, Papelera, Mantenimiento)
     'prueba-v580-ajustes-navegador.js',      // v5.80 — Ajustes: solicitudes primero, filtro Pendientes | Resueltas, insignias, áreas plegables
