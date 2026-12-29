@@ -56,6 +56,8 @@
               cerrar: function() { return _navLlamar('closeRecetaModal'); } },
             { nombre: 'captura de conteo', abierta: function() { return _navVisible('inventarioModal'); },
               cerrar: function() { return _navLlamar('closeInventarioModal'); } },
+            { nombre: 'filtros de físico vs sistema', abierta: function() { return _navVisible('fvsFiltrosModal'); },
+              cerrar: function() { return _navLlamar('fvsCerrarFiltros'); } },
             { nombre: 'filtros de pedidos', abierta: function() { return _navVisible('psFiltrosModal'); },
               cerrar: function() { return _navLlamar('pedidoSugeridoCerrarFiltros'); } },
             { nombre: 'pedido', abierta: function() { return _navVisible('orderModal'); },

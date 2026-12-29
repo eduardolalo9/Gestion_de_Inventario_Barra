@@ -195,9 +195,9 @@ html[data-theme] :is(.it-alerta, .it-pedido, .pm-tile, .prd-card, .if-card, .adm
 .pg-cab > .ps-hist { position: relative; margin: -6px 0 0; align-self: flex-start; }
 .ps-chips { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 4px; scrollbar-width: none; }
 .ps-chips .sbx-chip { flex: none; white-space: nowrap; }
-#psFiltrosModal { align-items: flex-end; }
-#psFiltrosModal .modal-box { width: 100%; max-width: none; max-height: 88dvh; overflow-y: auto; border-radius: 20px 20px 0 0; }
-@media (min-width: 640px) { #psFiltrosModal { align-items: center; } #psFiltrosModal .modal-box { max-width: 28rem; border-radius: 20px; } }
+#psFiltrosModal, #fvsFiltrosModal { align-items: flex-end; }
+#psFiltrosModal .modal-box, #fvsFiltrosModal .modal-box { width: 100%; max-width: none; max-height: 88dvh; overflow-y: auto; border-radius: 20px 20px 0 0; }
+@media (min-width: 640px) { #psFiltrosModal, #fvsFiltrosModal { align-items: center; } #psFiltrosModal .modal-box, #fvsFiltrosModal .modal-box { max-width: 28rem; border-radius: 20px; } }
 .ps-fil { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 12px; margin-bottom: 6px; border: 1px solid var(--border-mid); border-radius: var(--d-radio); background: var(--card); color: var(--txt-primary); text-align: left; cursor: pointer; }
 .ps-fil--on { border-color: var(--accent); background: var(--accent-dim); }
 .ps-fil--on .ps-check__c { background: var(--accent); border-color: var(--accent); color: var(--accent-on); }
@@ -205,6 +205,37 @@ html[data-theme] :is(.it-alerta, .it-pedido, .pm-tile, .prd-card, .if-card, .adm
 .ps-fil__t small { display: block; margin-top: 2px; font-weight: 400; font-size: var(--d-fs-sm); color: var(--txt-secondary); }
 .ps-fil__n { color: var(--txt-secondary); }
 .ps-fil__sec { display: flex; justify-content: space-between; margin-top: 12px; }
+.fvs-fil__est { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.fvs-fil__est .ps-fil { margin: 0; }
+.fvs-badge--f { color: var(--danger); border-color: var(--danger); background: var(--danger-dim); }
+.fvs-sum { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fvs-sum__todos { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px; font-size: var(--d-fs-sm); color: var(--txt-secondary); cursor: pointer; }
+.fvs-cg { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 4px; margin-top: 4px; border: 0; background: transparent; color: var(--txt-primary); text-align: left; cursor: pointer; }
+.fvs-cg__neto { margin-left: auto; font-size: var(--d-fs-sm); }
+.fvs-c { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; column-gap: 4px; min-height: 60px; margin-bottom: 4px; padding: 3px 10px 3px 0; border: 1px solid var(--border-mid); border-left: 3px solid transparent; border-radius: var(--d-radio); background: var(--card); }
+.fvs-c--faltante { border-left-color: var(--danger); }
+.fvs-c--sobrante { border-left-color: var(--ok); }
+.fvs-c--sel { background: var(--accent-dim); }
+.fvs-c__chk { display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
+.fvs-c__chk .fvs-t__chk { width: 22px; height: 22px; }
+.fvs-c__main { min-width: 0; padding: 4px 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.fvs-c__nom { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 700; line-height: 1.2; color: var(--txt-primary); }
+.fvs-c__meta { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 3px; font-size: var(--d-fs-sm); color: var(--txt-secondary); }
+.fvs-c__meta b { font-weight: 600; color: var(--txt-primary); }
+.fvs-c__meta b.fvs-t__dif--faltante { color: var(--danger); }
+.fvs-c__meta b.fvs-t__dif--sobrante { color: var(--ok); }
+.fvs-c__sc { color: var(--warn) !important; }
+.fvs-c__g { text-transform: uppercase; letter-spacing: .04em; }
+.fvs-c__dif { text-align: right; line-height: 1.15; }
+.fvs-c__dif b { display: block; font-size: 1.05rem; }
+.fvs-c__dif span { font-size: var(--d-fs-sm); font-weight: 700; }
+.fvs-c__det { grid-column: 2 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; margin: 2px 0 6px; }
+.fvs-c__id { grid-column: 1 / -1; font-size: var(--d-fs-sm); color: var(--txt-secondary); }
+.fvs-c__area { position: relative; display: flex; flex-direction: column; gap: 1px; min-height: 44px; padding: 6px 8px; border: 1px solid var(--border-mid); border-radius: 10px; background: var(--surface); color: var(--txt-primary); text-align: left; }
+button.fvs-c__area { cursor: pointer; }
+.fvs-c__an, .fvs-c__ad { font-size: var(--d-fs-sm); color: var(--txt-secondary); }
+.fvs-c__lapiz { position: absolute; top: 8px; right: 8px; font-size: .7rem; color: var(--accent); }
+.fvs-c__det .fvs-inl { grid-column: 1 / -1; }
 
 /* Barra fija de resumen: 52 px, totales + acción primaria */
 .ps-pie {
@@ -693,16 +724,9 @@ html[data-theme="light"] #toast > div { color: var(--card); }
     .it-tablero > :not(.it-saludo):not(.it-inv) { grid-column: 2; }
     .pm-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
-/* D7 — «Ordenar ▾» en Físico vs Sistema: mismo control que «Grupo» (select nativo invisible sobre la píldora),
-   con su anillo de foco; el texto del orden elegido se recorta con «…» antes que empujar los demás controles. */
-.fvs-ctl__orden:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
-.fvs-ctl__orden .fvs-ctl__val { max-width: 34vw; }
-/* D7 — la píldora elegida se marca igual que los chips activos (antes solo [aria-pressed]; «Grupo» y «Ordenar» son <label>).
-   En teléfonos estrechos la palabra «Ordenar» queda solo para lectores de pantalla (el icono, el title y el aria-label la conservan)
-   para que «Grupo» y «Ordenar» quepan en una fila. */
+/* D7 — la píldora elegida se marca igual que los chips activos (Reconteo: Desviación, Grupo). */
 .fvs-ctl__btn.fvs-ctl__btn--on { color: var(--accent) !important; font-weight: 700; }
 .fvs-ctl__btn.fvs-ctl__btn--on::after { background: var(--accent-dim2); border-color: var(--accent); }
-@media (max-width: 400px) { .fvs-ctl__orden .fvs-ctl__etq { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
 /* D8-B — escritorio (≥ 1280 px) en Compras, Pedidos y Administración. Solo rejilla y posición: mismo contenido, mismos
    controles, mismo orden de lectura; en teléfono y tableta nada cambia. */
 @media (min-width: 1280px) {

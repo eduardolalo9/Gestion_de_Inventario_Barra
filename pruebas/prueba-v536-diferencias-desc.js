@@ -54,13 +54,13 @@ chk('★ ↑ y ↓ son excluyentes y solo cambian la vista (sin guardar ni sincr
 chk('Volver reinicia también ↓', /fvsReiniciarVista\(\)[^}]*difDesc = false/.test(src85.replace(/\n/g, ' ')));
 chk('D7 · «Ordenar» (#fvsOrdenSel) ofrece «mayor → menor» y la API fvsAlternarDifDesc/fvsAlternarDifAsc se conserva',
     /id="fvsOrdenSel"/.test(src85) && /onchange="fvsElegirOrden\(this\.value\)"/.test(src85) && /v: 'plano_desc'/.test(src85) && /v: 'plano_asc'/.test(src85)
-    && /function fvsAlternarDifDesc\(\)/.test(src85) && /function fvsAlternarDifAsc\(\)/.test(src85) && /class="fvs-ctl__btn fvs-ctl__orden/.test(src85));
+    && /function fvsAlternarDifDesc\(\)/.test(src85) && /function fvsAlternarDifAsc\(\)/.test(src85) && /class="ps-ico/.test(src85));   // v5.93: icono Ordenar junto a Filtros
 const cEleg = sinCom(funcion(src85, 'fvsElegirOrden'));
 chk('★ D7 · elegir un orden fija UNO solo (difAsc, difDesc u orden por grupo) y solo cambia la vista',
     /_fvsVista\.difAsc = \(valor === 'plano_asc'\)/.test(cEleg) && /_fvsVista\.difDesc = \(valor === 'plano_desc'\)/.test(cEleg) && /_fvsVista\.ordenDesc = \(valor === 'grupo_desc'\)/.test(cEleg)
     && !/saveToLocalStorage|syncToCloud|localStorage|Firestore|\.set\(|\.update\(/.test(cEleg));
 chk('Las opciones de la vista (pantalla y Excel) incluyen difDesc', /difDesc: _fvsVista\.difDesc/.test(src85) && /difDesc: false/.test(src97));
-chk('D7 · el chip de invertir el orden por grupo ya no se muestra (lo sustituye «Ordenar»), pero sigue en _chipsFvs', /_chipsFvs\(\)\.filter\(function\(c\) \{ return c\.id !== 'orden_desc'; \}\)/.test(src85) && /id: 'orden_desc'/.test(funcion(src85, '_chipsFvs')));
+chk('D7 · el chip de invertir el orden por grupo ya no existe (lo sustituye «Ordenar»); v5.93: tampoco _chipsFvs, «Estado» sustituye a «Solo con diferencias»', !/function _chipsFvs/.test(src85) && /FVS_ESTADOS/.test(src85));
 chk('El Excel conserva el mismo orden visible y rotula «mayor a menor»', /Diferencias de mayor a menor \(sin agrupar\)/.test(src97) && /fisicoVsSistemaOrdenVisible\(datos\.filas, op\)/.test(src97));
 chk('Las 9 columnas del Excel no cambian', /FVS_EXPORT_COLUMNAS = \['Grupo', 'ID', 'Descripción', 'Unidad', 'Cantidad en sistema',\s*'Cantidad contada', 'Diferencia', 'Precio', 'Precio total de diferencia'\]/.test(src97));
 

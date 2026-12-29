@@ -119,7 +119,8 @@ const nUpd = (p) => p.evaluate(() => window.__upd.length);
   chk('★ Al salir (fvsReiniciarVista) los filtros y el texto vuelven a su estado inicial', await p.evaluate(() => _fvsVista.muDesv === 'todas' && _fvsVista.muGrupo === null && _fvsVista.muRev === 'todos' && _fvsMuTerm === ''));
   // Comparativo sigue funcionando
   await p.evaluate(() => { _fvsVista.tab = 'comparativo'; renderTab(); }); await p.waitForTimeout(300);
-  chk('La pestaña Comparativo sigue intacta (su tabla y su buscador)', await p.evaluate(() => !!document.querySelector('.fvs-t') && !!document.getElementById('sbx-input-fvs') && !document.getElementById('sbx-input-fvsmu')));
+  chk('La pestaña Comparativo sigue intacta (su tabla y su buscador)', await p.evaluate(() => !!document.querySelector('.fvs-t, .fvs-c') &&   // v5.93: tarjetas en teléfono
+     !!document.getElementById('sbx-input-fvs') && !document.getElementById('sbx-input-fvsmu')));
   chk('Sin errores de JavaScript', errs.length === 0, errs.join(' | '));
   await nav.close();
   const fallos = C.filter(c => !c.ok);

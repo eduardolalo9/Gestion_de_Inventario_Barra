@@ -145,7 +145,13 @@
             return typeof hasPermission === 'function' && hasPermission('inventory.viewAll') && hasPermission('inventory.export');
         }
 
-        function _fvsTextoAlcance(op) { return op && op.grupo ? 'Grupo «' + op.grupo + '»' : 'Todos los grupos'; }
+        function _fvsTextoAlcance(op) {
+            var g = op && op.grupo;
+            if (Array.isArray(g)) {   // v5.93 — varios grupos
+                return g.length === 0 ? 'Todos los grupos' : (g.length === 1 ? 'Grupo «' + g[0] + '»' : 'Grupos ' + g.map(function(x) { return '«' + x + '»'; }).join(', '));
+            }
+            return g ? 'Grupo «' + g + '»' : 'Todos los grupos';
+        }
         function _fvsTextoOrden(op) {
             if (op && op.difDesc && !op.difAsc) return 'Diferencias de mayor a menor (sin agrupar)';
             if (op && op.difAsc) return 'Diferencias de menor a mayor (sin agrupar)';
@@ -165,7 +171,7 @@
                  + '<i class="fa-solid ' + (oc ? 'fa-arrows-rotate fa-spin' : 'fa-file-excel') + '" aria-hidden="true"></i>'
                  + '<span>' + (oc ? 'Generando Excel…' : 'Exportar diferencias a Excel') + '</span>'
                  + '<small id="fvsExportAlcance" title="En el orden de la tabla. Incluye los que coinciden y los sin contar; '
-                 + 'no lo recortan la búsqueda ni «Solo con diferencias».">' + n + ' producto' + (n === 1 ? '' : 's') + ' · '
+                 + 'no lo recortan la búsqueda ni el Estado.">' + n + ' producto' + (n === 1 ? '' : 's') + ' · '
                  + escapeHtml(_fvsTextoAlcance(op)) + '</small></button>';
         }
 

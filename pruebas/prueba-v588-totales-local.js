@@ -49,7 +49,7 @@ chk('★ NO se escribe nada para publicar el total: sin publicador, sin gancho e
     !/_muestreoProgramarTotales|_muestreoPublicarTotales|muestreoTotalesDif/.test(ui + consol + leer('js/49-fisico-vs-sistema.js')) && !/totalesTs/.test(ui));
 chk('El equipo no recibe el «Sistema» ni diferencias en su Lista de reconteo', !/Sistema|fvs-t__dif|Diferencia/.test(tarjeta) && !/Sistema/.test(render));
 chk('Totales por almacén en valor y productos (no unidades sumadas entre productos)', /precioProducto\(p\)/.test(bloque('_mcTotalesHtml')) && /productos?|contado/.test(bloque('_mcTotalesHtml')) && /valor \+= _muestreoTotal\(p, pub\) \* /.test(bloque('_mcTotalesHtml')));   // se suma en pesos (unidad común), no en unidades
-chk('Grupo: botón de administración en Comparativo para llevar el grupo entero a la lista', /grupo-muestreo/.test(ui) && /fisicoVsSistemaFiltrarGrupo\(datos\.filas, _fvsVista\.grupo\)/.test(bloque('fvsGrupoAMuestreo')));
+chk('Grupo: botón de administración en Comparativo para llevar el grupo entero a la lista', /grupo-muestreo/.test(ui) && /fisicoVsSistemaFiltrarGrupo\(datos\.filas, _fvsVista\.grupos\)/.test(bloque('fvsGrupoAMuestreo')));
 
 let mal = 0;
 casos.forEach(c => { console.log('  ' + (c.ok ? '✅' : '❌') + ' ' + c.n + (c.ok ? '' : '   ← ' + c.d)); if (!c.ok) mal++; });
