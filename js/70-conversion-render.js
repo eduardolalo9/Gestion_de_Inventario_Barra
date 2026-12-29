@@ -1345,7 +1345,7 @@
                 (titulo ? '<h2 class="cf-tit" id="_cfmTit">' + esc(titulo) + '</h2>' : '') +
                 (cuerpo ? '<p class="cf-txt" id="_cfmTxt">' + esc(cuerpo) + '</p>' : '') +
                 '<div class="cf-acc">' +
-                (op.soloInformar ? '' : '<button type="button" id="_cfmCancel" class="cf-btn cf-btn--cancel">Cancelar</button>') +
+                (op.soloInformar ? '' : '<button type="button" id="_cfmCancel" class="cf-btn cf-btn--cancel">' + esc(op.textoCancelar || 'Cancelar') + '</button>') +
                 '<button type="button" id="_cfmOk" class="cf-btn ' + (peligro ? 'bt--peligro' : 'cf-btn--ok') + '">' + esc(op.textoOk || (op.soloInformar ? 'Entendido' : 'Confirmar')) + '</button>' +
                 '</div></div>';
             const abridor = document.activeElement;
